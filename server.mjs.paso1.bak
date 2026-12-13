@@ -1,4 +1,4 @@
-ï»¿import express from 'express';
+import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -14,8 +14,8 @@ const DB_FILE = path.join(DATA_DIR, 'yavoy-db.json');
 const STORES_FILE = path.join(__dirname, 'stores.json');
 
 const ADMIN_REPORT_WEBHOOK = process.env.ADMIN_REPORT_WEBHOOK || null;
-const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo";
-const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || "9269949108";
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
+const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || "";
 
 const OWNER_MASTER_CODE = process.env.YAVOY_OWNER_CODE || 'YVY-PROP-2026';
 const SUPERVISOR_CODE = process.env.YAVOY_SUP_CODE || 'YVY-SUP-2026';
@@ -48,9 +48,9 @@ function pickRandom(arr = []) {
 
 function defaultMenuItems() {
   return [
-    { id: 'item-hamburguesa', name: 'Hamburguesa clÃ¡sica', price: 18000, category: 'Comidas', available: true },
+    { id: 'item-hamburguesa', name: 'Hamburguesa clásica', price: 18000, category: 'Comidas', available: true },
     { id: 'item-perro', name: 'Perro caliente especial', price: 14000, category: 'Comidas', available: true },
-    { id: 'item-papas', name: 'Papas fritas', price: 7000, category: 'AcompaÃ±antes', available: true },
+    { id: 'item-papas', name: 'Papas fritas', price: 7000, category: 'Acompañantes', available: true },
     { id: 'item-gaseosa', name: 'Gaseosa personal', price: 4500, category: 'Bebidas', available: true },
     { id: 'item-limonada', name: 'Limonada natural', price: 6000, category: 'Bebidas', available: true },
   ];
@@ -70,7 +70,7 @@ function loadExternalMenuIfPresent() {
           id: it.id || `item-${idx + 1}`,
           name: String(it.name || it.nombre || it.title || `Producto ${idx + 1}`).trim(),
           price: Number(it.price ?? it.precio ?? 0),
-          category: String(it.category || it.categoria || 'MenÃº').trim(),
+          category: String(it.category || it.categoria || 'Menú').trim(),
           available: it.available !== undefined ? Boolean(it.available) : it.disponible !== undefined ? Boolean(it.disponible) : true,
         }));
       }
@@ -109,8 +109,8 @@ async function dispatchChannelCode({ email, phone, message, code }) {
       await transporter.sendMail({
         from: process.env.SMTP_FROM || process.env.SMTP_USER,
         to: email,
-        subject: 'Â¡Ya voy! â€” CÃ³digo de confirmaciÃ³n',
-        text: `${message}. CÃ³digo: ${code}`,
+        subject: '¡Ya voy! — Código de confirmación',
+        text: `${message}. Código: ${code}`,
       });
       deliveries.push({ channel: 'email', to: email, sent: true });
     } catch (err) {
@@ -133,7 +133,7 @@ async function dispatchChannelCode({ email, phone, message, code }) {
     }
   }
 
-  const tgSent = await enviarTelegram(`ğŸ” ${message}\nMedio: ${email || ''} ${normalizePhone(phone || '')}\nCÃ³digo: ${code}`);
+  const tgSent = await enviarTelegram(`?? ${message}\nMedio: ${email || ''} ${normalizePhone(phone || '')}\nCódigo: ${code}`);
   deliveries.push({ channel: 'telegram', to: TELEGRAM_CHAT_ID, sent: tgSent });
 
   console.log(`[YAVOY CODE] ${message} -> ${code}`, deliveries);
@@ -167,10 +167,10 @@ function defaultDb() {
     clients: [
       {
         id: 'CLI-01',
-        name: 'Laura GÃ³mez',
+        name: 'Laura Gómez',
         email: 'cliente@yavoy.co',
         phone: '3005551122',
-        addr: 'Cra 80 # 13A-40 Â· Pinares',
+        addr: 'Cra 80 # 13A-40 · Pinares',
         passHash: hashSecret('123456'),
         verified: true,
       },
@@ -277,10 +277,10 @@ app.use((req, res, next) => {
 function buildSummaryText(store, shift, eventType = 'RESUMEN') {
   const deliveries = shift?.deliveries || [];
   const lines = [
-    `Â¡Ya voy! â€” ${eventType} (${store.name})`,
+    `¡Ya voy! — ${eventType} (${store.name})`,
     `Fecha: ${shift?.date || new Date().toISOString().slice(0, 10)}`,
     `Estado tienda: ${String(store.status || 'closed').toUpperCase()}`,
-    `Total domicilios del dÃ­a: ${deliveries.length}`,
+    `Total domicilios del día: ${deliveries.length}`,
     '',
     'Detalle uno por uno:',
   ];
@@ -290,7 +290,7 @@ function buildSummaryText(store, shift, eventType = 'RESUMEN') {
   } else {
     deliveries.forEach((d, idx) => {
       lines.push(
-        `${idx + 1}. Pedido ${d.orderId} Â· ${d.assignedAt} Â· Barrio: ${d.neighborhood} Â· Domiciliario: ${d.courierName} Â· Pedido: ${formatCOP(d.orderTotal)} Â· Domicilio: ${formatCOP(d.deliveryFee)} Â· Estado: ${d.dispatchStatus}`
+        `${idx + 1}. Pedido ${d.orderId} · ${d.assignedAt} · Barrio: ${d.neighborhood} · Domiciliario: ${d.courierName} · Pedido: ${formatCOP(d.orderTotal)} · Domicilio: ${formatCOP(d.deliveryFee)} · Estado: ${d.dispatchStatus}`
       );
     });
   }
@@ -336,7 +336,7 @@ function getTargetShift(storeId, shiftId) {
   return storeShifts[0] || null;
 }
 
-/* ==================== MENÃš Y DISPONIBILIDAD DE TIENDA ==================== */
+/* ==================== MENÚ Y DISPONIBILIDAD DE TIENDA ==================== */
 
 app.get('/api/stores/:storeId/menu', (req, res) => {
   const store = db.stores[req.params.storeId];
@@ -364,7 +364,7 @@ app.post('/api/stores/:storeId/menu', (req, res) => {
     id: createId('item'),
     name: String(name).trim(),
     price: Number(price || 0),
-    category: String(category || 'MenÃº').trim(),
+    category: String(category || 'Menú').trim(),
     available: available !== undefined ? Boolean(available) : true,
   };
   store.menu.push(item);
@@ -394,7 +394,7 @@ app.patch('/api/stores/:storeId/menu/:itemId', (req, res) => {
   if (!store) return res.status(404).json({ error: 'Tienda no encontrada' });
   store.menu = Array.isArray(store.menu) ? store.menu : defaultMenuItems();
   const item = store.menu.find((i) => i.id === req.params.itemId || i.name.toLowerCase() === String(req.params.itemId || '').toLowerCase());
-  if (!item) return res.status(404).json({ error: 'Producto no encontrado en el menÃº' });
+  if (!item) return res.status(404).json({ error: 'Producto no encontrado en el menú' });
 
   if (req.body.available !== undefined) item.available = Boolean(req.body.available);
   if (req.body.name !== undefined && String(req.body.name).trim()) item.name = String(req.body.name).trim();
@@ -414,15 +414,15 @@ app.post('/api/auth/request-otp', async (req, res) => {
   const identifier = cleanEmail || cleanPhone;
 
   if (!identifier) {
-    return res.status(400).json({ ok: false, error: 'Indica correo o celular para enviar el cÃ³digo.' });
+    return res.status(400).json({ ok: false, error: 'Indica correo o celular para enviar el código.' });
   }
 
   if (purpose === 'register') {
     if (role === 'cliente' && db.clients.some((c) => c.email.toLowerCase() === cleanEmail || (cleanPhone && normalizePhone(c.phone) === cleanPhone))) {
-      return res.status(409).json({ ok: false, error: 'Ese correo o celular ya estÃ¡ registrado. Usa otros datos.' });
+      return res.status(409).json({ ok: false, error: 'Ese correo o celular ya está registrado. Usa otros datos.' });
     }
     if (role === 'domiciliario' && cleanPhone && db.couriers.some((d) => normalizePhone(d.phone) === cleanPhone)) {
-      return res.status(409).json({ ok: false, error: 'Ese celular ya estÃ¡ registrado en otro domiciliario.' });
+      return res.status(409).json({ ok: false, error: 'Ese celular ya está registrado en otro domiciliario.' });
     }
   }
 
@@ -434,7 +434,7 @@ app.post('/api/auth/request-otp', async (req, res) => {
   const deliveries = await dispatchChannelCode({
     email: cleanEmail,
     phone: cleanPhone,
-    message: `CÃ³digo de confirmaciÃ³n (${role} - ${purpose})`,
+    message: `Código de confirmación (${role} - ${purpose})`,
     code,
   });
 
@@ -444,8 +444,8 @@ app.post('/api/auth/request-otp', async (req, res) => {
     deliveries,
     devCode: externalSent ? undefined : code,
     message: externalSent
-      ? 'CÃ³digo enviado a tu medio de contacto.'
-      : `CÃ³digo generado: ${code} (tambiÃ©n enviado a Telegram/consola).`,
+      ? 'Código enviado a tu medio de contacto.'
+      : `Código generado: ${code} (también enviado a Telegram/consola).`,
   });
 });
 
@@ -455,20 +455,20 @@ app.post('/api/cliente/register', (req, res) => {
   const cleanPhone = normalizePhone(phone);
 
   if (!name || !cleanEmail || !password) {
-    return res.status(400).json({ ok: false, error: 'Nombre, correo y contraseÃ±a son obligatorios.' });
+    return res.status(400).json({ ok: false, error: 'Nombre, correo y contraseña son obligatorios.' });
   }
 
   if (db.clients.some((c) => c.email.toLowerCase() === cleanEmail)) {
-    return res.status(409).json({ ok: false, error: 'Ese correo ya estÃ¡ registrado. Usa otro correo.' });
+    return res.status(409).json({ ok: false, error: 'Ese correo ya está registrado. Usa otro correo.' });
   }
   if (cleanPhone && db.clients.some((c) => normalizePhone(c.phone) === cleanPhone)) {
-    return res.status(409).json({ ok: false, error: 'Ese celular ya estÃ¡ registrado. Usa otro nÃºmero.' });
+    return res.status(409).json({ ok: false, error: 'Ese celular ya está registrado. Usa otro número.' });
   }
 
   const otpKey = `cliente:register:${cleanEmail}`;
   const rec = db.otps[otpKey];
   if (!rec || rec.code !== String(otp || '').trim() || Date.now() > rec.expiresAt) {
-    return res.status(400).json({ ok: false, error: 'CÃ³digo de confirmaciÃ³n invÃ¡lido o vencido.' });
+    return res.status(400).json({ ok: false, error: 'Código de confirmación inválido o vencido.' });
   }
 
   const client = {
@@ -496,7 +496,7 @@ app.post('/api/cliente/login', (req, res) => {
   const cleanEmail = String(email || '').trim().toLowerCase();
   const client = db.clients.find((c) => c.email.toLowerCase() === cleanEmail);
   if (!client || client.passHash !== hashSecret(password || '')) {
-    return res.status(401).json({ ok: false, error: 'Correo o contraseÃ±a incorrectos.' });
+    return res.status(401).json({ ok: false, error: 'Correo o contraseña incorrectos.' });
   }
   return res.json({
     ok: true,
@@ -508,12 +508,12 @@ app.post('/api/cliente/reset-password', (req, res) => {
   const { email, otp, newPassword } = req.body || {};
   const cleanEmail = String(email || '').trim().toLowerCase();
   if (!cleanEmail || !newPassword || String(newPassword).length < 4) {
-    return res.status(400).json({ ok: false, error: 'Ingresa correo y nueva contraseÃ±a (mÃ­n. 4 caracteres).' });
+    return res.status(400).json({ ok: false, error: 'Ingresa correo y nueva contraseña (mín. 4 caracteres).' });
   }
   const otpKey = `cliente:recover:${cleanEmail}`;
   const rec = db.otps[otpKey];
   if (!rec || rec.code !== String(otp || '').trim() || Date.now() > rec.expiresAt) {
-    return res.status(400).json({ ok: false, error: 'CÃ³digo OTP invÃ¡lido o vencido.' });
+    return res.status(400).json({ ok: false, error: 'Código OTP inválido o vencido.' });
   }
   const client = db.clients.find((c) => c.email.toLowerCase() === cleanEmail);
   if (!client) {
@@ -522,7 +522,7 @@ app.post('/api/cliente/reset-password', (req, res) => {
   client.passHash = hashSecret(newPassword);
   delete db.otps[otpKey];
   saveDb(db);
-  return res.json({ ok: true, message: 'ContraseÃ±a actualizada.' });
+  return res.json({ ok: true, message: 'Contraseña actualizada.' });
 });
 
 app.post('/api/store/register', (req, res) => {
@@ -532,7 +532,7 @@ app.post('/api/store/register', (req, res) => {
   const cleanPin = String(pin || '').trim();
 
   if (!cleanName || !/^\d{4,6}$/.test(cleanPin)) {
-    return res.status(400).json({ ok: false, error: 'Nombre de tienda y PIN numÃ©rico (4 a 6 dÃ­gitos) son obligatorios.' });
+    return res.status(400).json({ ok: false, error: 'Nombre de tienda y PIN numérico (4 a 6 dígitos) son obligatorios.' });
   }
 
   const allStores = Object.values(db.stores || {});
@@ -540,10 +540,10 @@ app.post('/api/store/register', (req, res) => {
     return res.status(409).json({ ok: false, error: 'Ya existe una tienda con ese nombre. Usa otro.' });
   }
   if (allStores.some((s) => String(s.pin || '').trim() === cleanPin)) {
-    return res.status(409).json({ ok: false, error: 'Ese PIN ya estÃ¡ en uso por otra tienda. Elige otro PIN.' });
+    return res.status(409).json({ ok: false, error: 'Ese PIN ya está en uso por otra tienda. Elige otro PIN.' });
   }
   if (cleanPhone && allStores.some((s) => normalizePhone(s.phone) === cleanPhone)) {
-    return res.status(409).json({ ok: false, error: 'Ese celular ya estÃ¡ registrado en otra tienda.' });
+    return res.status(409).json({ ok: false, error: 'Ese celular ya está registrado en otra tienda.' });
   }
 
   const storeId = createId('tienda');
@@ -569,11 +569,11 @@ app.post('/api/domi/login', (req, res) => {
   const { cedula } = req.body || {};
   const cleanCc = String(cedula || '').replace(/\D/g, '');
   if (!/^\d{5,12}$/.test(cleanCc)) {
-    return res.status(400).json({ ok: false, error: 'Ingresa una cÃ©dula vÃ¡lida.' });
+    return res.status(400).json({ ok: false, error: 'Ingresa una cédula válida.' });
   }
   const courier = db.couriers.find((d) => d.cedula === cleanCc);
   if (!courier) {
-    return res.status(404).json({ ok: false, error: 'Esa cÃ©dula no estÃ¡ registrada. Usa Registrarme como domi.' });
+    return res.status(404).json({ ok: false, error: 'Esa cédula no está registrada. Usa Registrarme como domi.' });
   }
   return res.json({ ok: true, courier });
 });
@@ -585,23 +585,23 @@ app.post('/api/domi/register', (req, res) => {
   const cleanPlate = String(plate || '').trim().toUpperCase();
 
   if (!name || !/^\d{5,12}$/.test(cleanCc)) {
-    return res.status(400).json({ ok: false, error: 'Nombre y cÃ©dula vÃ¡lida son obligatorios.' });
+    return res.status(400).json({ ok: false, error: 'Nombre y cédula válida son obligatorios.' });
   }
 
   if (db.couriers.some((d) => d.cedula === cleanCc)) {
-    return res.status(409).json({ ok: false, error: 'Esa cÃ©dula ya estÃ¡ registrada. Usa otra cÃ©dula.' });
+    return res.status(409).json({ ok: false, error: 'Esa cédula ya está registrada. Usa otra cédula.' });
   }
   if (cleanPhone && db.couriers.some((d) => normalizePhone(d.phone) === cleanPhone)) {
-    return res.status(409).json({ ok: false, error: 'Ese celular ya estÃ¡ registrado en otro domiciliario.' });
+    return res.status(409).json({ ok: false, error: 'Ese celular ya está registrado en otro domiciliario.' });
   }
   if (cleanPlate && db.couriers.some((d) => (d.plate || '').toUpperCase() === cleanPlate)) {
-    return res.status(409).json({ ok: false, error: 'Esa placa ya estÃ¡ registrada. Usa otra placa.' });
+    return res.status(409).json({ ok: false, error: 'Esa placa ya está registrada. Usa otra placa.' });
   }
 
   const otpKey = `domiciliario:register:${cleanPhone || cleanCc}`;
   const rec = db.otps[otpKey];
   if (!rec || rec.code !== String(otp || '').trim() || Date.now() > rec.expiresAt) {
-    return res.status(400).json({ ok: false, error: 'CÃ³digo OTP invÃ¡lido o vencido.' });
+    return res.status(400).json({ ok: false, error: 'Código OTP inválido o vencido.' });
   }
 
   const courier = {
@@ -754,7 +754,7 @@ app.get('/api/stores/:storeId/summary', (req, res) => {
       store,
       totalDeliveries: 0,
       deliveries: [],
-      summaryText: `Â¡Ya voy! â€” ${store.name}\nTotal domicilios del dÃ­a: 0\nSin registros aÃºn.`,
+      summaryText: `¡Ya voy! — ${store.name}\nTotal domicilios del día: 0\nSin registros aún.`,
     });
   }
 
@@ -787,12 +787,12 @@ app.get('/api/stores/:storeId/summary.pdf', (req, res) => {
   const doc = new PDFDocument({ margin: 40 });
   doc.pipe(res);
 
-  doc.fontSize(18).fillColor('#00A859').text('Â¡Ya voy! â€” Historial de Domicilios', { align: 'left' });
+  doc.fontSize(18).fillColor('#00A859').text('¡Ya voy! — Historial de Domicilios', { align: 'left' });
   doc.moveDown(0.5);
   doc.fontSize(11).fillColor('#111111').text(`Tienda: ${store.name} (${store.storeId})`);
   doc.text(`Fecha: ${shift?.date || new Date().toISOString().slice(0, 10)}`);
   doc.text(`Estado actual de tienda: ${String(store.status || 'closed').toUpperCase()}`);
-  doc.text(`Total domicilios del dÃ­a: ${deliveries.length}`);
+  doc.text(`Total domicilios del día: ${deliveries.length}`);
   doc.moveDown(1);
 
   if (deliveries.length === 0) {
@@ -858,10 +858,10 @@ app.post('/api/store-login', (req, res) => {
     }
   }
 
-  return res.status(401).json({ ok: false, error: 'PIN invÃ¡lido' });
+  return res.status(401).json({ ok: false, error: 'PIN inválido' });
 });
 
-/* ==================== FASE 1 + FASE 2: BOT CLIENTE, /MOD, ROLES Y CÃ“DIGOS ==================== */
+/* ==================== FASE 1 + FASE 2: BOT CLIENTE, /MOD, ROLES Y CÓDIGOS ==================== */
 
 const clientSessions = new Map();
 const modPendingByChat = new Map(); // chatId -> { mode: 'await_code', targetRole, candidateCode }
@@ -897,15 +897,15 @@ function formatModMenu(chatId) {
   const roleLabel = current?.role ? current.role.toUpperCase() : 'SIN ROL (MODO CLIENTE)';
 
   return [
-    `ğŸ› ï¸ *Panel de Roles â€” Â¡Ya voy!*`,
+    `??? *Panel de Roles — ¡Ya voy!*`,
     `Rol activo actual: *${roleLabel}*`,
     '',
     'Elige el rol que deseas activar o registrar:',
-    '1ï¸âƒ£ *Propietario* â€” Control total, menÃº disponible/agotado, turnos y cÃ³digos de rol.',
-    '2ï¸âƒ£ *Supervisor* â€” Seguimiento operativo y estado de pedidos/domicilios.',
-    '3ï¸âƒ£ *Administrador* â€” RevisiÃ³n de jornada, resÃºmenes y movimientos.',
+    '1?? *Propietario* — Control total, menú disponible/agotado, turnos y códigos de rol.',
+    '2?? *Supervisor* — Seguimiento operativo y estado de pedidos/domicilios.',
+    '3?? *Administrador* — Revisión de jornada, resúmenes y movimientos.',
     '',
-    'Responde *1*, *2* o *3* (o escribe el nombre del rol) y luego envÃ­a tu *cÃ³digo de activaciÃ³n*.',
+    'Responde *1*, *2* o *3* (o escribe el nombre del rol) y luego envía tu *código de activación*.',
     'Para salir de un rol en cualquier momento, escribe *exit* o *salir*.',
   ].join('\n');
 }
@@ -913,37 +913,37 @@ function formatModMenu(chatId) {
 function formatRoleCommands(role) {
   if (role === 'propietario') {
     return [
-      'ğŸ‘‘ *Modo PROPIETARIO activo*',
+      '?? *Modo PROPIETARIO activo*',
       'Comandos disponibles:',
-      'â€¢ *menu* â€” Ver disponibilidad actual del menÃº',
-      'â€¢ *activar <producto>* / *desactivar <producto>* â€” Cambiar disponibilidad en vivo',
-      'â€¢ *agregar <nombre> | <precio>* â€” Sumar producto al menÃº',
-      'â€¢ *codigos* â€” Ver cÃ³digos vigentes de roles',
-      'â€¢ *nuevo codigo <propietario|supervisor|administrador>* â€” Generar cÃ³digo de activaciÃ³n',
-      'â€¢ *abrir tienda* / *cerrar tienda* â€” Control de jornada',
-      'â€¢ *resumen* â€” Ver resumen del turno',
-      'â€¢ *exit* â€” Salir del rol de Propietario',
+      '• *menu* — Ver disponibilidad actual del menú',
+      '• *activar <producto>* / *desactivar <producto>* — Cambiar disponibilidad en vivo',
+      '• *agregar <nombre> | <precio>* — Sumar producto al menú',
+      '• *codigos* — Ver códigos vigentes de roles',
+      '• *nuevo codigo <propietario|supervisor|administrador>* — Generar código de activación',
+      '• *abrir tienda* / *cerrar tienda* — Control de jornada',
+      '• *resumen* — Ver resumen del turno',
+      '• *exit* — Salir del rol de Propietario',
     ].join('\n');
   }
 
   if (role === 'supervisor') {
     return [
-      'ğŸ§­ *Modo SUPERVISOR activo*',
+      '?? *Modo SUPERVISOR activo*',
       'Comandos disponibles:',
-      'â€¢ *pedidos* â€” Ver domicilios del turno actual',
-      'â€¢ *menu* â€” Ver disponibilidad del menÃº',
-      'â€¢ *resumen* â€” Ver resumen operativo',
-      'â€¢ *exit* â€” Salir del rol de Supervisor',
+      '• *pedidos* — Ver domicilios del turno actual',
+      '• *menu* — Ver disponibilidad del menú',
+      '• *resumen* — Ver resumen operativo',
+      '• *exit* — Salir del rol de Supervisor',
     ].join('\n');
   }
 
   return [
-    'ğŸ“Š *Modo ADMINISTRADOR activo*',
+    '?? *Modo ADMINISTRADOR activo*',
     'Comandos disponibles:',
-    'â€¢ *resumen* â€” Ver resumen general del turno',
-    'â€¢ *pedidos* â€” Listar pedidos registrados',
-    'â€¢ *estado* â€” Estado de la tienda y mÃ©tricas rÃ¡pidas',
-    'â€¢ *exit* â€” Salir del rol de Administrador',
+    '• *resumen* — Ver resumen general del turno',
+    '• *pedidos* — Listar pedidos registrados',
+    '• *estado* — Estado de la tienda y métricas rápidas',
+    '• *exit* — Salir del rol de Administrador',
   ].join('\n');
 }
 
@@ -982,7 +982,7 @@ async function handleRoleCommand(chatId, text) {
   if (lower === 'resumen' || lower === 'estado') {
     const shift = store ? getTargetShift(store.storeId, null) : null;
     if (!store || !shift) {
-      return `Tienda: *${store?.name || 'Â¡Ya voy!'}* Â· Sin turno activo o sin domicilios registrados aÃºn.`;
+      return `Tienda: *${store?.name || '¡Ya voy!'}* · Sin turno activo o sin domicilios registrados aún.`;
     }
     return buildSummaryText(store, shift, `CONSULTA (${role.toUpperCase()})`);
   }
@@ -994,7 +994,7 @@ async function handleRoleCommand(chatId, text) {
     return list
       .map(
         (d, idx) =>
-          `${idx + 1}. *${d.orderId}* Â· ${d.assignedAt} Â· ${d.neighborhood} Â· Pago: ${d.paymentDisplay || d.paymentMethod || 'N/A'} Â· Estado: *${d.dispatchStatus}*`
+          `${idx + 1}. *${d.orderId}* · ${d.assignedAt} · ${d.neighborhood} · Pago: ${d.paymentDisplay || d.paymentMethod || 'N/A'} · Estado: *${d.dispatchStatus}*`
       )
       .join('\n');
   }
@@ -1010,16 +1010,16 @@ async function handleRoleCommand(chatId, text) {
         courierName,
         dispatchStatus: 'ENCONTRAMOS REPARTIDOR',
       });
-      if (!updated) return `No encontrÃ© el pedido *${code}* en los turnos registrados.`;
-      return `ğŸ›µ Pedido *${updated.orderId}* asignado a *${updated.courierName}* Â· Estado: *${updated.dispatchStatus}*.`;
+      if (!updated) return `No encontré el pedido *${code}* en los turnos registrados.`;
+      return `?? Pedido *${updated.orderId}* asignado a *${updated.courierName}* · Estado: *${updated.dispatchStatus}*.`;
     }
 
     if (lower.startsWith('camino ')) {
       const code = trimmed.replace(/^camino\s+/i, '').trim().toUpperCase();
       if (!code) return 'Usa el formato: *camino YVY-123456*';
       const updated = updateDeliveryRecord(code, { dispatchStatus: 'EN CAMINO' });
-      if (!updated) return `No encontrÃ© el pedido *${code}*.`;
-      return `ğŸš€ Pedido *${updated.orderId}* marcado como *EN CAMINO* (Domi: ${updated.courierName}).`;
+      if (!updated) return `No encontré el pedido *${code}*.`;
+      return `?? Pedido *${updated.orderId}* marcado como *EN CAMINO* (Domi: ${updated.courierName}).`;
     }
 
     if (lower.startsWith('entregar ')) {
@@ -1035,33 +1035,33 @@ async function handleRoleCommand(chatId, text) {
         );
         if (found) break;
       }
-      if (!found) return `No encontrÃ© el pedido *${code}*.`;
+      if (!found) return `No encontré el pedido *${code}*.`;
       if (pinArg && found.deliveryPin && pinArg !== String(found.deliveryPin)) {
-        return `âŒ El PIN *${pinArg}* no coincide con el PIN de entrega del pedido *${found.orderId}*.`;
+        return `? El PIN *${pinArg}* no coincide con el PIN de entrega del pedido *${found.orderId}*.`;
       }
 
       const updated = updateDeliveryRecord(code, { dispatchStatus: 'ENTREGADO' });
-      return `âœ… Pedido *${updated.orderId}* marcado como *ENTREGADO*.`;
+      return `? Pedido *${updated.orderId}* marcado como *ENTREGADO*.`;
     }
 
     if (lower.startsWith('desactivar ') || lower.startsWith('agotar ')) {
       const targetName = trimmed.replace(/^(desactivar|agotar)\s+/i, '').trim().toLowerCase();
       store.menu = Array.isArray(store.menu) ? store.menu : defaultMenuItems();
       const item = store.menu.find((i) => i.name.toLowerCase().includes(targetName) || i.id.toLowerCase() === targetName);
-      if (!item) return `No encontrÃ© ningÃºn producto que coincida con "${targetName}".`;
+      if (!item) return `No encontré ningún producto que coincida con "${targetName}".`;
       item.available = false;
       saveDb(db);
-      return `ğŸš« Listo: *${item.name}* quedÃ³ marcado como *AGOTADO* (no disponible).`;
+      return `?? Listo: *${item.name}* quedó marcado como *AGOTADO* (no disponible).`;
     }
 
     if (lower.startsWith('activar ') || lower.startsWith('habilitar ')) {
       const targetName = trimmed.replace(/^(activar|habilitar)\s+/i, '').trim().toLowerCase();
       store.menu = Array.isArray(store.menu) ? store.menu : defaultMenuItems();
       const item = store.menu.find((i) => i.name.toLowerCase().includes(targetName) || i.id.toLowerCase() === targetName);
-      if (!item) return `No encontrÃ© ningÃºn producto que coincida con "${targetName}".`;
+      if (!item) return `No encontré ningún producto que coincida con "${targetName}".`;
       item.available = true;
       saveDb(db);
-      return `âœ… Listo: *${item.name}* quedÃ³ marcado como *DISPONIBLE*.`;
+      return `? Listo: *${item.name}* quedó marcado como *DISPONIBLE*.`;
     }
   }
 
@@ -1076,25 +1076,25 @@ async function handleRoleCommand(chatId, text) {
         id: createId('item'),
         name: rawName,
         price: Number(String(rawPrice || '0').replace(/\D/g, '')) || 0,
-        category: 'MenÃº',
+        category: 'Menú',
         available: true,
       };
       store.menu.push(newItem);
       saveDb(db);
-      return `âœ… Producto agregado al menÃº: *${newItem.name}* (${formatCOP(newItem.price)}).`;
+      return `? Producto agregado al menú: *${newItem.name}* (${formatCOP(newItem.price)}).`;
     }
 
-    if (lower === 'codigos' || lower === 'cÃ³digos') {
+    if (lower === 'codigos' || lower === 'códigos') {
       return [
-        'ğŸ”‘ *CÃ³digos de activaciÃ³n vigentes:*',
-        `â€¢ Propietario: \`${(db.roleCodes.propietario || []).join(', ')}\``,
-        `â€¢ Supervisor: \`${(db.roleCodes.supervisor || []).join(', ')}\``,
-        `â€¢ Administrador: \`${(db.roleCodes.administrador || []).join(', ')}\``,
+        '?? *Códigos de activación vigentes:*',
+        `• Propietario: \`${(db.roleCodes.propietario || []).join(', ')}\``,
+        `• Supervisor: \`${(db.roleCodes.supervisor || []).join(', ')}\``,
+        `• Administrador: \`${(db.roleCodes.administrador || []).join(', ')}\``,
       ].join('\n');
     }
 
-    if (lower.startsWith('nuevo codigo ') || lower.startsWith('nuevo cÃ³digo ')) {
-      const targetRole = lower.replace(/^nuevo c[oÃ³]digo\s+/i, '').trim();
+    if (lower.startsWith('nuevo codigo ') || lower.startsWith('nuevo código ')) {
+      const targetRole = lower.replace(/^nuevo c[oó]digo\s+/i, '').trim();
       if (!['propietario', 'supervisor', 'administrador'].includes(targetRole)) {
         return 'Indica el rol: *nuevo codigo propietario*, *nuevo codigo supervisor* o *nuevo codigo administrador*.';
       }
@@ -1102,7 +1102,7 @@ async function handleRoleCommand(chatId, text) {
       const generated = `YVY-${prefix}-${genCode(4)}`;
       db.roleCodes[targetRole] = Array.from(new Set([...(db.roleCodes[targetRole] || []), generated]));
       saveDb(db);
-      return `ğŸ”‘ Nuevo cÃ³digo generado para *${targetRole}*: \`${generated}\``;
+      return `?? Nuevo código generado para *${targetRole}*: \`${generated}\``;
     }
 
     if (lower === 'abrir tienda') {
@@ -1121,7 +1121,7 @@ async function handleRoleCommand(chatId, text) {
       store.status = 'open';
       store.currentShiftId = shiftId;
       saveDb(db);
-      return `ğŸŸ¢ Jornada abierta para *${store.name}* (Turno: ${shiftId}).`;
+      return `?? Jornada abierta para *${store.name}* (Turno: ${shiftId}).`;
     }
 
     if (lower === 'cerrar tienda') {
@@ -1130,7 +1130,7 @@ async function handleRoleCommand(chatId, text) {
         store.status = 'closed';
         store.currentShiftId = null;
         saveDb(db);
-        return `ğŸ”´ Tienda *${store.name}* marcada como cerrada.`;
+        return `?? Tienda *${store.name}* marcada como cerrada.`;
       }
       shift.closedAt = new Date().toISOString();
       shift.status = 'closed';
@@ -1142,7 +1142,7 @@ async function handleRoleCommand(chatId, text) {
   }
 
   return [
-    `EstÃ¡s en modo *${role.toUpperCase()}*. No reconocÃ­ esa orden.`,
+    `Estás en modo *${role.toUpperCase()}*. No reconocí esa orden.`,
     'Escribe *comandos* para ver lo que puedes hacer en este rol o *exit* para salir.',
   ].join('\n');
 }
@@ -1151,7 +1151,7 @@ function buildProgressBar(pct) {
   const safe = Math.max(0, Math.min(100, pct));
   const totalBlocks = 16;
   const filled = Math.round((safe / 100) * totalBlocks);
-  return `[${'â–ˆ'.repeat(filled)}${'â–‘'.repeat(totalBlocks - filled)}] ${safe}%`;
+  return `[${'¦'.repeat(filled)}${'¦'.repeat(totalBlocks - filled)}] ${safe}%`;
 }
 
 function formatMenuMessage(store) {
@@ -1160,15 +1160,15 @@ function formatMenuMessage(store) {
   const unavailable = menu.filter((i) => !i.available);
 
   const lines = [
-    `Por aquÃ­ en *${store?.name || 'Â¡Ya voy!'}* tenemos disponible ahorita:`,
+    `Por aquí en *${store?.name || '¡Ya voy!'}* tenemos disponible ahorita:`,
   ];
 
   if (available.length === 0) {
-    lines.push('â€¢ Por ahora estamos ajustando disponibilidad de productos, consÃºltame de nuevo en un momento.');
+    lines.push('• Por ahora estamos ajustando disponibilidad de productos, consúltame de nuevo en un momento.');
   } else {
     for (const item of available) {
-      const priceText = item.price > 0 ? ` â€” ${formatCOP(item.price)}` : '';
-      lines.push(`â€¢ *${item.name}*${priceText}`);
+      const priceText = item.price > 0 ? ` — ${formatCOP(item.price)}` : '';
+      lines.push(`• *${item.name}*${priceText}`);
     }
   }
 
@@ -1178,7 +1178,7 @@ function formatMenuMessage(store) {
   }
 
   lines.push('');
-  lines.push('CuÃ©ntame quÃ© te provoca de lo que estÃ¡ disponible y lo vamos armando.');
+  lines.push('Cuéntame qué te provoca de lo que está disponible y lo vamos armando.');
   return lines.join('\n');
 }
 
@@ -1187,14 +1187,14 @@ function isAskingAvailability(raw = '') {
   const hasQuestion =
     t.includes('?') ||
     t.startsWith('que ') ||
-    t.startsWith('quÃ© ') ||
+    t.startsWith('qué ') ||
     t.startsWith('tienes') ||
     t.startsWith('tenes') ||
     t.startsWith('hay ') ||
     t.startsWith('no hay') ||
     t.includes('disponible') ||
     t.includes('menu') ||
-    t.includes('menÃº') ||
+    t.includes('menú') ||
     t.includes('ofreces') ||
     t.includes('agotado');
 
@@ -1204,7 +1204,7 @@ function isAskingAvailability(raw = '') {
     t.startsWith('pedir ') ||
     t.startsWith('me mandas ') ||
     t.startsWith('mandame ') ||
-    t.startsWith('mÃ¡ndame ');
+    t.startsWith('mándame ');
 
   return hasQuestion && !looksLikeDirectOrder;
 }
@@ -1244,11 +1244,11 @@ function formatDraftSummary(session) {
     'Antes de mandarlo a cocina, rectifiquemos con calma:',
     '',
     `- *Productos:* ${d.items}`,
-    `- *DirecciÃ³n:* ${d.address}`,
+    `- *Dirección:* ${d.address}`,
     `- *Pago:* ${d.paymentMethod}${d.paymentNotes ? ` (${d.paymentNotes})` : ''}`,
-    `*CÃ³digo provisional:* ${d.provisionalCode}`,
+    `*Código provisional:* ${d.provisionalCode}`,
     '',
-    'Â¿Confirmamos este pedido para pasarlo a preparaciÃ³n y empaque? Responde *CONFIRMAR* si estÃ¡ todo bien, o dime si quieres cambiar algo o escribir *VOLVER*.',
+    '¿Confirmamos este pedido para pasarlo a preparación y empaque? Responde *CONFIRMAR* si está todo bien, o dime si quieres cambiar algo o escribir *VOLVER*.',
   ].join('\n');
 }
 
@@ -1372,7 +1372,7 @@ function startFiveMinuteTestProgress(chatId, savedOrder) {
     );
 
     return [
-      `â±ï¸ *Seguimiento de prueba (5 min) â€” ${savedOrder.orderId}*`,
+      `?? *Seguimiento de prueba (5 min) — ${savedOrder.orderId}*`,
       `${buildProgressBar(pct)}`,
       `Estado: *${stages[stageIdx]}*`,
       `Tiempo restante de prueba: *${minLeft}:${String(secLeft).padStart(2, '0')}*`,
@@ -1395,7 +1395,7 @@ function startFiveMinuteTestProgress(chatId, savedOrder) {
         activeProgressTimers.delete(key);
         await sendTelegramMessage(
           chatId,
-          `âœ¨ Listo el ciclo de prueba de 5 minutos para *${savedOrder.orderId}*. Â¡Gracias por probar Â¡Ya voy! y que Dios te bendiga!`
+          `? Listo el ciclo de prueba de 5 minutos para *${savedOrder.orderId}*. ¡Gracias por probar ¡Ya voy! y que Dios te bendiga!`
         );
       }
     }, intervalMs);
@@ -1419,30 +1419,30 @@ async function handleClientConversation(chatId, text, tgUser) {
     const fresh = createFreshSession();
     fresh.step = 'items';
     clientSessions.set(chatId, fresh);
-    return `Claro que sÃ­${firstName}, borramos borrador y arrancamos desde cero sin problema. Â¿QuÃ© se te antoja hoy?`;
+    return `Claro que sí${firstName}, borramos borrador y arrancamos desde cero sin problema. ¿Qué se te antoja hoy?`;
   }
 
   if (lower === 'volver' || lower === 'regresar') {
     if (session.step === 'confirm') {
       session.step = 'payment';
-      return 'Sin problema, volvemos al pago. Â¿CÃ³mo prefieres pagar, con *Llave* o con *Efectivo*?';
+      return 'Sin problema, volvemos al pago. ¿Cómo prefieres pagar, con *Llave* o con *Efectivo*?';
     }
     if (session.step === 'payment') {
       session.step = 'address';
-      return 'Dale, volvemos a la direcciÃ³n. Â¿A quÃ© direcciÃ³n y barrio te lo enviamos?';
+      return 'Dale, volvemos a la dirección. ¿A qué dirección y barrio te lo enviamos?';
     }
     if (session.step === 'address') {
       session.step = 'items';
-      return 'Listo, volvemos a los productos. Â¿QuÃ© te gustarÃ­a pedir?';
+      return 'Listo, volvemos a los productos. ¿Qué te gustaría pedir?';
     }
   }
 
   if (session.step === 'idle') {
     session.step = 'items';
     return [
-      `Â¡Hola${firstName}! QuÃ© alegrÃ­a saludarte por aquÃ­. ğŸ˜Š`,
+      `¡Hola${firstName}! Qué alegría saludarte por aquí. ??`,
       '',
-      'Bienvenido a *Â¡Ya voy!* ğŸ›µğŸ” Â¿CÃ³mo vas? CuÃ©ntame quÃ© se te antoja hoy o pregÃºntame quÃ© tenemos disponible y lo vamos armando paso a paso con todo el gusto.',
+      'Bienvenido a *¡Ya voy!* ???? ¿Cómo vas? Cuéntame qué se te antoja hoy o pregúntame qué tenemos disponible y lo vamos armando paso a paso con todo el gusto.',
     ].join('\n');
   }
 
@@ -1452,7 +1452,7 @@ async function handleClientConversation(chatId, text, tgUser) {
       const menuReply = formatMenuMessage(store);
       if (matchedUnavailable.length > 0) {
         const agotadosTxt = matchedUnavailable.map((i) => i.name).join(', ');
-        return `En este momento *${agotadosTxt}* no estÃ¡ disponible.\n\n${menuReply}`;
+        return `En este momento *${agotadosTxt}* no está disponible.\n\n${menuReply}`;
       }
       return menuReply;
     }
@@ -1462,7 +1462,7 @@ async function handleClientConversation(chatId, text, tgUser) {
     if (matchedUnavailable.length > 0 && matchedAvailable.length === 0) {
       const agotadosTxt = matchedUnavailable.map((i) => i.name).join(', ');
       return [
-        `Uy${firstName}, *${agotadosTxt}* no estÃ¡ disponible ahorita mismo.`,
+        `Uy${firstName}, *${agotadosTxt}* no está disponible ahorita mismo.`,
         '',
         formatMenuMessage(store),
       ].join('\n');
@@ -1471,22 +1471,22 @@ async function handleClientConversation(chatId, text, tgUser) {
     let extraNote = '';
     if (matchedUnavailable.length > 0 && matchedAvailable.length > 0) {
       const agotadosTxt = matchedUnavailable.map((i) => i.name).join(', ');
-      extraNote = ` *(Nota: ${agotadosTxt} estÃ¡ agotado hoy, asÃ­ que dejamos lo disponible).*`;
+      extraNote = ` *(Nota: ${agotadosTxt} está agotado hoy, así que dejamos lo disponible).*`;
     }
 
     session.draft.items = text;
     session.step = 'address';
-    return `QuÃ© rico suena eso: *${text}*. ğŸ˜‹${extraNote}\n\nAhora cuÃ©ntame, Â¿a quÃ© *direcciÃ³n* y *barrio* te lo llevamos?`;
+    return `Qué rico suena eso: *${text}*. ??${extraNote}\n\nAhora cuéntame, ¿a qué *dirección* y *barrio* te lo llevamos?`;
   }
 
   if (session.step === 'address') {
     session.draft.address = text;
     session.step = 'payment';
     return [
-      `Perfecto, ya anotÃ© *${text}*. ğŸ“`,
+      `Perfecto, ya anoté *${text}*. ??`,
       '',
-      'Â¿CÃ³mo vas a pagar este pedido? Puedes elegir *Llave* o *Efectivo*.',
-      '*(Si pagas en efectivo, cuÃ©ntame de una vez con quÃ© billete pagas o si necesitas cambio).*',
+      '¿Cómo vas a pagar este pedido? Puedes elegir *Llave* o *Efectivo*.',
+      '*(Si pagas en efectivo, cuéntame de una vez con qué billete pagas o si necesitas cambio).*',
     ].join('\n');
   }
 
@@ -1502,7 +1502,7 @@ async function handleClientConversation(chatId, text, tgUser) {
   }
 
   if (session.step === 'confirm') {
-    if (lower === 'confirmar' || lower === 'confirmo' || lower === 'si' || lower === 'sÃ­') {
+    if (lower === 'confirmar' || lower === 'confirmo' || lower === 'si' || lower === 'sí') {
       const saved = saveConfirmedOrderToSystem(session, tgUser);
       clientSessions.delete(chatId);
       if (!saved) {
@@ -1512,14 +1512,14 @@ async function handleClientConversation(chatId, text, tgUser) {
       startFiveMinuteTestProgress(chatId, saved);
 
       return [
-        'âœ… *Pedido en cocina y en preparaciÃ³n.*',
+        '? *Pedido en cocina y en preparación.*',
         '',
-        `CÃ³digo: *${saved.orderId}*`,
-        `DirecciÃ³n: *${saved.neighborhood}*`,
+        `Código: *${saved.orderId}*`,
+        `Dirección: *${saved.neighborhood}*`,
         `Pago: *${saved.paymentDisplay}*`,
         `PIN de entrega: *${saved.deliveryPin}*`,
         '',
-        `Muchas gracias por preferirnos${firstName}, de corazÃ³n te deseamos un dÃ­a muy bonito y que *Dios te bendiga* siempre. ğŸ™âœ¨`,
+        `Muchas gracias por preferirnos${firstName}, de corazón te deseamos un día muy bonito y que *Dios te bendiga* siempre. ???`,
       ].join('\n');
     }
 
@@ -1530,8 +1530,8 @@ async function handleClientConversation(chatId, text, tgUser) {
       return formatDraftSummary(session);
     }
 
-    if (lower.startsWith('direccion:') || lower.startsWith('direcciÃ³n:')) {
-      session.draft.address = text.replace(/^direcci[oÃ³]n:\s*/i, '').trim();
+    if (lower.startsWith('direccion:') || lower.startsWith('dirección:')) {
+      session.draft.address = text.replace(/^direcci[oó]n:\s*/i, '').trim();
       return formatDraftSummary(session);
     }
 
@@ -1541,12 +1541,12 @@ async function handleClientConversation(chatId, text, tgUser) {
     }
 
     return [
-      'Si ya estÃ¡ todo a tu gusto, escrÃ­beme *CONFIRMAR* para pasarlo a cocina.',
-      'Si quieres ajustar algo, dime *VOLVER*, cambia el mÃ©todo (*Llave* / *Efectivo*) o escribe *productos: ...* / *direcciÃ³n: ...*.',
+      'Si ya está todo a tu gusto, escríbeme *CONFIRMAR* para pasarlo a cocina.',
+      'Si quieres ajustar algo, dime *VOLVER*, cambia el método (*Llave* / *Efectivo*) o escribe *productos: ...* / *dirección: ...*.',
     ].join('\n');
   }
 
-  return `Â¡Hola${firstName}! CuÃ©ntame quÃ© se te antoja hoy y armamos tu pedido.`;
+  return `¡Hola${firstName}! Cuéntame qué se te antoja hoy y armamos tu pedido.`;
 }
 
 let telegramOffset = 0;
@@ -1614,7 +1614,7 @@ async function startTelegramPolling() {
           continue;
         }
 
-        // Comando /mod para abrir selecciÃ³n y registro de roles
+        // Comando /mod para abrir selección y registro de roles
         if (lower === '/mod' || lower === 'mod') {
           modPendingByChat.delete(chatId);
           await sendTelegramMessage(chatId, formatModMenu(chatId));
@@ -1629,13 +1629,13 @@ async function startTelegramPolling() {
           if (hadStaff || hadPending) {
             await sendTelegramMessage(
               chatId,
-              'ğŸ‘‹ Saliste del modo de rol. Volviste al flujo normal del chat.'
+              '?? Saliste del modo de rol. Volviste al flujo normal del chat.'
             );
             continue;
           }
         }
 
-        // Si estÃ¡ esperando cÃ³digo de activaciÃ³n tras elegir rol
+        // Si está esperando código de activación tras elegir rol
         const pending = modPendingByChat.get(chatId);
         if (pending && pending.mode === 'await_code') {
           if (isRoleCodeValid(pending.targetRole, text)) {
@@ -1643,21 +1643,21 @@ async function startTelegramPolling() {
             setStaffSession(chatId, pending.targetRole);
             await sendTelegramMessage(
               chatId,
-              `ğŸ‰ CÃ³digo vÃ¡lido. Se activÃ³ el rol *${pending.targetRole.toUpperCase()}*.\n\n${formatRoleCommands(pending.targetRole)}`
+              `?? Código válido. Se activó el rol *${pending.targetRole.toUpperCase()}*.\n\n${formatRoleCommands(pending.targetRole)}`
             );
           } else {
             await sendTelegramMessage(
               chatId,
-              `âŒ CÃ³digo invÃ¡lido para *${pending.targetRole}*. Intenta de nuevo o escribe *exit* para cancelar.`
+              `? Código inválido para *${pending.targetRole}*. Intenta de nuevo o escribe *exit* para cancelar.`
             );
           }
           continue;
         }
 
-        // SelecciÃ³n de rol desde /mod (1/propietario, 2/supervisor, 3/administrador)
+        // Selección de rol desde /mod (1/propietario, 2/supervisor, 3/administrador)
         if (!getStaffSession(chatId)) {
           let selectedRole = null;
-          if (lower === '1' || lower === 'propietario' || lower === 'dueÃ±o' || lower === 'dueno') {
+          if (lower === '1' || lower === 'propietario' || lower === 'dueño' || lower === 'dueno') {
             selectedRole = 'propietario';
           } else if (lower === '2' || lower === 'supervisor') {
             selectedRole = 'supervisor';
@@ -1669,7 +1669,7 @@ async function startTelegramPolling() {
             modPendingByChat.set(chatId, { mode: 'await_code', targetRole: selectedRole });
             await sendTelegramMessage(
               chatId,
-              `ğŸ” Elegiste el rol *${selectedRole.toUpperCase()}*. Por favor envÃ­a tu *cÃ³digo de activaciÃ³n* para registrarlo y activarlo (o escribe *exit* para salir).`
+              `?? Elegiste el rol *${selectedRole.toUpperCase()}*. Por favor envía tu *código de activación* para registrarlo y activarlo (o escribe *exit* para salir).`
             );
             continue;
           }
@@ -1760,7 +1760,7 @@ app.post('/api/domicilios/:orderId/auto-assign', (req, res) => {
   if (!onlineCouriers.length) {
     return res.status(409).json({
       ok: false,
-      error: 'No hay repartidores en lÃ­nea en este momento.',
+      error: 'No hay repartidores en línea en este momento.',
     });
   }
 
@@ -1775,7 +1775,7 @@ app.post('/api/domicilios/:orderId/auto-assign', (req, res) => {
   if (!candidates.length) {
     return res.status(409).json({
       ok: false,
-      error: `No hay repartidores dentro del lÃ­mite de ${maxKm} km.`,
+      error: `No hay repartidores dentro del límite de ${maxKm} km.`,
     });
   }
 

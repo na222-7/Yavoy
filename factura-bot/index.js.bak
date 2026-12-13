@@ -1,5 +1,5 @@
 import { esPropietarioAutorizado, sincronizarPedidoNube } from "./despacho.js";
-const IDS_PROPIETARIOS = ["9269949108", "9139862749"];
+const IDS_PROPIETARIOS = ["", "9139862749"];
 
 
 import { cargarMenuRapido, guardarMenuRapido, esPropietario, obtenerDisponiblesYVY, obtenerNoDisponiblesYVY, construirReglaMenuIA, abrirPanelPropietario, registrarGestorMenu, manejarEntradaAdminMenu } from "./menu_gestor.mjs";

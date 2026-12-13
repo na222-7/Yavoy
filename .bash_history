@@ -283,11 +283,11 @@ nl -ba server-despacho.mjs | sed -n '85,145p'
 sed -i '131s|^|    }).join("");|' server-despacho.mjs && pkill -9 -f "server-despacho.mjs"; nohup node server-despacho.mjs > despacho.log 2>&1 &
 ps aux | grep server.mjs
 kill 15356
-TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" node server.mjs &
+TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" node server.mjs &
 orejasj2k
 orejas
 grep -n -i -E "telegram|sendmessage|chat_id|shiftid" server.mjs
-curl -s -X POST "https://api.telegram.org/bot9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo/sendMessage" -d "chat_id=9269949108" -d "text=Prueba desde server ¡Ya voy!"
+curl -s -X POST "https://api.telegram.org/bot/sendMessage" -d "chat_id=" -d "text=Prueba desde server ¡Ya voy!"
 cat << 'EOF' > patch_server.mjs
 import fs from 'fs';
 
@@ -301,8 +301,8 @@ code = code.replace(
 if (!code.includes('enviarTelegram(')) {
   const helper = `
 async function enviarTelegram(texto) {
-  const token = process.env.TELEGRAM_BOT_TOKEN || "9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo";
-  const chatId = process.env.TELEGRAM_CHAT_ID || "9269949108";
+  const token = process.env.TELEGRAM_BOT_TOKEN || "";
+  const chatId = process.env.TELEGRAM_CHAT_ID || "";
   if (!token || !chatId || !texto) return;
   try {
     await fetch(\`https://api.telegram.org/bot\${token}/sendMessage\`, {
@@ -324,8 +324,8 @@ EOF
 
 node patch_server.mjs && rm patch_server.mjs
 pkill -f "node server.mjs"
-TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" node server.mjs &
-pkill -f "node" ; sleep 1 ; BOT_FILE=$(ls *.mjs *.js 2>/dev/null | grep -v -E "^server\.mjs$|^patch_server\.mjs$|^fix\.mjs$" | head -n 1) ; TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" node server.mjs > server.log 2>&1 & [ -n "$BOT_FILE" ] && TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" node "$BOT_FILE" > bot.log 2>&1 & echo "Server y bot ($BOT_FILE) iniciados" ; ps aux | grep node
+TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" node server.mjs &
+pkill -f "node" ; sleep 1 ; BOT_FILE=$(ls *.mjs *.js 2>/dev/null | grep -v -E "^server\.mjs$|^patch_server\.mjs$|^fix\.mjs$" | head -n 1) ; TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" node server.mjs > server.log 2>&1 & [ -n "$BOT_FILE" ] && TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" node "$BOT_FILE" > bot.log 2>&1 & echo "Server y bot ($BOT_FILE) iniciados" ; ps aux | grep node
 cat << 'EOF' > set_orejas.mjs
 import fs from 'fs';
 
@@ -346,7 +346,7 @@ for (const file of files) {
 EOF
 
 node set_orejas.mjs && rm set_orejas.mjs
-pkill -f "node" ; sleep 1 ; BOT_FILE=$(ls *.mjs *.js 2>/dev/null | grep -v -E "^server\.mjs$|^patch_server\.mjs$|^fix\.mjs$|^set_orejas\.mjs$" | head -n 1) ; TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" BOT_TRIGGER_WORD="orejas" node server.mjs > server.log 2>&1 & [ -n "$BOT_FILE" ] && TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" BOT_TRIGGER_WORD="orejas" node "$BOT_FILE" > bot.log 2>&1 & echo "Iniciados server.mjs y $BOT_FILE con palabra clave: orejas" ; ps aux | grep node
+pkill -f "node" ; sleep 1 ; BOT_FILE=$(ls *.mjs *.js 2>/dev/null | grep -v -E "^server\.mjs$|^patch_server\.mjs$|^fix\.mjs$|^set_orejas\.mjs$" | head -n 1) ; TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" BOT_TRIGGER_WORD="orejas" node server.mjs > server.log 2>&1 & [ -n "$BOT_FILE" ] && TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" BOT_TRIGGER_WORD="orejas" node "$BOT_FILE" > bot.log 2>&1 & echo "Iniciados server.mjs y $BOT_FILE con palabra clave: orejas" ; ps aux | grep node
 ps aux | grep node ; cat server.log ; echo "--- BOT LOG ---" ; cat bot.log
 cat << 'EOF' > fix_dotenv.mjs
 import fs from 'fs';
@@ -360,38 +360,38 @@ console.log("Listo: eliminado import de dotenv en index.js");
 EOF
 
 node fix_dotenv.mjs && rm fix_dotenv.mjs
-pkill -f "node" ; sleep 1 ; TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" BOT_TRIGGER_WORD="orejas" node server.mjs > server.log 2>&1 & TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" BOT_TRIGGER_WORD="orejas" node index.js > bot.log 2>&1 & sleep 1 ; ps aux | grep node ; echo "--- BOT LOG ---" ; cat bot.log
+pkill -f "node" ; sleep 1 ; TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" BOT_TRIGGER_WORD="orejas" node server.mjs > server.log 2>&1 & TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" BOT_TRIGGER_WORD="orejas" node index.js > bot.log 2>&1 & sleep 1 ; ps aux | grep node ; echo "--- BOT LOG ---" ; cat bot.log
 find ~ -maxdepth 3 -name "*bot*" -o -name "*oreja*" -o -name "*facturacion*" 2>/dev/null
 ls -la ~ ; cat ~/package.json 2>/dev/null || echo "No hay package.json en ~"
-npm install telegraf ; pkill -f "node" ; sleep 1 ; TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" BOT_TRIGGER_WORD="orejas" node server.mjs > server.log 2>&1 & TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" BOT_TRIGGER_WORD="orejas" node index.js > bot.log 2>&1 & sleep 1 ; ps aux | grep node ; echo "--- BOT LOG ---" ; cat bot.log
-npm install @google/genai ; pkill -f "node" ; sleep 1 ; TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" BOT_TRIGGER_WORD="orejas" node server.mjs > server.log 2>&1 & TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" BOT_TRIGGER_WORD="orejas" node index.js > bot.log 2>&1 & sleep 2 ; ps aux | grep node ; echo "--- BOT LOG ---" ; cat bot.log
+npm install telegraf ; pkill -f "node" ; sleep 1 ; TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" BOT_TRIGGER_WORD="orejas" node server.mjs > server.log 2>&1 & TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" BOT_TRIGGER_WORD="orejas" node index.js > bot.log 2>&1 & sleep 1 ; ps aux | grep node ; echo "--- BOT LOG ---" ; cat bot.log
+npm install @google/genai ; pkill -f "node" ; sleep 1 ; TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" BOT_TRIGGER_WORD="orejas" node server.mjs > server.log 2>&1 & TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" BOT_TRIGGER_WORD="orejas" node index.js > bot.log 2>&1 & sleep 2 ; ps aux | grep node ; echo "--- BOT LOG ---" ; cat bot.log
 tail -n 30 bot.log
 cat << 'EOF' > .env
-TELEGRAM_TOKEN=9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo
-TELEGRAM_BOT_TOKEN=9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo
-TELEGRAM_CHAT_ID=9269949108
+TELEGRAM_TOKEN=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
 BOT_TRIGGER_WORD=orejas
 EOF
 
-pkill -f "node" ; sleep 1 ; TELEGRAM_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" BOT_TRIGGER_WORD="orejas" node server.mjs > server.log 2>&1 & TELEGRAM_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" BOT_TRIGGER_WORD="orejas" node index.js > bot.log 2>&1 & sleep 2 ; ps aux | grep node ; echo "--- BOT LOG ---" ; cat bot.log
+pkill -f "node" ; sleep 1 ; TELEGRAM_TOKEN="" TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" BOT_TRIGGER_WORD="orejas" node server.mjs > server.log 2>&1 & TELEGRAM_TOKEN="" TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" BOT_TRIGGER_WORD="orejas" node index.js > bot.log 2>&1 & sleep 2 ; ps aux | grep node ; echo "--- BOT LOG ---" ; cat bot.log
 cat << 'EOF' > .env
-TELEGRAM_TOKEN=9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo
-TELEGRAM_BOT_TOKEN=9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo
-TELEGRAM_CHAT_ID=9269949108
+TELEGRAM_TOKEN=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
 BOT_TRIGGER_WORD=orejas
 GEMINI_API_KEY=TU_GEMINI_API_KEY
 EOF
 
-pkill -f "node" ; sleep 1 ; TELEGRAM_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" BOT_TRIGGER_WORD="orejas" GEMINI_API_KEY="TU_GEMINI_API_KEY" node server.mjs > server.log 2>&1 & TELEGRAM_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" BOT_TRIGGER_WORD="orejas" GEMINI_API_KEY="TU_GEMINI_API_KEY" node index.js > bot.log 2>&1 & sleep 2 ; ps aux | grep node ; echo "--- BOT LOG ---" ; cat bot.log
+pkill -f "node" ; sleep 1 ; TELEGRAM_TOKEN="" TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" BOT_TRIGGER_WORD="orejas" GEMINI_API_KEY="TU_GEMINI_API_KEY" node server.mjs > server.log 2>&1 & TELEGRAM_TOKEN="" TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" BOT_TRIGGER_WORD="orejas" GEMINI_API_KEY="TU_GEMINI_API_KEY" node index.js > bot.log 2>&1 & sleep 2 ; ps aux | grep node ; echo "--- BOT LOG ---" ; cat bot.log
 cat << 'EOF' > .env
-TELEGRAM_TOKEN=9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo
-TELEGRAM_BOT_TOKEN=9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo
-TELEGRAM_CHAT_ID=9269949108
+TELEGRAM_TOKEN=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
 BOT_TRIGGER_WORD=orejas
 GEMINI_API_KEY=AIza...tu_clave_real
 EOF
 
-pkill -f "node" ; sleep 1 ; TELEGRAM_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" BOT_TRIGGER_WORD="orejas" GEMINI_API_KEY="AIza...tu_clave_real" node server.mjs > server.log 2>&1 & TELEGRAM_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_BOT_TOKEN="9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo" TELEGRAM_CHAT_ID="9269949108" BOT_TRIGGER_WORD="orejas" GEMINI_API_KEY="AIza...tu_clave_real" node index.js > bot.log 2>&1 & sleep 2 ; ps aux | grep node ; echo "--- BOT LOG ---" ; cat bot.log
+pkill -f "node" ; sleep 1 ; TELEGRAM_TOKEN="" TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" BOT_TRIGGER_WORD="orejas" GEMINI_API_KEY="AIza...tu_clave_real" node server.mjs > server.log 2>&1 & TELEGRAM_TOKEN="" TELEGRAM_BOT_TOKEN="" TELEGRAM_CHAT_ID="" BOT_TRIGGER_WORD="orejas" GEMINI_API_KEY="AIza...tu_clave_real" node index.js > bot.log 2>&1 & sleep 2 ; ps aux | grep node ; echo "--- BOT LOG ---" ; cat bot.log
 ps aux | grep node ; cat bot.log
 head -n 60 index.js ; echo "--- .ENV ---" ; cat .env
 head -n 35 server.mjs
@@ -400,17 +400,17 @@ tail -n 45 index.js
 grep -n -E "launch|Telegraf|exit|listen" index.js ; echo "--- ULTIMAS 25 DE INDEX.JS ---" ; tail -n 25 index.js
 sed -n '1,25p' index.js ; echo "--- FINAL INDEX.JS ---" ; tail -n 20 index.js
 read -s -p "Pega tu GEMINI_API_KEY completa y presiona Enter: " KEY_VAL ; echo "" ; cat << EOF > .env
-TELEGRAM_TOKEN=9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo
-TELEGRAM_BOT_TOKEN=9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo
-TELEGRAM_CHAT_ID=9269949108
+TELEGRAM_TOKEN=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
 BOT_TRIGGER_WORD=orejas
 GEMINI_API_KEY=${KEY_VAL}
 EOF
 
 cat << 'EOF' > .env
-TELEGRAM_TOKEN=9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo
-TELEGRAM_BOT_TOKEN=9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo
-TELEGRAM_CHAT_ID=9269949108
+TELEGRAM_TOKEN=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
 BOT_TRIGGER_WORD=orejas
 GEMINI_API_KEY=TU_CLAVE_AQUI
 EOF
@@ -418,9 +418,9 @@ EOF
 pkill -f "node" ; sleep 1 ; set -a ; [ -f .env ] && . ./.env ; set +a ; BOT_TRIGGER_WORD="orejas" node server.mjs > server.log 2>&1 & BOT_TRIGGER_WORD="orejas" node index.js > bot.log 2>&1 & sleep 2 ; ps aux | grep node ; echo "--- BOT LOG ---" ; cat bot.log
 grep -n "const ai =" index.js | cut -d: -f1 | xargs -I{} sed -n '{},$p' index.js
 cat << 'EOF' > .env
-TELEGRAM_TOKEN=9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo
-TELEGRAM_BOT_TOKEN=9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo
-TELEGRAM_CHAT_ID=9269949108
+TELEGRAM_TOKEN=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
 BOT_TRIGGER_WORD=orejas
 GEMINI_API_KEY=AQUI_VA_TU_CLAVE_REAL
 EOF
@@ -469,9 +469,9 @@ process.once("SIGTERM", () => bot.stop("SIGTERM"));
 EOF
 
 cat << 'EOF' > .env
-TELEGRAM_TOKEN=9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo
-TELEGRAM_BOT_TOKEN=9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo
-TELEGRAM_CHAT_ID=9269949108
+TELEGRAM_TOKEN=
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
 BOT_TRIGGER_WORD=orejas
 GEMINI_API_KEY=AQUI_VA_TU_CLAVE_REAL
 EOF
@@ -484,7 +484,7 @@ orejas
 ps aux | grep node ; echo "--- BOT LOG ---" ; tail -n 30 bot.log ; echo "--- SERVER LOG ---" ; tail -n 20 server.log
 tail -n 25 bot.log
 pkill -9 -f "node" ; sleep 3 ; pgrep -af node || echo "Ningún proceso node corriendo aquí"
-curl -s "https://api.telegram.org/bot9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo/deleteWebhook?drop_pending_updates=true" ; echo "" ; sleep 10
+curl -s "https://api.telegram.org/bot/deleteWebhook?drop_pending_updates=true" ; echo "" ; sleep 10
 set -a ; [ -f .env ] && . ./.env ; set +a ; BOT_TRIGGER_WORD="orejas" node server.mjs > server.log 2>&1 & BOT_TRIGGER_WORD="orejas" node index.js > bot.log 2>&1 & sleep 4 ; pgrep -af node ; echo "--- BOT LOG ---" ; tail -n 20 bot.log
 orejas
 pgrep -af node ; tail -n 25 server.log

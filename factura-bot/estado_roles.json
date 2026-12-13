@@ -1,7 +1,7 @@
 {
   "rolPorChat": [
     [
-      "9269949108",
+      "",
       "propietario"
     ]
   ],
@@ -12,7 +12,7 @@
       1,
       {
         "id": "1",
-        "chatId": "9269949108",
+        "chatId": "",
         "rol": "supervisor",
         "cedula": "1236439307",
         "nombre": "Jackson",
@@ -23,7 +23,7 @@
       2,
       {
         "id": "2",
-        "chatId": "9269949108",
+        "chatId": "",
         "rol": "supervisor",
         "cedula": "1236439307",
         "pin": "****",
@@ -35,7 +35,7 @@
       3,
       {
         "id": "3",
-        "chatId": "9269949108",
+        "chatId": "",
         "rol": "supervisor",
         "cedula": "1236439307",
         "pin": "****",
@@ -47,7 +47,7 @@
       4,
       {
         "id": "4",
-        "chatId": "9269949108",
+        "chatId": "",
         "rol": "supervisor",
         "cedula": "28536890",
         "pin": "****",
@@ -74,21 +74,21 @@
     },
     {
       "fecha": "6/12/2026, 3:10:05 a. m.",
-      "actor": "👀 Supervisor (Yesh, 9269949108)",
+      "actor": "👀 Supervisor (Yesh, )",
       "objetivo": "KKK",
       "accion": "CANCELAR_ORDEN",
       "detalle": "Orden cancelada"
     },
     {
       "fecha": "6/12/2026, 3:10:34 a. m.",
-      "actor": "👀 Supervisor (Yesh, 9269949108)",
+      "actor": "👀 Supervisor (Yesh, )",
       "objetivo": "876887277272822",
       "accion": "CANCELAR_ORDEN",
       "detalle": "Orden cancelada"
     },
     {
       "fecha": "6/12/2026, 3:15:50 a. m.",
-      "actor": "👀 Supervisor (Yesh, 9269949108)",
+      "actor": "👀 Supervisor (Yesh, )",
       "objetivo": "UEUWUWJS",
       "accion": "CANCELAR_ORDEN",
       "detalle": "Orden cancelada"
@@ -116,21 +116,21 @@
     },
     {
       "fecha": "6/12/2026, 3:53:02 a. m.",
-      "actor": "👀 Supervisor (Yesh, 9269949108)",
+      "actor": "👀 Supervisor (Yesh, )",
       "objetivo": "IWIEIE",
       "accion": "CANCELAR_ORDEN",
       "detalle": "Orden cancelada"
     },
     {
       "fecha": "6/12/2026, 3:53:58 a. m.",
-      "actor": "👀 Supervisor (Yesh, 9269949108)",
+      "actor": "👀 Supervisor (Yesh, )",
       "objetivo": "9999",
       "accion": "CANCELAR_ORDEN",
       "detalle": "Orden cancelada"
     },
     {
       "fecha": "6/12/2026, 8:58:37 p. m.",
-      "actor": "propietario (9269949108)",
+      "actor": "propietario ()",
       "objetivo": "URGENCIA",
       "accion": "ALERTA_URGENCIA",
       "detalle": "Apoyo urgente"

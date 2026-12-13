@@ -12,10 +12,11 @@ const __dirname = path.dirname(__filename);
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'yavoy-db.json');
 const STORES_FILE = path.join(__dirname, 'stores.json');
+// Si antes tenías algo así:
+const TELEGRAM_TOKEN = "7123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw";
 
-const ADMIN_REPORT_WEBHOOK = process.env.ADMIN_REPORT_WEBHOOK || null;
-const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo";
-const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || "9269949108";
+// Déjalo así:
+const TELEGRAM_TOKEN = process.env.TELEGRAM_TOKEN;
 
 function normalizePhone(p = '') {
   return String(p).replace(/\D/g, '');

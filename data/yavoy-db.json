@@ -1,0 +1,237 @@
+{
+  "stores": {
+    "tienda-ferre": {
+      "storeId": "tienda-ferre",
+      "name": "Tienda Ferre",
+      "barrio": "Pinares",
+      "phone": "3001112233",
+      "pin": "1234",
+      "status": "open",
+      "currentShiftId": "shift-mxk74i07-ihhm",
+      "menu": [
+        {
+          "id": "item-hamburguesa",
+          "name": "Hamburguesa clásica",
+          "price": 18000,
+          "category": "Comidas",
+          "available": false
+        },
+        {
+          "id": "item-perro",
+          "name": "Perro caliente especial",
+          "price": 14000,
+          "category": "Comidas",
+          "available": true
+        },
+        {
+          "id": "item-papas",
+          "name": "Papas fritas",
+          "price": 7000,
+          "category": "Acompañantes",
+          "available": true
+        },
+        {
+          "id": "item-gaseosa",
+          "name": "Gaseosa personal",
+          "price": 4500,
+          "category": "Bebidas",
+          "available": true
+        },
+        {
+          "id": "item-limonada",
+          "name": "Limonada natural",
+          "price": 6000,
+          "category": "Bebidas",
+          "available": true
+        }
+      ]
+    }
+  },
+  "shifts": {
+    "shift-mxk10m9n-nh87": {
+      "shiftId": "shift-mxk10m9n-nh87",
+      "storeId": "tienda-ferre",
+      "date": "2026-12-12",
+      "openedAt": "2026-12-12T06:20:59.195Z",
+      "closedAt": null,
+      "status": "open",
+      "deliveries": [
+        {
+          "orderId": "YVY-236960",
+          "assignedAt": "01:20 a. m.",
+          "neighborhood": "nada",
+          "courierName": "Mateo R.",
+          "clientName": "Yesh",
+          "itemsSummary": "hola",
+          "paymentMethod": "Efectivo",
+          "paymentNotes": "efectivo",
+          "paymentDisplay": "Efectivo (efectivo)",
+          "orderTotal": 0,
+          "deliveryFee": 0,
+          "dispatchStatus": "ENCONTRAMOS REPARTIDOR",
+          "deliveryPin": "6146",
+          "courierId": "DOM-01",
+          "assignedDistanceKm": 3.2
+        },
+        {
+          "orderId": "YVY-600700",
+          "assignedAt": "01:31 a. m.",
+          "neighborhood": "dosquebradas",
+          "courierName": "Mateo R.",
+          "clientName": "Yesh",
+          "itemsSummary": "una hamburguesa tienes",
+          "paymentMethod": "Llave",
+          "paymentNotes": "",
+          "paymentDisplay": "Llave",
+          "orderTotal": 0,
+          "deliveryFee": 0,
+          "dispatchStatus": "EN CAMINO",
+          "deliveryPin": "0755",
+          "courierId": "DOM-01",
+          "assignedDistanceKm": 3.2
+        },
+        {
+          "orderId": "YVY-528344",
+          "assignedAt": "02:54 a. m.",
+          "neighborhood": "dosquebradas",
+          "courierName": "Por asignar",
+          "clientName": "Yesh",
+          "itemsSummary": "dame unas hamburguesa",
+          "paymentMethod": "Efectivo",
+          "paymentNotes": "efectivo",
+          "paymentDisplay": "Efectivo (efectivo)",
+          "orderTotal": 18000,
+          "deliveryFee": 0,
+          "dispatchStatus": "EN COCINA",
+          "deliveryPin": "2779"
+        },
+        {
+          "orderId": "YVY-391238",
+          "assignedAt": "03:47 a. m.",
+          "neighborhood": "nada2",
+          "courierName": "OrejasX100Pre",
+          "clientName": "Yesh",
+          "itemsSummary": "quiero una",
+          "paymentMethod": "Efectivo",
+          "paymentNotes": "efectivo",
+          "paymentDisplay": "Efectivo (efectivo)",
+          "orderTotal": 0,
+          "deliveryFee": 0,
+          "dispatchStatus": "EN CAMINO",
+          "deliveryPin": "2691"
+        }
+      ]
+    },
+    "shift-mxk68ph3-cjp5": {
+      "shiftId": "shift-mxk68ph3-cjp5",
+      "storeId": "tienda-ferre",
+      "date": "2026-12-12",
+      "openedAt": "2026-12-12T08:47:14.678Z",
+      "closedAt": null,
+      "status": "open",
+      "deliveries": [
+        {
+          "orderId": "YV-mxk705xu-oqa2",
+          "assignedAt": "04:08 a. m.",
+          "neighborhood": "Pinares",
+          "courierName": "Domiciliario asignado",
+          "orderTotal": 25000,
+          "deliveryFee": 4500,
+          "dispatchStatus": "ENCONTRAMOS REPARTIDOR",
+          "deliveryPin": "1950"
+        },
+        {
+          "orderId": "YV-mxk70fpi-tsks",
+          "assignedAt": "04:08 a. m.",
+          "neighborhood": "sadsadasda",
+          "courierName": "Domiciliario asignado",
+          "orderTotal": 25000,
+          "deliveryFee": 4500,
+          "dispatchStatus": "ENCONTRAMOS REPARTIDOR",
+          "deliveryPin": "4157"
+        },
+        {
+          "orderId": "YV-mxk717jc-7183",
+          "assignedAt": "04:09 a. m.",
+          "neighborhood": "nada efectivo",
+          "courierName": "Domiciliario asignado",
+          "orderTotal": 25000,
+          "deliveryFee": 4500,
+          "dispatchStatus": "ENCONTRAMOS REPARTIDOR",
+          "deliveryPin": "7918"
+        }
+      ]
+    },
+    "shift-mxk74i07-ihhm": {
+      "shiftId": "shift-mxk74i07-ihhm",
+      "storeId": "tienda-ferre",
+      "date": "2026-12-12",
+      "openedAt": "2026-12-12T09:11:57.991Z",
+      "closedAt": null,
+      "status": "open",
+      "deliveries": []
+    }
+  },
+  "clients": [
+    {
+      "id": "CLI-01",
+      "name": "Laura Gómez",
+      "email": "cliente@yavoy.co",
+      "phone": "3005551122",
+      "addr": "Cra 80 # 13A-40 · Pinares",
+      "passHash": "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92",
+      "verified": true
+    },
+    {
+      "id": "CLI-mxjz83s8-o98t",
+      "name": "jackson",
+      "email": "jacksonarcon@gmail.com",
+      "phone": "3113346384",
+      "addr": "los naranjos",
+      "passHash": "496017c0a46b58b60da20a12953dc81be006f50e5ec74db9adea05b0f7e65117",
+      "verified": true
+    }
+  ],
+  "couriers": [
+    {
+      "id": "DOM-01",
+      "name": "Mateo R.",
+      "cedula": "1001234567",
+      "phone": "3104449988",
+      "vehicle": "Moto",
+      "plate": "ABC12D",
+      "online": true,
+      "deliveredToday": 9,
+      "earnedToday": 54000
+    },
+    {
+      "id": "DOM-mxjz9vu5-fyyr",
+      "name": "jackson",
+      "cedula": "1236439307",
+      "phone": "3113346384",
+      "vehicle": "Bicicleta",
+      "plate": "TQR47H",
+      "online": true,
+      "deliveredToday": 0,
+      "earnedToday": 0
+    }
+  ],
+  "otps": {},
+  "roleCodes": {
+    "propietario": [
+      "YVY-PROP-2026"
+    ],
+    "supervisor": [
+      "YVY-SUP-2026"
+    ],
+    "administrador": [
+      "YVY-ADM-2026"
+    ]
+  },
+  "activeStaffSessions": {
+    "9269949108": {
+      "role": "propietario",
+      "activatedAt": "2026-12-12T08:53:48.540Z"
+    }
+  }
+}

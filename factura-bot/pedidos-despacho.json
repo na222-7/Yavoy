@@ -1,0 +1,84 @@
+[
+  {
+    "codigo": "YVY-TEST01",
+    "cliente": "Prueba",
+    "direccion": "Dosquebradas",
+    "total": 15000,
+    "llave": "7387",
+    "lat": 4.8327304190905735,
+    "lng": -75.6780658894631,
+    "ciudad": "Dosquebradas",
+    "estado": "en_preparacion",
+    "actualizadoEn": 1796677751524
+  },
+  {
+    "id": "YVY-855233",
+    "creadoEn": "2026-12-07T21:11:06.138Z",
+    "actualizadoEn": 1796677866205,
+    "ciudad": "Pereira",
+    "departamento": "Risaralda",
+    "origen": "bot",
+    "estado": "confirmado",
+    "cliente": {
+      "nombre": "Test",
+      "telefono": "",
+      "direccion": "Dosquebradas, Los Lagos, Manzana 3, Casa 5"
+    },
+    "items": [
+      {
+        "cantidad": 1,
+        "nombre": "Papas fritas (Grande)",
+        "precio": 7000
+      },
+      {
+        "cantidad": 1,
+        "nombre": "Gaseosa Coca Cola",
+        "precio": 4500
+      }
+    ],
+    "total": 11500,
+    "repartidor": null,
+    "codigo": "YVY-387943",
+    "llave": "7011",
+    "lat": 4.84041701496856,
+    "lng": -75.67673997972754,
+    "direccion": "Dosquebradas"
+  },
+  {
+    "id": "YVY-820442",
+    "creadoEn": "2026-12-07T21:28:54.914Z",
+    "actualizadoEn": 1796678935085,
+    "ciudad": "Pereira",
+    "departamento": "Risaralda",
+    "origen": "bot",
+    "estado": "confirmado",
+    "cliente": {
+      "nombre": "Test",
+      "telefono": "",
+      "direccion": "Los Lagos, Manzana 3, Casa 5."
+    },
+    "items": [
+      {
+        "cantidad": 1,
+        "nombre": "Papas fritas grandes",
+        "precio": 7000
+      },
+      {
+        "cantidad": 1,
+        "nombre": "Gaseosa Coca-Cola",
+        "precio": 4500
+      }
+    ],
+    "total": 11500,
+    "repartidor": null,
+    "codigo": "YVY-820442",
+    "llave": "9606",
+    "lat": 4.8438696163831345,
+    "lng": -75.67123230746314,
+    "coords": {
+      "lat": 4.8438696163831345,
+      "lng": -75.67123230746314
+    },
+    "direccion": "Dosquebradas"
+  }
+]

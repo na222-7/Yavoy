@@ -1,0 +1,946 @@
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+
+const PORT = 3000;
+const HOST = "127.0.0.1";
+const DB_FILE = path.join(process.cwd(), "pedidos_despacho.json");
+
+function leerPedidos() {
+  try {
+    if (!fs.existsSync(DB_FILE)) return [];
+    const raw = fs.readFileSync(DB_FILE, "utf8");
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function guardarPedidos(pedidos) {
+  fs.writeFileSync(DB_FILE, JSON.stringify(pedidos, null, 2), "utf8");
+}
+
+function estimarCoordenadasPereira(direccionTexto = "") {
+  const txt = String(direccionTexto).toLowerCase();
+  const zonas = [
+    { key: "30 de agosto", lat: 4.8045, lng: -75.7065 },
+    { key: "av. 30", lat: 4.8045, lng: -75.7065 },
+    { key: "cuba", lat: 4.7935, lng: -75.7265 },
+    { key: "pinares", lat: 4.8155, lng: -75.6915 },
+    { key: "circunvalar", lat: 4.8125, lng: -75.6945 },
+    { key: "centro", lat: 4.8143, lng: -75.6946 },
+    { key: "dosquebradas", lat: 4.8385, lng: -75.6675 }
+  ];
+
+  for (const z of zonas) {
+    if (txt.includes(z.key)) {
+      const jitterLat = (Math.random() - 0.5) * 0.004;
+      const jitterLng = (Math.random() - 0.5) * 0.004;
+      return {
+        lat: Number((z.lat + jitterLat).toFixed(6)),
+        lng: Number((z.lng + jitterLng).toFixed(6))
+      };
+    }
+  }
+
+  // Centro de Pereira por defecto con leve variación para no apilar pines idénticos
+  return {
+    lat: Number((4.81427 + (Math.random() - 0.5) * 0.012).toFixed(6)),
+    lng: Number(( -75.69464 + (Math.random() - 0.5) * 0.012).toFixed(6))
+  };
+}
+
+const HTML_PAGE = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>¡Ya voy! — Despacho y Mapa (Pereira)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #f8fafc; color: #111827; min-height: 100vh; display: flex; flex-direction: column; }
+    .yvy-header {
+      background: #ffffff;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .yvy-brand-row { display: flex; align-items: center; gap: 8px; }
+    
+    .yvy-brand { font-size: 20px; font-weight: 800; color: #111827; letter-spacing: -0.3px; }
+    .yvy-subtitle { font-size: 12px; color: #4b5563; margin-top: 2px; }
+    .yvy-btn-ghost {
+      border: 1.5px solid #d1d5db;
+      background: #ffffff;
+      color: #111827;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .yvy-validator-top {
+      background: #ffffff;
+      padding: 12px 16px 14px;
+      border-bottom: 2px solid #00E676;
+      box-shadow: 0 4px 16px rgba(17, 24, 39, 0.05);
+      z-index: 20;
+    }
+    .yvy-validator-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .yvy-tab-active {
+      font-size: 14px;
+      font-weight: 800;
+      color: #111827;
+      border-bottom: 3px solid #00E676;
+      padding-bottom: 3px;
+    }
+    .yvy-pill-estado {
+      font-size: 11px;
+      font-weight: 700;
+      color: #047857;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .yvy-validator-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .yvy-validator-grid input {
+      flex: 1;
+      min-width: 110px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1.5px solid #d1d5db;
+      background: #ffffff;
+      color: #111827;
+      font-size: 13px;
+    }
+    .yvy-validator-grid input:focus {
+      outline: none;
+      border-color: #00d67b;
+    }
+    .yvy-validator-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .yvy-btn-primary {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 999px;
+      background: #00d67b;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 214, 123, 0.28);
+    }
+    .yvy-msg { font-size: 12px; font-weight: 700; color: #059669; }
+    .yvy-stage {
+      position: relative;
+      flex: 1;
+      min-height: 68vh;
+      display: flex;
+      flex-direction: column;
+    }
+    #map {
+      width: 100%;
+      flex: 1;
+      min-height: 68vh;
+      z-index: 1;
+    }
+    .yvy-cloud-wrapper { background: transparent; border: none; }
+    .yvy-map-cloud {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      color: #111827;
+      border: 2px solid #00d67b;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      box-shadow: 0 6px 16px rgba(17, 24, 39, 0.16);
+      white-space: nowrap;
+    }
+    .yvy-map-cloud.is-ruta {
+      background: #00d67b;
+      color: #ffffff;
+      border-color: #059669;
+    }
+    .yvy-cloud-total { opacity: 0.9; font-weight: 700; }
+    .yvy-drawer {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      background: #ffffff;
+      border-radius: 18px 18px 14px 14px;
+      border: 1.5px solid #e5e7eb;
+      box-shadow: 0 -6px 24px rgba(17, 24, 39, 0.12);
+      z-index: 15;
+      transition: max-height 0.22s ease;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .yvy-drawer.is-collapsed { max-height: 46px; }
+    .yvy-drawer.is-expanded { max-height: 56vh; }
+    .yvy-drawer-handle {
+      width: 100%;
+      background: #ffffff;
+      border: none;
+      padding: 6px 14px 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .yvy-handle-bar {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: #d1d5db;
+    }
+    .yvy-handle-row {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #111827;
+    }
+    #yvy-drawer-label { color: #059669; font-weight: 800; }
+    .yvy-drawer-list {
+      overflow-y: auto;
+      padding: 4px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .order-card {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-left: 4px solid #00d67b;
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+    .order-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 800;
+      color: #111827;
+      margin-bottom: 4px;
+    }
+    .total { color: #059669; }
+    .meta { font-size: 12px; color: #4b5563; margin-top: 2px; }
+    .empty { font-size: 12px; color: #6b7280; padding: 10px 4px; text-align: center; }
+  
+    .yvy-cloud-wrapper { background: transparent !important; border: none !important; }
+    .yvy-cloud-bubble {
+      position: relative;
+      display: flex;
+      align-items: center;
+      background: linear-gradient(135deg, #062819 0%, #0b3b24 100%);
+      border: 2px solid #00e676;
+      border-radius: 18px;
+      padding: 7px 12px;
+      box-shadow: 0 8px 20px rgba(0, 230, 118, 0.22), 0 4px 10px rgba(17, 24, 39, 0.22);
+      min-width: 150px;
+      max-width: 225px;
+    }
+    .yvy-cloud-bubble.is-ruta {
+      background: linear-gradient(135deg, #043922 0%, #065f38 100%);
+      border-color: #69f0ae;
+      box-shadow: 0 10px 24px rgba(0, 230, 118, 0.35);
+    }
+    .yvy-cloud-bubble::after {
+      content: "";
+      position: absolute;
+      bottom: -7px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 7px 7px 0;
+      border-style: solid;
+      border-color: #00e676 transparent transparent transparent;
+    }
+    .yvy-cloud-content {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      overflow: hidden;
+      width: 100%;
+    }
+    .yvy-domicilio-title {
+      position: relative;
+      display: inline-block;
+      color: #2eff82;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      text-shadow: 0 0 8px rgba(46, 255, 130, 0.45);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .yvy-domicilio-title::after {
+      content: attr(data-text);
+      position: absolute;
+      inset: 0;
+      color: #eafff2;
+      text-shadow: 0 0 10px #00ff88, 0 0 18px #69f0ae;
+      clip-path: inset(0 100% 0 0);
+      animation: yvyTextShine 2.8s ease-in-out infinite;
+      pointer-events: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .yvy-pedido-datos {
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    @keyframes yvyTextShine {
+      0% { clip-path: inset(0 100% 0 0); opacity: 0.2; }
+      45% { clip-path: inset(0 0 0 0); opacity: 1; }
+      75% { clip-path: inset(0 0 0 100%); opacity: 0.85; }
+      100% { clip-path: inset(0 0 0 100%); opacity: 0; }
+    }
+
+  
+    .yvy-franja-derechos {
+      width: 100%;
+      background-color: #e5e7eb !important;
+      border-top: 1px solid #cbd5e1;
+      border-bottom: 1px solid #cbd5e1;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+      box-sizing: border-box;
+    }
+    .yvy-texto-derechos {
+      color: #1f2937 !important;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+  
+    .yvy-stage {
+      width: 100%;
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 55vh;
+    }
+    #map {
+      width: 100% !important;
+      height: 58vh !important;
+      min-height: 340px !important;
+      flex: 1 1 auto;
+      position: relative;
+      z-index: 1;
+    }
+    @media (min-width: 768px) {
+      #map {
+        height: 65vh !important;
+        min-height: 440px !important;
+      }
+    }
+
+  </style>
+<style>
+  #map { width: 100% !important; height: 55vh !important; min-height: 360px !important; display: block !important; z-index: 1; }
+  #lista { padding: 12px; display: grid; gap: 10px; max-width: 960px; margin: 0 auto; }
+  .order-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; box-shadow: 0 2px 6px rgba(0,0,0,.05); cursor: pointer; }
+  .order-head { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 4px; }
+  .order-head .total { color: #059669; }
+  .order-card .meta { font-size: 13px; color: #475569; margin-top: 2px; }
+</style>
+</head>
+<body>
+  <header class="yvy-header">
+    <div>
+      <div class="yvy-brand-row"><span class="yvy-brand"> ¡Ya voy! </span></div>
+      <div class="yvy-subtitle" id="contador">0 pedidos · Pereira, Risaralda</div>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;"><button class="yvy-btn-ghost" type="button" onclick="cargarPedidos()">Actualizar</button></div>
+  </header>
+
+  <section id="yvy-validador-box" class="yvy-validator-top">
+    <div class="yvy-validator-head">
+      <span class="yvy-tab-active">Validar Pedido en Tienda</span>
+      <span class="yvy-pill-estado">Despacho en vivo</span>
+    </div>
+    <div class="yvy-validator-grid">
+      <input id="yvy-codigo-input" placeholder="Código YVY-XXXXXX" />
+      <input id="yvy-llave-input" placeholder="Llave 4 dígitos" maxlength="6" />
+      <input id="yvy-repartidor-input" placeholder="Repartidor" />
+    </div>
+    <div class="yvy-validator-actions">
+      <button id="yvy-confirmar-btn" class="yvy-btn-primary" type="button">Confirmar Ruta</button>
+      <span id="yvy-validador-msg" class="yvy-msg"></span>
+    </div>
+  </section>
+
+  <main class="yvy-stage">
+    <div id="map"></div>
+    <div id="lista"></div>
+    <footer class="yvy-franja-derechos">
+      
+      <span class="yvy-texto-derechos">© 2026 ¡Ya voy! Todos los derechos reservados. Queda prohibida la reproducción, distribución, modificación o comunicación pública total o parcial de esta plataforma, su diseño, código o contenidos sin autorización previa y expresa de ¡Ya voy!.</span>
+    </footer>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map("map", { zoomControl: true }).setView([4.81427, -75.69464], 13);
+    const cartoTiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+      maxZoom: 20,
+      attribution: "&copy; OpenStreetMap &copy; CARTO"
+    });
+    const osmFallback = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap"
+    });
+    cartoTiles.on("tileerror", () => {
+      if (!map.hasLayer(osmFallback)) osmFallback.addTo(map);
+    });
+    cartoTiles.addTo(map);
+
+    const markersLayer = L.layerGroup().addTo(map);
+
+    function formatoPesos(valor) {
+      const num = Number(valor || 0);
+      return "$" + num.toLocaleString("es-CO");
+    }
+
+    function seleccionarPedidoEnPanel(codigo, lat, lng) {
+      const codInput = document.getElementById("yvy-codigo-input");
+      if (codInput && codigo) codInput.value = codigo;
+      if (typeof lat === "number" && typeof lng === "number") {
+        map.setView([lat, lng], 15, { animate: true });
+      }
+    }
+
+    async function cargarPedidos() {
+      const res = await fetch("/api/pedidos");
+      const pedidos = await res.json();
+
+      document.getElementById("contador").textContent =
+        pedidos.length + (pedidos.length === 1 ? " pedido" : " pedidos") + " · Pereira, Risaralda";
+
+      markersLayer.clearLayers();
+      const listaEl = document.getElementById("lista");
+
+      if (!pedidos.length) {
+        listaEl.innerHTML = '<div class="empty">Aún no hay pedidos confirmados. Confirma uno desde el bot de Telegram para ver lo aquí y en el mapa.</div>';
+        return;
+      }
+
+      listaEl.innerHTML = pedidos.map((p) => {
+        const cliente = (p.cliente && p.cliente.nombre) || p.cliente || "Cliente";
+        const dir = (p.cliente && p.cliente.direccion) || p.direccion || "Pereira, Risaralda";
+        const lat = Number(p.coords?.lat ?? 4.81427);
+        const lng = Number(p.coords?.lng ?? -75.69464);
+        const estado = p.estado || "confirmado";
+        const enRuta = estado === "en_ruta";
+        const codigo = String(p.id || "Pedido");
+
+        const nubeHtml = '<div class="yvy-map-cloud ' + (enRuta ? "is-ruta" : "") + '">' +
+          '<span class="yvy-cloud-code">' + codigo + '</span>' +
+          '<span class="yvy-cloud-total">' + formatoPesos(p.total) + '</span>' +
+        '</div>';
+
+        const marker = L.marker([lat, lng], {
+          icon: L.divIcon({
+            className: "yvy-cloud-wrapper",
+            html: nubeHtml,
+            iconSize: [130, 38],
+            iconAnchor: [65, 38]
+          })
+        });
+
+        marker.bindPopup(
+          "<b>" + codigo + "</b><br>" +
+          cliente + "<br>" +
+          dir + "<br>" +
+          "Estado: <b>" + estado + "</b><br>" +
+          "<b>" + formatoPesos(p.total) + "</b>"
+        );
+        marker.on("click", () => seleccionarPedidoEnPanel(codigo, lat, lng));
+        marker.addTo(markersLayer);
+
+        return '<div class="order-card" onclick="seleccionarPedidoEnPanel(\'' + codigo.replace(/'/g, "") + '\', ' + lat + ', ' + lng + ')">' +
+          '<div class="order-head">' +
+            '<span>' + codigo + ' · ' + cliente + '</span>' +
+            '<span class="total">' + formatoPesos(p.total) + '</span>' +
+          '</div>' +
+          '<div class="meta">📍 ' + dir + '</div>' +
+          '<div class="meta">Estado: <b>' + estado + '</b> · ' + (p.ciudad || "Pereira") + '</div>' +
+        '</div>';
+      }).join("");
+    }
+
+    (function initDrawer() {
+      const drawer = document.getElementById("yvy-drawer");
+      const toggle = document.getElementById("yvy-drawer-toggle");
+      const label = document.getElementById("yvy-drawer-label");
+      if (!drawer || !toggle || !label) return;
+      toggle.addEventListener("click", () => {
+        const expanded = !drawer.classList.contains("is-expanded");
+        drawer.classList.toggle("is-expanded", expanded);
+        drawer.classList.toggle("is-collapsed", !expanded);
+        toggle.setAttribute("aria-expanded", String(expanded));
+        label.textContent = expanded ? "Bajar lista ▼" : "Subir lista ▲";
+        setTimeout(() => map.invalidateSize(), 220);
+      });
+    })();
+
+    (function initValidador() {
+      const btn = document.getElementById("yvy-confirmar-btn");
+      if (!btn) return;
+      btn.addEventListener("click", async () => {
+        const codigo = (document.getElementById("yvy-codigo-input")?.value || "").trim();
+        const llave = (document.getElementById("yvy-llave-input")?.value || "").trim();
+        const repartidor = (document.getElementById("yvy-repartidor-input")?.value || "").trim();
+        const msg = document.getElementById("yvy-validador-msg");
+        if (msg) msg.textContent = "Validando...";
+        try {
+          const r = await fetch("/api/validar-llave", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ codigo, llave, repartidor, confirmarRuta: true })
+          });
+          const data = await r.json();
+          if (!r.ok || !data.ok) {
+            if (msg) msg.textContent = data.error || "No se pudo validar";
+            return;
+          }
+          if (msg) msg.textContent = "Ruta confirmada (" + (data.pedido?.estado || "en_ruta") + ")";
+          if (typeof cargarPedidos === "function") 
+    (function initMascotaPicker() {
+      const input = document.getElementById("yvy-mascota-file");
+      if (!input) return;
+      input.addEventListener("change", () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          const r = await fetch("/api/mascota", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ dataUrl: reader.result })
+          });
+          const data = await r.json();
+          if (data.ok) {
+            const img = document.querySelector("
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    })();
+
+    
+    (function purgarValidadorInferior() {
+      const purgar = () => {
+        const nodos = Array.from(document.querySelectorAll("*"));
+        for (const el of nodos) {
+          if (el.closest(".yvy-validator-top") || el.closest(".yvy-header") || el.closest(".yvy-franja-derechos")) continue;
+          const directText = Array.from(el.childNodes)
+            .filter((n) => n.nodeType === Node.TEXT_NODE)
+            .map((n) => n.textContent || "")
+            .join(" ");
+          if (directText.includes("Validar Pedido en Tienda (YVY)")) {
+            let cont = el;
+            while (
+              cont.parentElement &&
+              cont.parentElement !== document.body &&
+              (cont.parentElement.innerText || "").includes("Confirmar Ruta") &&
+              (cont.parentElement.innerText || "").length < 600
+            ) {
+              cont = cont.parentElement;
+            }
+            cont.remove();
+          }
+        }
+      };
+      purgar();
+      setTimeout(purgar, 120);
+      setTimeout(purgar, 500);
+      setTimeout(purgar, 1500);
+    })();
+
+    cargarPedidos();
+
+    (function asegurarMascotaHeader() {
+      const poner = () => {
+        const header = document.querySelector("header, .yvy-header");
+        if (!header) return;
+        const targets = Array.from(header.querySelectorAll("h1, h2, h3, div, span, a")).filter((el) => {
+          const t = (el.textContent || "").trim();
+          return t === "¡Ya voy!" || t.startsWith("¡Ya voy!");
+        });
+        const titulo = targets.sort((a, b) => (a.textContent || "").length - (b.textContent || "").length)[0];
+        if (!titulo) return;
+        let img = header.querySelector(";
+          titulo.insertAdjacentElement("afterend", img);
+        }
+        img.src = "/mascota-yavoy.png?t=" + Date.now();
+        img.style.display = "inline-block";
+      };
+      poner();
+      setTimeout(poner, 250);
+    })();
+
+
+    (function forzarRenderMapa() {
+      const refrescar = () => {
+        try {
+          if (typeof map !== "undefined" && map && typeof map.invalidateSize === "function") {
+            map.invalidateSize(true);
+          }
+        } catch (_) {}
+      };
+      refrescar();
+      setTimeout(refrescar, 200);
+      setTimeout(refrescar, 700);
+      window.addEventListener("resize", () => setTimeout(refrescar, 150));
+    })();
+
+        } catch (e) {
+          if (msg) msg.textContent = "Error de conexión";
+        }
+      });
+    })();
+
+    cargarPedidos();
+    setInterval(cargarPedidos, 4000);
+  </script>
+<script>
+    </script>
+
+
+
+
+<script>
+(function ajustarMascotaAlAltoTitulo() {
+  const aplicar = () => {
+    document.querySelectorAll("img").forEach((img) => {
+      const src = img.getAttribute("src") || "";
+      if (src.includes("mascota-yavoy.png") && img.id !== "yvy-mascota-icon") {
+        img.remove();
+      }
+    });
+
+    const nodos = Array.from(document.querySelectorAll("h1, h2, h3, div, span, strong, b, a")).filter((el) => {
+      const t = (el.textContent || "").trim();
+      return t === "¡Ya voy!" && el.children.length === 0;
+    });
+
+    const titulo = nodos[0];
+    if (!titulo) return;
+
+    titulo.style.whiteSpace = "nowrap";
+
+    let icon = document.getElementById("yvy-mascota-icon");
+    if (!icon) {
+      icon = document.createElement("img");
+      icon.id = "yvy-mascota-icon";
+      icon.alt = "¡Ya voy!";
+      icon.src = "/mascota-yavoy.png?v=" + Date.now();
+      titulo.insertAdjacentElement("afterend", icon);
+    }
+
+    icon.style.cssText = "width:42px;height:42px;max-width:42px;max-height:42px;object-fit:contain;display:inline-block;vertical-align:middle;margin-left:8px;border:none;outline:none;background:transparent;box-shadow:none;padding:0;flex:0 0 42px;";
+    icon.onerror = () => { icon.remove(); };
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", aplicar);
+  } else {
+    aplicar();
+  }
+  setTimeout(aplicar, 250);
+})();
+</script>
+
+
+
+
+
+
+
+
+
+
+
+<script>
+(function ajustarMascotaSentadaGrande() {
+  const aplicar = () => {
+    document.querySelectorAll("img").forEach((img) => {
+      const src = img.getAttribute("src") || "";
+      if ((src.includes("mascota-yavoy.png") || src.includes("mascota-sentada.png")) && img.id !== "yvy-mascota-icon") {
+        img.remove();
+      }
+    });
+
+    const todos = Array.from(document.querySelectorAll("button, a, div, span, h1, h2, h3, strong, label, p"));
+
+    // 1) "Actualizar" pegado al lado de "Confirmar Ruta"
+    const btnActualizar = todos.find((el) => {
+      const t = (el.textContent || "").trim();
+      return (t === "Actualizar" || t.includes("Actualizar")) && el.children.length === 0 && el.offsetHeight > 0;
+    });
+
+    const btnConfirmar = todos.find((el) => {
+      const t = (el.textContent || "").trim();
+      return t.includes("Confirmar Ruta") && el.children.length === 0;
+    });
+
+    if (btnActualizar && btnConfirmar && btnConfirmar.parentElement) {
+      const filaBotones = btnConfirmar.parentElement;
+      filaBotones.style.display = "flex";
+      filaBotones.style.alignItems = "center";
+      filaBotones.style.justifyContent = "flex-start";
+      filaBotones.style.gap = "10px";
+      filaBotones.style.flexWrap = "wrap";
+      btnConfirmar.style.margin = "0";
+      btnActualizar.style.margin = "0";
+      if (btnActualizar.previousElementSibling !== btnConfirmar) {
+        btnConfirmar.insertAdjacentElement("afterend", btnActualizar);
+      }
+    }
+
+    // 2) "Validar Pedido en Tienda" bien pegado al borde sin huecos extras
+    const tituloValidar = todos.find((el) => {
+      const t = (el.textContent || "").trim();
+      return t.includes("Validar Pedido en Tienda") && el.children.length === 0;
+    });
+
+    if (tituloValidar) {
+      tituloValidar.style.marginTop = "0";
+      tituloValidar.style.paddingTop = "0";
+      const seccionValidar = tituloValidar.closest("section, form, article") || tituloValidar.parentElement?.parentElement || tituloValidar.parentElement;
+      if (seccionValidar) {
+        seccionValidar.style.marginTop = "0";
+        seccionValidar.style.paddingTop = "5px";
+      }
+    }
+
+    // 3) Mascota gigante y sentada sobre el borde superior de "Despacho en vivo"
+    const badgeVivo = todos.find((el) => {
+      const t = (el.textContent || "").trim();
+      return t.includes("Despacho en vivo") && el.children.length === 0;
+    });
+
+    let icon = document.getElementById("yvy-mascota-icon");
+    if (!icon) {
+      icon = document.createElement("img");
+      icon.id = "yvy-mascota-icon";
+      icon.alt = "¡Ya voy! Sentada";
+      icon.src = "/mascota-sentada.png?v=" + Date.now();
+      document.body.appendChild(icon);
+    }
+
+    // Tamaño aumentado a 125px para que se vea exactamente como el mockup grande y visible
+    const tam = 125;
+    icon.style.cssText = [
+      "position:fixed",
+      "width:" + tam + "px",
+      "height:" + tam + "px",
+      "min-width:" + tam + "px",
+      "min-height:" + tam + "px",
+      "max-width:" + tam + "px",
+      "max-height:" + tam + "px",
+      "object-fit:contain",
+      "object-position:center bottom",
+      "display:block",
+      "pointer-events:none",
+      "z-index:9999",
+      "margin:0 !important",
+      "padding:0 !important",
+      "border:none !important",
+      "outline:none !important",
+      "background:transparent !important",
+      "box-shadow:none !important",
+      "border-radius:0 !important"
+    ].join(";") + ";";
+
+    icon.onerror = () => {
+      if (!icon.dataset.fallbackUsed) {
+        icon.dataset.fallbackUsed = "1";
+        icon.src = "/mascota-yavoy.png?v=" + Date.now();
+      } else {
+        icon.remove();
+      }
+    };
+
+    const ubicarEnBorde = () => {
+  const h1 = document.querySelector("h1");
+  if (h1 && h1.parentElement && icon.parentElement !== h1.parentElement) {
+    h1.parentElement.insertBefore(icon, h1);
+  }
+  icon.style.position = "static";
+  icon.style.display = "block";
+  icon.style.margin = "0 auto 6px auto";
+  icon.style.transform = "none";
+};
+
+    ubicarEnBorde();
+    window.addEventListener("resize", ubicarEnBorde, { passive: true });
+    window.addEventListener("scroll", ubicarEnBorde, { passive: true });
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", aplicar);
+  } else {
+    aplicar();
+  }
+  setTimeout(aplicar, 250);
+  setTimeout(aplicar, 700);
+})();
+</script>
+
+
+<script>
+(function mascot19871EnBorde() {
+  const aplicar = () => {
+    document.querySelectorAll("img").forEach((img) => {
+      const src = img.getAttribute("src") || "";
+      if ((src.includes("mascota") || src.includes("19871.png")) && img.id !== "yvy-mascota-icon") {
+        img.remove();
+      }
+    });
+
+    const todos = Array.from(document.querySelectorAll("button, a, div, span, h1, h2, h3, strong, label, p"));
+
+    const btnActualizar = todos.find((el) => {
+      const t = (el.textContent || "").trim();
+      return (t === "Actualizar" || t.includes("Actualizar")) && el.children.length === 0 && el.offsetHeight > 0;
+    });
+
+    const btnConfirmar = todos.find((el) => {
+      const t = (el.textContent || "").trim();
+      return t.includes("Confirmar Ruta") && el.children.length === 0;
+    });
+
+    if (btnActualizar && btnConfirmar && btnConfirmar.parentElement) {
+      const filaBotones = btnConfirmar.parentElement;
+      filaBotones.style.display = "flex";
+      filaBotones.style.alignItems = "center";
+      filaBotones.style.justifyContent = "flex-start";
+      filaBotones.style.gap = "10px";
+      filaBotones.style.flexWrap = "wrap";
+      btnConfirmar.style.margin = "0";
+      btnActualizar.style.margin = "0";
+      if (btnActualizar.previousElementSibling !== btnConfirmar) {
+        btnConfirmar.insertAdjacentElement("afterend", btnActualizar);
+      }
+    }
+
+    const tituloValidar = todos.find((el) => {
+      const t = (el.textContent || "").trim();
+      return t.includes("Validar Pedido en Tienda") && el.children.length === 0;
+    });
+
+    if (tituloValidar) {
+      tituloValidar.style.marginTop = "0";
+      tituloValidar.style.paddingTop = "0";
+      const seccionValidar = tituloValidar.closest("section, form, article") || tituloValidar.parentElement?.parentElement || tituloValidar.parentElement;
+      if (seccionValidar) {
+        seccionValidar.style.marginTop = "0";
+        seccionValidar.style.paddingTop = "5px";
+      }
+    }
+
+    const badgeVivo = todos.find((el) => {
+      const t = (el.textContent || "").trim();
+      return t.includes("Despacho en vivo") && el.children.length === 0;
+    });
+
+    let icon = document.getElementById("yvy-mascota-icon");
+    if (!icon) {
+      icon = document.createElement("img");
+      icon.id = "yvy-mascota-icon";
+      icon.alt = "¡Ya voy!";
+      icon.src = "/19871.png?v=" + Date.now();
+      document.body.appendChild(icon);
+    }
+
+    const tam = 82;
+    icon.style.cssText = [
+      "position:fixed",
+      "width:" + tam + "px",
+      "height:" + tam + "px",
+      "min-width:" + tam + "px",
+      "min-height:" + tam + "px",
+      "max-width:" + tam + "px",
+      "max-height:" + tam + "px",
+      "object-fit:contain",
+      "object-position:center bottom",
+      "display:block",
+      "pointer-events:none",
+      "z-index:9999",
+      "margin:0 !important",
+      "padding:0 !important",
+      "border:none !important",
+      "outline:none !important",
+      "background:transparent !important",
+      "box-shadow:none !important",
+      "border-radius:0 !important"
+    ].join(";") + ";";
+
+    icon.onerror = () => { icon.remove(); };
+
+    const ubicarEnBorde = () => {
+      if (!badgeVivo) {
+        icon.style.top = "95px";
+        icon.style.right = "10px";
+        return;
+      }
+      const rect = badgeVivo.getBoundingClientRect();
+      const topPos = Math.max(2, Math.round(rect.top - tam + 14));
+      const rightPos = Math.max(4, Math.round(window.innerWidth - rect.right + (rect.width - tam) / 2));
+      icon.style.top = topPos + "px";
+      icon.style.right = rightPos + "px";
+    };
+
+    ubicarEnBorde();
+    window.addEventListener("resize", ubicarEnBorde, { passive: true });
+    window.addEventListener("scroll", ubicarEnBorde, { passive: true });
+  };
+
+});
+});
+
+server.listen(process.env.PORT || 3000, "127.0.0.1", () => {
+  console.log("Panel y mapa listos en http://127.0.0.1:3000");
+  console.log("Endpoint de despacho en http://127.0.0.1:3000/despacho");
+});

@@ -1893,6 +1893,48 @@
   }
 })();
 </script>
+<script id="yavoyCloseBtnFix">
+(function () {
+  window.finalizarConversacionChat = async function () {
+    const slug = window.__yavoyActiveChannelSlug;
+    if (!slug) return;
+    const nombre = document.getElementById("activeStoreChatName")?.textContent || slug;
+    if (!confirm("?Finalizar y cerrar la conversaci?n con " + nombre + "?")) return;
+    try {
+      await fetch("/api/chat/" + encodeURIComponent(slug) + "/close", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ closedBy: "Gerencia" })
+      });
+      if (typeof window.forzarSyncChat === "function") {
+        await window.forzarSyncChat(true);
+      }
+    } catch (e) {}
+  };
+
+  function inyectarBotonCerrar() {
+    if (document.getElementById("btnFinalizarChatAdmin")) return;
+    const botones = Array.from(document.querySelectorAll("button"));
+    const refBtn = botones.find(b => /Canal Listo|Pedir Estado/i.test(b.textContent || ""));
+    if (!refBtn || !refBtn.parentElement) return;
+
+    const btn = document.createElement("button");
+    btn.id = "btnFinalizarChatAdmin";
+    btn.type = "button";
+    btn.textContent = "Finalizar Chat";
+    btn.style.cssText = "background:#ef4444;color:#fff;border:none;border-radius:999px;padding:6px 14px;font-weight:700;font-size:12px;cursor:pointer;margin-left:6px;";
+    btn.onclick = window.finalizarConversacionChat;
+    refBtn.parentElement.appendChild(btn);
+  }
+
+  setInterval(inyectarBotonCerrar, 1500);
+  if (document.readyState === "loading") {
+    window.addEventListener("DOMContentLoaded", inyectarBotonCerrar);
+  } else {
+    inyectarBotonCerrar();
+  }
+})();
+</script>
 </body>
 </html>
 

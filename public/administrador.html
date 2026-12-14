@@ -1264,7 +1264,7 @@
       const offset = (size * (1 - zoom)) / 2;
       ctx.drawImage(img, offset, offset, size * zoom, size * zoom);
 
-      document.getElementById("dynamicFavicon").href = canvas.toDataURL("image/png");
+      document.getElementById("dynamicFavicon")?.setAttribute('href', canvas.toDataURL("image/png");
     };
   })();
     const OWNER_SECRET = 'orejas';
@@ -1750,7 +1750,8 @@
   
 <script>
       window.tiendasSoporte = window.tiendasSoporte || [{ nombre: 'Tienda Ferre', zona: 'Comercio Aliado · Soporte Directo', telefono: '' }];
-      window.tiendaChatActiva = window.tiendaChatActiva || 'Tienda Ferre';
+    var tiendasSoporte = window.tiendasSoporte = [{ nombre: 'Tienda Ferre', zona: 'Comercio Aliado · Soporte Directo', telefono: '' }];
+    var tiendaChatActiva = window.tiendaChatActiva = 'Tienda Ferre'; if (typeof window.forzarSyncChat === "function") window.forzarSyncChat();
     </script>
     <script src="/js/yavoy-live.js"></script>
 

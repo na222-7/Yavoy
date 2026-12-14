@@ -1242,15 +1242,34 @@
   </main>
 
   <script>
-      (function () {
+     (function () {
     const img = new Image();
-    img.src = "public/img/web.png"; // Asegúrate de que coincida con el nombre de tu archivo
+    img.src = "img/web.png"; // En Render/Express, la carpeta 'public' suele ser la raíz (sin escribir 'public/')
     img.onload = function () {
       const size = 128;
       const canvas = document.createElement("canvas");
       canvas.width = size;
       canvas.height = size;
       const ctx = canvas.getContext("2d");
+
+      // Dibujo circular del logo
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(img, 0, 0, size, size);
+
+      // CORRECCIÓN: Si no existe la etiqueta del ícono, la crea automáticamente
+      let link = document.querySelector("link[rel*='icon']");
+      if (!link) {
+        link = document.createElement("link");
+        link.rel = "shortcut icon";
+        document.getElementsByTagName("head")[0].appendChild(link);
+      }
+      link.href = canvas.toDataURL("image/png");
+    };
+})();
+
 
       // Recorte circular
       ctx.beginPath();
@@ -1261,9 +1280,7 @@
       // Dibuja la imagen centrada (ajustando un poco el zoom para quitar bordes negros)
       const zoom = 1.08;
       const offset = (size * (1 - zoom)) / 2;
-      ctx.drawImage(img, offset, offset, size * zoom, size * zoom);
-
-      document.getElementById("dynamicFavicon").href = canvas.toDataURL("image/png");
+      ctx.drawImage(img, offset, offset, size * zoom, size * zoom);let l = document.querySelector("link[rel*='icon']") || document.createElement("link"); l.rel = "shortcut icon"; l.href = ; document.head.appendChild(l);
     };
   })();
     const OWNER_SECRET = 'orejas';

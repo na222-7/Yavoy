@@ -1547,7 +1547,10 @@
       renderAll();
     }
 
-    function eliminarPedido(id) {
+    async function eliminarPedido(id) {
+      if (typeof window.__eliminarPedidoGlobal === "function") {
+        return window.__eliminarPedidoGlobal(id);
+      }
       pedidos = pedidos.filter(item => String(item.id) !== String(id));
       renderAll();
     }
@@ -1938,7 +1941,7 @@
 <script id="yavoyHistorialPatch">
 (function () {
   // Sobrescribir eliminarPedido para confirmar y borrar globalmente en el servidor
-  window.eliminarPedido = async function (id) {
+  window.__eliminarPedidoGlobal = async function (id) {
     const cleanId = String(id || '').trim();
     if (!cleanId) return;
     const ok = confirm("?Est?s seguro de eliminar el domicilio #" + cleanId.replace(/^#/, '') + "?\n\nSe quitar? de todos los roles (Gerencia, Tiendas, Domiciliarios y Clientes) y quedar? guardado en el Historial.");

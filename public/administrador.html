@@ -1,4 +1,4 @@
-�<!DOCTYPE html>
+·<!DOCTYPE html>
 <html lang="es">
 <head>
     <!-- Icono de la pestaña del navegador (Favicon) -->
@@ -6,7 +6,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-  <title>¡Ya voy! � Panel Gerencial de Operaciones</title>
+  <title>¡Ya voy! · Panel Gerencia</title>
   <style>
     :root {
       --bg-root: #07090f;
@@ -333,7 +333,7 @@
       box-shadow: var(--shadow-white);
     }
 
-    /* ================= NAVEGACI�N ================= */
+    /* ================= NAVEGACI·N ================= */
     .subnav {
       background: var(--bg-glass);
       backdrop-filter: blur(10px);
@@ -436,7 +436,7 @@
     .kpi-value.alert { color: var(--amber); }
     .kpi-value.money { color: var(--text-main); font-size: 1.04rem; }
 
-    /* ================= BOTONES CON ANIMACI�N BLANCA ================= */
+    /* ================= BOTONES CON ANIMACI·N BLANCA ================= */
     .btn {
       padding: 5px 10px;
       border-radius: 7px;
@@ -1015,7 +1015,7 @@
     </div>
   </header>
 
-  <!-- ================= PESTA�AS ================= -->
+  <!-- ================= PESTA·AS ================= -->
   <nav class="subnav">
     <button class="nav-tab active" onclick="switchTab('radar', this)">Despacho en Vivo</button>
     <button class="nav-tab" onclick="switchTab('soporte', this)">Chat Soporte Tiendas</button>
@@ -1089,7 +1089,7 @@
 
           <div class="console-actions">
             <span style="font-size:0.74rem; color:var(--text-muted); font-weight:700;">
-              �rdenes activas en operación
+              ·rdenes activas en operación
             </span>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <span class="badge badge-amber">Pendientes: <strong id="count-pending">0</strong></span>
@@ -1190,7 +1190,7 @@
         </div>
       </div>
 
-      <!-- VISTA 5: LIQUIDACI�N -->
+      <!-- VISTA 5: LIQUIDACI·N -->
       <div id="tab-liquidacion" class="tab-view">
         <div class="board-header">
           <h1 class="board-title">Liquidación de Servicios (20%)</h1>
@@ -1629,7 +1629,7 @@
               <strong>#${p.id}</strong>
               <span class="badge ${meta.badge}">${meta.label}</span>
               <strong>${p.tienda}</strong>
-              <span style="color:var(--text-muted);">�  ${p.barrio} (${p.km || 'N/A'})</span>
+              <span style="color:var(--text-muted);">·  ${p.barrio} (${p.km || 'N/A'})</span>
               <span style="color:var(--text-soft);">${p.repartidor || p.pago}</span>
               <span class="price-tag">$${Number(p.tarifa || 0).toLocaleString('es-CO')} COP</span>
             </div>

@@ -285,3 +285,30 @@
     run();
   }
 })();
+
+
+;(function(){
+  if (window.__yavoyOneClickChat) return;
+  window.__yavoyOneClickChat = true;
+  let downX = 0, downY = 0, downTime = 0;
+  document.addEventListener("pointerdown", function(e){
+    const btn = e.target.closest("#yvChatToggleBtn");
+    if (!btn) return;
+    downX = e.clientX; downY = e.clientY; downTime = Date.now();
+  }, true);
+  document.addEventListener("pointerup", function(e){
+    const btn = e.target.closest("#yvChatToggleBtn");
+    if (!btn) return;
+    const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+    const elapsed = Date.now() - downTime;
+    if (dist < 12 && elapsed < 450) {
+      const box = document.getElementById("yvMiniChat");
+      if (box) {
+        e.stopImmediatePropagation();
+        box.classList.toggle("yv-open");
+        const dot = document.getElementById("yvChatUnreadDot");
+        if (dot && box.classList.contains("yv-open")) dot.style.display = "none";
+      }
+    }
+  }, true);
+})();

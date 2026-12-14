@@ -65,7 +65,11 @@
     const input = document.getElementById('supportMessageInput') || document.querySelector('.chat-compose input');
     if (!input || !input.value.trim()) return;
 
-    const canalObj = canalesChatReales.find(c => c.nombre === tiendaChatActiva);
+    const nombreActivo = (typeof tiendaChatActiva !== 'undefined' && tiendaChatActiva ? tiendaChatActiva : (document.querySelector('.chat-item.active, .store-item.active, [data-chat].active')?.textContent || '')).trim().toLowerCase();
+    let canalObj = (canalesChatReales || []).find(c => (c.nombre || '').trim().toLowerCase() === nombreActivo || nombreActivo.includes((c.nombre || '').trim().toLowerCase()));
+    if (!canalObj && nombreActivo) {
+      canalObj = { id: nombreActivo.replace(/\s+/g, '-'), nombre: tiendaChatActiva || nombreActivo };
+    }
     if (!canalObj) return alert('Selecciona una tienda o domiciliario en la lista izquierda.');
 
     const text = input.value.trim();

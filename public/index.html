@@ -1766,14 +1766,21 @@ setInterval(() => {
 </script>
 
 
+
+
+
 <script>
 (function () {
-  if (window.__yavoyChatAvatarsStoreV1) return;
-  window.__yavoyChatAvatarsStoreV1 = true;
+  if (window.__yavoyChatAvatarsStoreV2) return;
+  window.__yavoyChatAvatarsStoreV2 = true;
 
   function applyStoreAvatars() {
     const boxes = document.querySelectorAll("#chatMessages, #storeChatMessages, .chat-messages");
     boxes.forEach(box => {
+      if (!box.dataset.obsAttached) {
+        box.dataset.obsAttached = "1";
+        new MutationObserver(applyStoreAvatars).observe(box, { childList: true });
+      }
       Array.from(box.children).forEach(bubble => {
         if (bubble.dataset.hasAvatar || bubble.classList.contains("yv-store-row")) return;
         const txt = bubble.textContent || "";
@@ -1801,6 +1808,11 @@ setInterval(() => {
     });
   }
 
-  setInterval(applyStoreAvatars, 450);
+  if (document.readyState === "loading") {
+    window.addEventListener("DOMContentLoaded", applyStoreAvatars);
+  } else {
+    applyStoreAvatars();
+  }
+  setTimeout(applyStoreAvatars, 500);
 })();
 </script>

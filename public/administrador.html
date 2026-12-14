@@ -1886,6 +1886,9 @@ window.cerrarChatSoporte = async function () {
 </script>
 
 
+
+
+
 <style>
   .yv-avatar {
     width: 28px;
@@ -1894,7 +1897,7 @@ window.cerrarChatSoporte = async function () {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 800;
     flex-shrink: 0;
     user-select: none;
@@ -1919,36 +1922,60 @@ window.cerrarChatSoporte = async function () {
   .yv-msg-row.owner {
     flex-direction: row-reverse;
   }
+  .yv-msg-row.system {
+    justify-content: center;
+  }
+  .yv-msg-row.system .msg-bubble {
+    background: rgba(239, 68, 68, 0.14) !important;
+    border: 1px solid rgba(248, 113, 113, 0.45) !important;
+    color: #fca5a5 !important;
+    text-align: center;
+    border-radius: 999px !important;
+    padding: 6px 16px !important;
+  }
 </style>
 <script>
 (function () {
-  if (window.__yavoyChatAvatarsAdminV1) return;
-  window.__yavoyChatAvatarsAdminV1 = true;
+  if (window.__yavoyChatAvatarsAdminV2) return;
+  window.__yavoyChatAvatarsAdminV2 = true;
 
   function applyAdminAvatars() {
     const headerTitle = document.getElementById("activeStoreChatName");
     if (headerTitle && !headerTitle.dataset.hasAvatar) {
       headerTitle.dataset.hasAvatar = "1";
+      const wrap = headerTitle.parentElement;
+      const outer = document.createElement("div");
+      outer.style.cssText = "display:flex;align-items:center;gap:10px;";
       const av = document.createElement("span");
       av.className = "yv-avatar yv-avatar-store";
-      av.style.marginRight = "8px";
+      av.style.width = "34px";
+      av.style.height = "34px";
+      av.style.fontSize = "16px";
       av.textContent = "🏪";
-      headerTitle.parentElement.insertBefore(av, headerTitle);
-      headerTitle.parentElement.style.display = "flex";
-      headerTitle.parentElement.style.alignItems = "center";
+      wrap.parentNode.insertBefore(outer, wrap);
+      outer.appendChild(av);
+      outer.appendChild(wrap);
     }
 
     const box = document.getElementById("chatMessagesBox");
     if (!box) return;
     box.querySelectorAll(".msg-bubble").forEach(bubble => {
       if (bubble.parentElement && bubble.parentElement.classList.contains("yv-msg-row")) return;
+      const txt = (bubble.textContent || "").trim();
+      const isSystem = txt.includes("Chat finalizado");
       const isOwner = bubble.classList.contains("msg-owner");
       const storeName = window.tiendaChatActiva || "T";
       const initial = storeName.trim().charAt(0).toUpperCase() || "T";
 
       const row = document.createElement("div");
-      row.className = "yv-msg-row " + (isOwner ? "owner" : "store");
+      if (isSystem) {
+        row.className = "yv-msg-row system";
+        bubble.parentNode.insertBefore(row, bubble);
+        row.appendChild(bubble);
+        return;
+      }
 
+      row.className = "yv-msg-row " + (isOwner ? "owner" : "store");
       const av = document.createElement("div");
       av.className = "yv-avatar " + (isOwner ? "yv-avatar-owner" : "yv-avatar-store");
       av.textContent = isOwner ? "🐰" : initial;
@@ -1959,6 +1986,26 @@ window.cerrarChatSoporte = async function () {
     });
   }
 
-  setInterval(applyAdminAvatars, 400);
+  // Envolver renderSupportChat para ejecutar al instante sin parpadeo
+  function hookRender() {
+    if (typeof window.renderSupportChat === "function" && !window.renderSupportChat.__avatarHooked) {
+      const orig = window.renderSupportChat;
+      const wrapped = function (...args) {
+        const res = orig.apply(this, args);
+        applyAdminAvatars();
+        return res;
+      };
+      wrapped.__avatarHooked = true;
+      window.renderSupportChat = wrapped;
+    }
+    applyAdminAvatars();
+  }
+
+  if (document.readyState === "loading") {
+    window.addEventListener("DOMContentLoaded", hookRender);
+  } else {
+    hookRender();
+  }
+  setTimeout(hookRender, 300);
 })();
 </script>

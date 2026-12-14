@@ -36,7 +36,7 @@
       const offset = (size * (1 - zoom)) / 2;
       ctx.drawImage(img, offset, offset, size * zoom, size * zoom);
 
-      document.getElementById("dynamicFavicon").href = canvas.toDataURL("image/png");
+      (document.getElementById("dynamicFavicon") || {}).href = canvas.toDataURL("image/png");
     };
   })();
 </script>
@@ -1647,7 +1647,48 @@ window.addEventListener("load", () => {
   window.addEventListener("DOMContentLoaded", pullMessages);
 })();
 </script>
+<script>
+(function () {
+  if (window.__yavoyGuardPushFix) return;
+  window.__yavoyGuardPushFix = true;
+
+  window.addEventListener("error", function (ev) {
+    if (ev && ev.message && ev.message.includes("Cannot set properties of null (setting 'href')")) {
+      ev.preventDefault();
+    }
+  });
+
+  window.addEventListener("unhandledrejection", function (ev) {
+    const msg = String(ev && ev.reason && ev.reason.message || ev.reason || "");
+    if (msg.includes("Cannot read properties of undefined (reading 'push')")) {
+      ev.preventDefault();
+    }
+  });
+
+  document.addEventListener("DOMContentLoaded", function () {
+    if (typeof window.despacharMensajeSoporte === "function") {
+      const orig = window.despacharMensajeSoporte;
+      window.despacharMensajeSoporte = async function (...args) {
+        try {
+          if (typeof window.mensajesSoporte === "object" && window.mensajesSoporte !== null && !Array.isArray(window.mensajesSoporte)) {
+            const key = window.canalActivoSoporte || window.tiendaSeleccionada || "tienda-ferre";
+            if (!Array.isArray(window.mensajesSoporte[key])) {
+              window.mensajesSoporte[key] = [];
+            }
+          }
+          return await orig.apply(this, args);
+        } catch (err) {
+          if (!String(err && err.message || "").includes("reading 'push'")) {
+            throw err;
+          }
+        }
+      };
+    }
+  });
+})();
+</script>
 </body>
 </html>
+
 
 

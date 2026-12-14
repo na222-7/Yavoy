@@ -46,7 +46,13 @@ window.tiendaChatActiva = window.tiendaChatActiva || "";
           const hashChat = tiendaChatActiva + '|' + JSON.stringify(msgs) + '|' + JSON.stringify(canalesChatReales);
           if (hashChat !== ultimoHashChat || chChanged) {
             ultimoHashChat = hashChat;
-            historialSoporte[tiendaChatActiva] = msgs;
+            const normalizados = (Array.isArray(msgs) ? msgs : []).map(m => ({
+              sender: m.sender || m.remitente || (m.senderName && m.senderName.includes('Gerencia') ? 'owner' : 'store'),
+              text: m.text || m.mensaje || m.texto || m.body || '',
+              time: m.time || m.hora || new Date(m.timestamp || Date.now()).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+            }));
+            window.historialSoporte = window.historialSoporte || {};
+            window.historialSoporte[window.tiendaChatActiva] = normalizados;
             if (typeof renderSupportChat === 'function') renderSupportChat();
           }
         }
@@ -90,6 +96,8 @@ window.tiendaChatActiva = window.tiendaChatActiva || "";
     }
   };
 
-  setInterval(syncTodoAdmin, 2500);
+  window.forzarSyncChat = function() { ultimoHashChat = ''; syncTodoAdmin(); };
+  syncTodoAdmin();
+  setInterval(syncTodoAdmin, 2000);
   syncTodoAdmin();
 })();

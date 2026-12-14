@@ -176,4 +176,65 @@ setInterval(syncDomiciliariosYPedidos, 3000);
       syncBtn.parentNode.insertBefore(btnClean, syncBtn.nextSibling);
     }
   }, 800);
+  let canalesChatReales = [];
+
+  async function syncChatAdmin() {
+    try {
+      const resCh = await fetch('/api/chat/channels');
+      if (resCh.ok) {
+        canalesChatReales = await resCh.json();
+        if (typeof tiendasSoporte !== 'undefined') {
+          tiendasSoporte.length = 0;
+          canalesChatReales.forEach(c => tiendasSoporte.push(c));
+        }
+        if ((!tiendaChatActiva || !canalesChatReales.some(c => c.nombre === tiendaChatActiva)) && canalesChatReales.length > 0) {
+          tiendaChatActiva = canalesChatReales[0].nombre;
+        }
+      }
+
+      const canalObj = canalesChatReales.find(c => c.nombre === tiendaChatActiva);
+      if (canalObj && typeof historialSoporte !== 'undefined') {
+        const resMsgs = await fetch('/api/chat/' + encodeURIComponent(canalObj.id));
+        if (resMsgs.ok) {
+          historialSoporte[tiendaChatActiva] = await resMsgs.json();
+        }
+      }
+
+      if (typeof renderSupportChat === 'function') {
+        renderSupportChat();
+      }
+    } catch (e) {
+      console.warn('Error sincronizando chat:', e);
+    }
+  }
+
+  window.enviarMensajeSoporte = async function (e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const input = document.getElementById('supportMessageInput') || document.querySelector('.chat-compose input');
+    if (!input) return;
+    const text = input.value.trim();
+    if (!text) return;
+
+    const canalObj = canalesChatReales.find(c => c.nombre === tiendaChatActiva);
+    if (!canalObj) {
+      alert('Selecciona primero una tienda o domiciliario real en la lista izquierda.');
+      return;
+    }
+
+    input.value = '';
+    await fetch('/api/chat/' + encodeURIComponent(canalObj.id), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sender: 'owner',
+        senderName: 'Gerencia ¡Ya voy!',
+        text: text
+      })
+    });
+
+    await syncChatAdmin();
+  };
+
+  setInterval(syncChatAdmin, 3000);
+  syncChatAdmin();
 })();

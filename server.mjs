@@ -1333,10 +1333,128 @@ app.delete('/api/admin/domis/:id', (req, res) => {
     res.status(500).json({ ok: false, error: err.message });
   }
 });
+// ==================== API CHAT EN TIEMPO REAL (GERENCIA <-> TIENDAS Y DOMICILIARIOS) ====================
+app.get('/api/chat/channels', (req, res) => {
+  try {
+    const channels = [];
+    const seen = new Set();
+
+    for (const st of Object.values(db.stores || {})) {
+      const id = String(st.storeId || st.id || st.name);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      channels.push({
+        id,
+        nombre: st.name || id,
+        tipo: 'Tienda',
+        zona: '🏪 Tienda Aliada · Canal Directo',
+        telefono: st.phone || ''
+      });
+    }
+
+    const storesPath = path.join(__dirname, 'stores.json');
+    if (fs.existsSync(storesPath)) {
+      const fileStores = JSON.parse(fs.readFileSync(storesPath, 'utf8'));
+      for (const st of (Array.isArray(fileStores) ? fileStores : [])) {
+        const id = String(st.id || st.name);
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        channels.push({
+          id,
+          nombre: st.name || id,
+          tipo: 'Tienda',
+          zona: '🏪 Tienda Aliada · Canal Directo',
+          telefono: st.phone || ''
+        });
+      }
+    }
+
+    for (const d of (Array.isArray(db.couriers) ? db.couriers : [])) {
+      const id = 'domi-' + String(d.cedula || d.id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      channels.push({
+        id,
+        nombre: `${d.name} (Domi)`,
+        tipo: 'Domiciliario',
+        zona: `🛵 Domiciliario · CC ${d.cedula || ''} (${d.online !== false ? 'En línea' : 'Pausado'})`,
+        telefono: d.phone || ''
+      });
+    }
+
+    res.json(channels);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/chat/:channelId', (req, res) => {
+  if (!db.chats || typeof db.chats !== 'object') db.chats = {};
+  const ch = String(req.params.channelId);
+  res.json(Array.isArray(db.chats[ch]) ? db.chats[ch] : []);
+});
+
+app.post('/api/chat/:channelId', (req, res) => {
+  try {
+    if (!db.chats || typeof db.chats !== 'object') db.chats = {};
+    const ch = String(req.params.channelId);
+    const { sender, senderName, text } = req.body || {};
+    if (!text || !String(text).trim()) {
+      return res.status(400).json({ ok: false, error: 'Mensaje vacío' });
+    }
+    if (!Array.isArray(db.chats[ch])) db.chats[ch] = [];
+
+    const nowTime = new Date().toLocaleTimeString('es-CO', {
+      timeZone: 'America/Bogota',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+
+    const msg = {
+      id: Date.now(),
+      sender: sender || 'owner',
+      senderName: senderName || (sender === 'owner' ? 'Gerencia ¡Ya voy!' : 'Aliado'),
+      text: String(text).trim(),
+      time: nowTime
+    };
+
+    db.chats[ch].push(msg);
+    saveDb(db);
+    res.json({ ok: true, message: msg, messages: db.chats[ch] });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
 app.listen(PORT, '0.0.0.0', () => {
   saveDb(db);
   startTelegramPolling();
-  console.log(`Servidor corriendo en http://0.0.0.0:${PORT}`);
+  console.log(`Orejeas volando 🐇 en http://0.0.0.0:${PORT}`);
 });
 
 
+
+
+// --- LIMPIEZA REAL DE ORDENES EN SERVIDOR ---
+app.post("/api/orders/clear-test", (req, res) => {
+  try {
+    if (Array.isArray(globalThis.orders)) globalThis.orders.length = 0;
+    if (Array.isArray(globalThis.pedidos)) globalThis.pedidos.length = 0;
+    if (Array.isArray(globalThis.deliveries)) globalThis.deliveries.length = 0;
+    return res.json({ ok: true, cleared: true });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: String(err) });
+  }
+});
+
+app.delete("/api/orders/:id", (req, res) => {
+  const id = String(req.params.id || "");
+  for (const arr of [globalThis.orders, globalThis.pedidos, globalThis.deliveries]) {
+    if (Array.isArray(arr)) {
+      const idx = arr.findIndex((o) => String(o?.id ?? o?.orderId ?? o?.codigo ?? "") === id);
+      if (idx !== -1) arr.splice(idx, 1);
+    }
+  }
+  return res.json({ ok: true, deletedId: id });
+});
+// --- FIN LIMPIEZA REAL DE ORDENES ---

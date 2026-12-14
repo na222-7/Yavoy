@@ -1804,7 +1804,7 @@
   window.fetch = function (u, o) {
     if (typeof u === "string" && u.includes("/api/chat/") && !u.includes("all-channels") && !u.includes("channels-legacy")) {
       const a = window.__yavoyActiveChannelSlug;
-      if (a && /^(domi-|usuario-|cliente-|domicilio-|orden-|pedido-)/i.test(a)) {
+      if (a && a !== "tienda-ferre") {
         u = "/api/chat/" + encodeURIComponent(a) + (u.endsWith("/close") ? "/close" : "");
       }
     }

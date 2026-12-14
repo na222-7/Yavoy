@@ -1,6 +1,12 @@
 ﻿(function () {
   if (location.pathname.includes("administrador")) return;
 
+  window.__yavoyRegisterChannelPing = function(chId, name, role) {
+    if (!chId) return;
+    fetch("/api/chat/" + encodeURIComponent(chId)).catch(() => {});
+  };
+
+
   let actId = "";
   let isOpen = false;
   let lastCount = 0;
@@ -34,7 +40,7 @@
     if (isShown("domiWrap")) {
       const ccTxt = (document.getElementById("domiCedulaDisplay")?.textContent || localStorage.getItem("yavoy_domi_cc") || "").replace(/[^0-9]/g, "");
       const nameTxt = (document.getElementById("domiNameDisplay")?.textContent || "").trim();
-      return { id: "domi-" + (ccTxt || "activo"), name: nameTxt ? "Domi · " + nameTxt : (ccTxt ? "Domi " + ccTxt : "Domiciliario"), role: "domi", icon: "🛵", label: "Soporte Domi" };
+      return { id: "domi-" + (ccTxt || "activo"), name: nameTxt ? "Domi · " + nameTxt : (ccTxt ? "Domi " + ccTxt : "Domiciliario"), role: "domi", icon: "🛵", label: "Chat Gerencia" };
     }
 
     if (isShown("clienteWrap")) {
@@ -43,14 +49,14 @@
         cid = "cliente-" + Math.floor(1000 + Math.random() * 9000);
         localStorage.setItem("yavoy_client_chat_id", cid);
       }
-      return { id: cid, name: cid.replace("cliente-", "Cliente #"), role: "client", icon: "🙋", label: "Soporte Cliente" };
+      return { id: cid, name: cid.replace("cliente-", "Cliente #"), role: "client", icon: "🙋", label: "Chat Gerencia" };
     }
 
     try {
       const s = JSON.parse(localStorage.getItem("yavoy_store") || "null");
       if (s && (s.id || s.name)) {
         const slug = String(s.name || s.id).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-        return { id: slug || String(s.id), name: s.name || "Tienda", role: "store", icon: "🏪", label: "Soporte Tienda" };
+        return { id: slug || String(s.id), name: s.name || "Tienda", role: "store", icon: "🏪", label: "Chat Gerencia" };
       }
     } catch (_) {}
 

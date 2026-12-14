@@ -1,3 +1,4 @@
+window.tiendaChatActiva = window.tiendaChatActiva || "";
 ﻿(function () {
   if (window.__yavoyLiveRunning) return;
   window.__yavoyLiveRunning = true;

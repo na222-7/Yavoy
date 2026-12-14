@@ -800,6 +800,48 @@ app.post('/api/domi/presence', (req, res) => {
   return res.json({ ok: true, courier, assignedOrder, serverTime: getColombiaTimeStr() });
 });
 
+// === YAVOY_CANCEL_HISTORIAL_START ===
+app.post('/api/domicilios/:id/cancel', (req, res) => {
+  const targetId = decodeURIComponent(String(req.params.id || '')).trim().replace(/^#/, '');
+  let found = null;
+  for (const shift of Object.values(db.shifts || {})) {
+    const store = (db.stores && db.stores[shift.storeId]) || {};
+    for (const d of (shift.deliveries || [])) {
+      const cleanOrder = String(d.orderId || d.id || '').trim().replace(/^#/, '');
+      if (cleanOrder === targetId) {
+        d.cancelled = true;
+        d.dispatchStatus = 'cancelled';
+        d.cancelledAt = getColombiaTimeStr();
+        d.cancelledBy = (req.body && req.body.cancelledBy) || 'Gerencia';
+        found = { ...d, storeName: store.name || shift.storeId || 'Tienda Yavoy' };
+      }
+    }
+  }
+  if (found) {
+    saveDb(db);
+    return res.json({ ok: true, delivery: found });
+  }
+  return res.status(404).json({ ok: false, error: 'Pedido no encontrado' });
+});
+
+app.get('/api/domicilios/historial', (req, res) => {
+  const hist = [];
+  for (const shift of Object.values(db.shifts || {})) {
+    const store = (db.stores && db.stores[shift.storeId]) || {};
+    for (const d of (shift.deliveries || [])) {
+      if (d.cancelled || d.dispatchStatus === 'cancelled' || d.dispatchStatus === 'delivered' || d.dispatchStatus === 'completed') {
+        hist.push({
+          ...d,
+          storeId: shift.storeId,
+          storeName: store.name || shift.storeId || 'Tienda Yavoy'
+        });
+      }
+    }
+  }
+  res.json(hist.reverse());
+});
+// === YAVOY_CANCEL_HISTORIAL_END ===
+
 app.get('/api/domicilios', (req, res) => {
   processOrderLifecycle();
   const list = [];

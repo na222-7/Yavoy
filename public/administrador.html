@@ -1935,6 +1935,154 @@
   }
 })();
 </script>
+<script id="yavoyHistorialPatch">
+(function () {
+  // Sobrescribir eliminarPedido para confirmar y borrar globalmente en el servidor
+  window.eliminarPedido = async function (id) {
+    const cleanId = String(id || '').trim();
+    if (!cleanId) return;
+    const ok = confirm("?Est?s seguro de eliminar el domicilio #" + cleanId.replace(/^#/, '') + "?\n\nSe quitar? de todos los roles (Gerencia, Tiendas, Domiciliarios y Clientes) y quedar? guardado en el Historial.");
+    if (!ok) return;
+
+    try {
+      await fetch("/api/domicilios/" + encodeURIComponent(cleanId) + "/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cancelledBy: "Gerencia" })
+      });
+    } catch (e) {}
+
+    if (Array.isArray(window.pedidos)) {
+      window.pedidos = window.pedidos.filter(item => String(item.id).replace(/^#/, '') !== cleanId.replace(/^#/, ''));
+    }
+    if (typeof window.renderAll === "function") window.renderAll();
+    if (typeof window.cargarPedidos === "function") window.cargarPedidos();
+    if (typeof window.cargarHistorialAdmin === "function") window.cargarHistorialAdmin();
+  };
+
+  window.limpiarTodosLosPendientes = async function () {
+    const lista = Array.isArray(window.pedidos) ? [...window.pedidos] : [];
+    if (!lista.length) {
+      alert("No hay ?rdenes activas para limpiar.");
+      return;
+    }
+    if (!confirm("?Seguro que deseas eliminar las " + lista.length + " ?rdenes activas actuales y moverlas al Historial?")) return;
+    for (const p of lista) {
+      try {
+        await fetch("/api/domicilios/" + encodeURIComponent(String(p.id)) + "/cancel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cancelledBy: "Gerencia (Limpieza)" })
+        });
+      } catch (e) {}
+    }
+    window.pedidos = [];
+    if (typeof window.renderAll === "function") window.renderAll();
+    if (typeof window.cargarPedidos === "function") window.cargarPedidos();
+    if (typeof window.cargarHistorialAdmin === "function") window.cargarHistorialAdmin();
+  };
+
+  window.cargarHistorialAdmin = async function () {
+    const tbody = document.getElementById("tbodyHistorialAdmin");
+    if (!tbody) return;
+    try {
+      const r = await fetch("/api/domicilios/historial", { cache: "no-store" });
+      if (!r.ok) return;
+      const items = await r.json();
+      if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:18px;">No hay domicilios eliminados o finalizados en el historial a?n.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = items.map(d => {
+        const isCancel = d.cancelled || d.dispatchStatus === "cancelled";
+        const badge = isCancel
+          ? '<span style="background:rgba(239,68,68,0.2);color:#fca5a5;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;">Eliminado (' + (d.cancelledAt || '') + ')</span>'
+          : '<span style="background:rgba(34,197,94,0.2);color:#86efac;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;">Entregado</span>';
+        return '<tr>' +
+          '<td style="padding:10px;font-weight:700;">#' + String(d.orderId || d.id || '').replace(/^#/, '') + '</td>' +
+          '<td style="padding:10px;">' + (d.storeName || d.tienda || 'Tienda Yavoy') + '</td>' +
+          '<td style="padding:10px;">' + (d.neighborhood || d.barrio || '-') + '</td>' +
+          '<td style="padding:10px;">' + (d.courierName || 'Sin asignar') + '</td>' +
+          '<td style="padding:10px;font-weight:700;">
+</html>
+
+ + Number(d.deliveryFee || 0).toLocaleString("es-CO") + ' COP</td>' +
+          '<td style="padding:10px;">' + badge + '</td>' +
+        '</tr>';
+      }).join("");
+    } catch (e) {}
+  };
+
+  function inyectarHistorialUI() {
+    const liqBtn = Array.from(document.querySelectorAll("button")).find(b => /Liquidaci/i.test(b.textContent || ""));
+    if (liqBtn && !document.getElementById("btnTabHistorial")) {
+      const btn = document.createElement("button");
+      btn.id = "btnTabHistorial";
+      btn.type = "button";
+      btn.className = liqBtn.className.replace("active", "").trim();
+      btn.textContent = "Historial";
+      btn.onclick = function () {
+        if (typeof window.switchTab === "function") window.switchTab("historial");
+        document.querySelectorAll(".tab-view").forEach(v => v.style.display = "none");
+        const hv = document.getElementById("tab-historial");
+        if (hv) hv.style.display = "block";
+        window.cargarHistorialAdmin();
+      };
+      liqBtn.parentElement.appendChild(btn);
+
+      // Asegurar que al volver a las otras pesta?as se oculte tab-historial
+      liqBtn.parentElement.querySelectorAll("button").forEach(b => {
+        if (b.id !== "btnTabHistorial") {
+          b.addEventListener("click", () => {
+            const hv = document.getElementById("tab-historial");
+            if (hv) hv.style.display = "none";
+          });
+        }
+      });
+    }
+
+    const refTab = document.getElementById("tab-tiendas");
+    if (refTab && refTab.parentElement && !document.getElementById("tab-historial")) {
+      const sec = document.createElement("div");
+      sec.id = "tab-historial";
+      sec.className = "tab-view";
+      sec.style.display = "none";
+      sec.innerHTML = `
+        <div class="board-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <h1 class="board-title">Historial de Domicilios Eliminados y Finalizados</h1>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn" style="background:#ef4444;color:#fff;border:none;" onclick="limpiarTodosLosPendientes()">Limpiar ?rdenes de Prueba Activas</button>
+            <button type="button" class="btn btn-gold" onclick="cargarHistorialAdmin()">Actualizar Historial</button>
+          </div>
+        </div>
+        <div class="table-card" style="margin-top:12px;overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;text-align:left;font-size:13px;">
+            <thead>
+              <tr style="border-bottom:1px solid #1e293b;color:#94a3b8;">
+                <th style="padding:10px;">Orden</th>
+                <th style="padding:10px;">Tienda</th>
+                <th style="padding:10px;">Barrio</th>
+                <th style="padding:10px;">Domiciliario</th>
+                <th style="padding:10px;">Tarifa</th>
+                <th style="padding:10px;">Estado</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyHistorialAdmin"></tbody>
+          </table>
+        </div>
+      `;
+      refTab.parentElement.appendChild(sec);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    window.addEventListener("DOMContentLoaded", inyectarHistorialUI);
+  } else {
+    inyectarHistorialUI();
+  }
+  setTimeout(inyectarHistorialUI, 800);
+})();
+</script>
 </body>
 </html>
 

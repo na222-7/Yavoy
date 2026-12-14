@@ -22,37 +22,45 @@ window.tiendaChatActiva = window.tiendaChatActiva || "";
         }
       }
 
+      
       // 2. Sincronizar canales reales del chat
       const resCh = await fetch('/api/chat/channels');
       let chChanged = false;
       if (resCh.ok) {
-        canalesChatReales = await resCh.json();
-        if (typeof tiendasSoporte !== 'undefined') {
-          tiendasSoporte.length = 0;
-          canalesChatReales.forEach(c => tiendasSoporte.push(c));
+        const dataCh = await resCh.json();
+        canalesChatReales = Array.isArray(dataCh) ? dataCh : (dataCh.channels || []);
+        if (typeof window.tiendasSoporte !== 'undefined' && canalesChatReales.length > 0) {
+          window.tiendasSoporte.length = 0;
+          canalesChatReales.forEach(c => window.tiendasSoporte.push(c));
         }
-        if ((!tiendaChatActiva || !canalesChatReales.some(c => c.nombre === tiendaChatActiva)) && canalesChatReales.length > 0) {
-          tiendaChatActiva = canalesChatReales[0].nombre;
+        const activoActual = (window.tiendaChatActiva || '').trim().toLowerCase();
+        const existeActivo = canalesChatReales.some(c => (c.nombre || '').trim().toLowerCase() === activoActual);
+        if ((!activoActual || !existeActivo) && canalesChatReales.length > 0) {
+          window.tiendaChatActiva = canalesChatReales[0].nombre;
+          if (typeof tiendaChatActiva !== 'undefined') tiendaChatActiva = window.tiendaChatActiva;
           chChanged = true;
         }
       }
 
       // 3. Cargar mensajes del canal activo y redibujar SOLO si cambiaron
-      const canalObj = canalesChatReales.find(c => c.nombre === tiendaChatActiva);
-      if (canalObj && typeof historialSoporte !== 'undefined') {
+      const activoNombre = (window.tiendaChatActiva || '').trim().toLowerCase();
+      const canalObj = canalesChatReales.find(c => (c.nombre || '').trim().toLowerCase() === activoNombre);
+      if (canalObj) {
         const resMsgs = await fetch('/api/chat/' + encodeURIComponent(canalObj.id));
         if (resMsgs.ok) {
-          const msgs = await resMsgs.json();
-          const hashChat = tiendaChatActiva + '|' + JSON.stringify(msgs) + '|' + JSON.stringify(canalesChatReales);
+          const rawMsgs = await resMsgs.json();
+          const listaMsgs = Array.isArray(rawMsgs) ? rawMsgs : (rawMsgs.messages || rawMsgs.historial || []);
+          const hashChat = canalObj.nombre + '|' + JSON.stringify(listaMsgs) + '|' + JSON.stringify(canalesChatReales);
           if (hashChat !== ultimoHashChat || chChanged) {
             ultimoHashChat = hashChat;
-            const normalizados = (Array.isArray(msgs) ? msgs : []).map(m => ({
-              sender: m.sender || m.remitente || (m.senderName && m.senderName.includes('Gerencia') ? 'owner' : 'store'),
-              text: m.text || m.mensaje || m.texto || m.body || '',
-              time: m.time || m.hora || new Date(m.timestamp || Date.now()).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
-            }));
             window.historialSoporte = window.historialSoporte || {};
-            window.historialSoporte[window.tiendaChatActiva] = normalizados;
+            if (listaMsgs.length > 0) {
+              window.historialSoporte[canalObj.nombre] = listaMsgs.map(m => ({
+                sender: (m.sender === 'owner' || (m.senderName && m.senderName.toLowerCase().includes('gerencia'))) ? 'owner' : 'store',
+                text: m.text || m.mensaje || m.texto || '',
+                time: m.time || m.hora || new Date(m.timestamp || Date.now()).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })
+              }));
+            }
             if (typeof renderSupportChat === 'function') renderSupportChat();
           }
         }

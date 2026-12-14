@@ -1332,7 +1332,7 @@
       { nombre: 'Carlos M.', zona: 'Pausa de turno', estado: 'Ocupado', clase: 'badge-amber', entregas: 3, efectivo: 14000 }
     ];
 
-    window.tiendasSoporte = [
+    var tiendasSoporte = window.tiendasSoporte = [
       { nombre: 'Burger Express', zona: 'Centro · Soporte Despacho', telefono: '3001112233' },
       { nombre: 'Pizzería Napoli', zona: 'Pinares · Soporte Despacho', telefono: '3004445566' },
       { nombre: 'Pollos El Rey', zona: 'Turín · Soporte Despacho', telefono: '3005556677' },
@@ -1340,9 +1340,9 @@
       { nombre: 'Tacos & Grill', zona: 'Cuba · Soporte Despacho', telefono: '3008889900' }
     ];
 
-    window.tiendaChatActiva = tiendasSoporte[0].nombre; if (typeof window.forzarSyncChat === "function") window.forzarSyncChat();
+    var tiendaChatActiva = window.tiendaChatActiva = tiendasSoporte[0].nombre; if (typeof window.forzarSyncChat === "function") window.forzarSyncChat();
 
-    window.historialSoporte = {
+    var historialSoporte = window.historialSoporte = {
       'Burger Express': [
         { sender: 'store', text: 'Pedido #4028 listo para recoger en punto.', time: '01:32 a. m.' },
         { sender: 'owner', text: 'Asignamos domiciliario enseguida.', time: '01:33 a. m.' }

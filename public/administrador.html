@@ -1547,13 +1547,7 @@
       renderAll();
     }
 
-    async function eliminarPedido(id) {
-      if (typeof window.__eliminarPedidoGlobal === "function") {
-        return window.__eliminarPedidoGlobal(id);
-      }
-      pedidos = pedidos.filter(item => String(item.id) !== String(id));
-      renderAll();
-    }
+    async async function eliminarPedido(id){ if(window.__eliminarPedidoGlobal) return window.__eliminarPedidoGlobal(id); }
 
     function crearPedidoManual(e) {
       e.preventDefault();
@@ -2017,7 +2011,7 @@
   };
 
   function inyectarHistorialUI() {
-    const liqBtn = Array.from(document.querySelectorAll("button")).find(b => /Liquidaci/i.test(b.textContent || ""));
+    const liqBtn = Array.from(document.querySelectorAll("button")).find(b => /Liquidaci|Domiciliarios/i.test(b.textContent || ""));
     if (liqBtn && !document.getElementById("btnTabHistorial")) {
       const btn = document.createElement("button");
       btn.id = "btnTabHistorial";

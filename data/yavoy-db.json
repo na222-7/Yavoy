@@ -68,10 +68,11 @@
           "paymentDisplay": "Efectivo (efectivo)",
           "orderTotal": 0,
           "deliveryFee": 0,
-          "dispatchStatus": "ENCONTRAMOS REPARTIDOR",
+          "dispatchStatus": "Sé paciente, ya estás en cola",
           "deliveryPin": "6146",
           "courierId": "DOM-01",
-          "assignedDistanceKm": 3.2
+          "assignedDistanceKm": 3.2,
+          "createdAtMs": 1797245150539
         },
         {
           "orderId": "YVY-600700",
@@ -85,16 +86,17 @@
           "paymentDisplay": "Llave",
           "orderTotal": 0,
           "deliveryFee": 0,
-          "dispatchStatus": "EN CAMINO",
+          "dispatchStatus": "Sé paciente, ya estás en cola",
           "deliveryPin": "0755",
           "courierId": "DOM-01",
-          "assignedDistanceKm": 3.2
+          "assignedDistanceKm": 3.2,
+          "createdAtMs": 1797245150539
         },
         {
           "orderId": "YVY-528344",
-          "assignedAt": "02:54 a. m.",
+          "assignedAt": "05:52:51 a. m.",
           "neighborhood": "dosquebradas",
-          "courierName": "Por asignar",
+          "courierName": "jackson",
           "clientName": "Yesh",
           "itemsSummary": "dame unas hamburguesa",
           "paymentMethod": "Efectivo",
@@ -102,8 +104,17 @@
           "paymentDisplay": "Efectivo (efectivo)",
           "orderTotal": 18000,
           "deliveryFee": 0,
-          "dispatchStatus": "EN COCINA",
-          "deliveryPin": "2779"
+          "dispatchStatus": "Asignado y en ruta",
+          "deliveryPin": "2779",
+          "createdAtMs": 1797245150539,
+          "courierId": "DOM-mxjz9vu5-fyyr",
+          "auditLog": [
+            {
+              "time": "05:52:51 a. m.",
+              "role": "Sistema Automático",
+              "detail": "Asignado automáticamente a jackson (CC: 1236439307) · En ruta"
+            }
+          ]
         },
         {
           "orderId": "YVY-391238",
@@ -117,8 +128,9 @@
           "paymentDisplay": "Efectivo (efectivo)",
           "orderTotal": 0,
           "deliveryFee": 0,
-          "dispatchStatus": "EN CAMINO",
-          "deliveryPin": "2691"
+          "dispatchStatus": "Sé paciente, ya estás en cola",
+          "deliveryPin": "2691",
+          "createdAtMs": 1797245150539
         }
       ]
     },
@@ -137,8 +149,9 @@
           "courierName": "Domiciliario asignado",
           "orderTotal": 25000,
           "deliveryFee": 4500,
-          "dispatchStatus": "ENCONTRAMOS REPARTIDOR",
-          "deliveryPin": "1950"
+          "dispatchStatus": "Sé paciente, ya estás en cola",
+          "deliveryPin": "1950",
+          "createdAtMs": 1797245150539
         },
         {
           "orderId": "YV-mxk70fpi-tsks",
@@ -147,8 +160,9 @@
           "courierName": "Domiciliario asignado",
           "orderTotal": 25000,
           "deliveryFee": 4500,
-          "dispatchStatus": "ENCONTRAMOS REPARTIDOR",
-          "deliveryPin": "4157"
+          "dispatchStatus": "Sé paciente, ya estás en cola",
+          "deliveryPin": "4157",
+          "createdAtMs": 1797245150539
         },
         {
           "orderId": "YV-mxk717jc-7183",
@@ -157,8 +171,9 @@
           "courierName": "Domiciliario asignado",
           "orderTotal": 25000,
           "deliveryFee": 4500,
-          "dispatchStatus": "ENCONTRAMOS REPARTIDOR",
-          "deliveryPin": "7918"
+          "dispatchStatus": "Sé paciente, ya estás en cola",
+          "deliveryPin": "7918",
+          "createdAtMs": 1797245150539
         }
       ]
     },
@@ -169,7 +184,24 @@
       "openedAt": "2026-12-12T09:11:57.991Z",
       "closedAt": null,
       "status": "open",
-      "deliveries": []
+      "deliveries": [
+        {
+          "orderId": "YVY-946973",
+          "assignedAt": "05:21 a. m.",
+          "neighborhood": "ninguna",
+          "courierName": "Por asignar",
+          "clientName": "Yesh",
+          "itemsSummary": "/mod",
+          "paymentMethod": "Efectivo",
+          "paymentNotes": "efectivo",
+          "paymentDisplay": "Efectivo (efectivo)",
+          "orderTotal": 0,
+          "deliveryFee": 0,
+          "dispatchStatus": "Sé paciente, ya estás en cola",
+          "deliveryPin": "0269",
+          "createdAtMs": 1797245150539
+        }
+      ]
     }
   },
   "clients": [

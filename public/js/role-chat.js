@@ -1,16 +1,5 @@
 (function () {
-  const btnRef = document.createElement('button');
-  btnRef.type = 'button';
-  btnRef.textContent = '🔄 Actualizar';
-  btnRef.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:9999;background:#76c800;color:#fff;border:none;border-radius:999px;padding:10px 18px;font-weight:700;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,0.22);cursor:pointer;';
-  btnRef.onclick = async () => {
-    btnRef.textContent = '⏳...';
-    if (typeof loadStoreDeliveries === 'function') await loadStoreDeliveries();
-    if (typeof renderDomi === 'function') await renderDomi();
-    await refreshRoleChat();
-    setTimeout(() => { btnRef.textContent = '🔄 Actualizar'; }, 400);
-  };
-  document.body.appendChild(btnRef);
+  // Boton Actualizar eliminado
 
   function getCh() {
     try {

@@ -1391,61 +1391,54 @@ app.get('/api/chat/channels-legacy', (req, res) => {
 
 app.get("/api/chat/all-channels", (req, res) => {
   try {
+    if (!db || typeof db !== "object") global.db = {};
     if (!db.chats || typeof db.chats !== "object") db.chats = {};
-    const list = [];
-    const seen = new Set();
-
-    const addItem = (id, nombre, categoria, meta) => {
-      const cleanId = String(id || "").trim();
-      if (!cleanId || seen.has(cleanId)) return;
-      seen.add(cleanId);
-      const msgs = Array.isArray(db.chats[cleanId]) ? db.chats[cleanId] : [];
-      const last = msgs.length ? msgs[msgs.length - 1] : null;
-      list.push({
-        id: cleanId,
-        nombre: nombre || cleanId,
-        categoria,
-        meta: meta || "",
-        count: msgs.length,
-        lastText: last ? String(last.text || "").slice(0, 60) : "",
-        lastTime: last ? (last.time || "") : ""
-      });
+    const l = [], s = new Set();
+    const toArr = (v) => Array.isArray(v) ? v : (v && typeof v === "object" ? Object.values(v) : []);
+    const add = (id, n, cat, m) => {
+      id = String(id || "").trim();
+      if (!id || s.has(id)) return;
+      s.add(id);
+      const ms = Array.isArray(db.chats[id]) ? db.chats[id] : [];
+      const lt = ms[ms.length - 1];
+      l.push({ id, nombre: n || id, categoria: cat, meta: m || "", lastText: lt ? String(lt.text || "").slice(0, 60) : "" });
     };
 
-    for (const st of Object.values(db.stores || {})) {
-      const id = String(st.storeId || st.id || st.name || "").toLowerCase().replace(/\s+/g, "-");
-      addItem(id, st.name || id, "tienda", "Comercio Aliado · Soporte Directo");
+    // Tiendas (ingles y espanol + stores.json)
+    for (const st of [...toArr(db.stores), ...toArr(db.tiendas)]) {
+      const slug = String(st.storeId || st.id || st.nombre || st.name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      add(slug, st.nombre || st.name || slug, "tienda", "Comercio Aliado");
     }
-    const storesPath = path.join(__dirname, "stores.json");
-    if (fs.existsSync(storesPath)) {
-      const fileStores = JSON.parse(fs.readFileSync(storesPath, "utf8"));
-      for (const st of (Array.isArray(fileStores) ? fileStores : [])) {
-        const id = String(st.id || st.name || "").toLowerCase().replace(/\s+/g, "-");
-        addItem(id, st.name || id, "tienda", "Comercio Aliado · Soporte Directo");
-      }
-    }
-
-    for (const d of (Array.isArray(db.couriers) ? db.couriers : [])) {
-      const id = "domi-" + String(d.cedula || d.id || "").trim();
-      addItem(id, `${d.name || "Domiciliario"} (CC ${d.cedula || ""})`, "domiciliario", "Domiciliario · Canal Directo");
+    const sp = path.join(__dirname, "stores.json");
+    if (fs.existsSync(sp)) {
+      try {
+        const rawStores = JSON.parse(fs.readFileSync(sp, "utf8"));
+        for (const st of toArr(rawStores.stores || rawStores.tiendas || rawStores)) {
+          const slug = String(st.storeId || st.id || st.nombre || st.name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+          add(slug, st.nombre || st.name || slug, "tienda", "Comercio Aliado");
+        }
+      } catch (_) {}
     }
 
-    for (const key of Object.keys(db.chats)) {
-      const low = key.toLowerCase();
-      if (low.startsWith("domi-")) {
-        addItem(key, "Domiciliario · " + key.replace(/^domi-/i, ""), "domiciliario", "Domiciliario · Soporte");
-      } else if (low.startsWith("usuario-") || low.startsWith("cliente-")) {
-        addItem(key, "Usuario · " + key.replace(/^(usuario|cliente)-/i, ""), "usuario", "Cliente / Usuario · Soporte");
-      } else if (low.startsWith("domicilio-") || low.startsWith("orden-") || low.startsWith("pedido-")) {
-        addItem(key, "Domicilio · " + key, "domicilio", "Seguimiento de Domicilio");
-      } else {
-        addItem(key, key, "tienda", "Comercio Aliado · Soporte Directo");
-      }
+    // Domiciliarios (ingles y espanol)
+    for (const d of [...toArr(db.couriers), ...toArr(db.domiciliarios), ...toArr(db.repartidores)]) {
+      const cc = String(d.cedula || d.cc || d.id || "").trim();
+      const nom = d.nombre || d.name || "Domiciliario";
+      if (cc) add("domi-" + cc, nom + " (CC " + cc + ")", "domiciliario", "Domiciliario");
     }
 
-    res.json(list);
+    // Todos los hilos guardados en db.chats
+    for (const k of Object.keys(db.chats)) {
+      const w = k.toLowerCase();
+      if (w.startsWith("domi-")) add(k, "Domi · " + k.slice(5), "domiciliario", "Domiciliario");
+      else if (/^(usuario|cliente)-/.test(w)) add(k, "Usuario · " + k.replace(/^(usuario|cliente)-/i, ""), "usuario", "Cliente / Usuario");
+      else if (/^(domicilio|orden|pedido)-/.test(w)) add(k, "Domicilio · " + k, "domicilio", "Seguimiento Domicilio");
+      else add(k, k, "tienda", "Comercio Aliado");
+    }
+
+    res.json(l);
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    res.json([]);
   }
 });
 

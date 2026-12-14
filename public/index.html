@@ -1737,6 +1737,16 @@ window.addEventListener("load", () => {
   });
 })();
 </script>
+
+<script>
+window.__hideActualizarBtn = true;
+document.querySelectorAll("button").forEach(b => {
+  if ((b.textContent || "").trim().includes("Actualizar") && getComputedStyle(b).position === "fixed") {
+    b.remove();
+  }
+});
+</script>
+
 </body>
 </html>
 

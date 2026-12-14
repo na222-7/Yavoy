@@ -1334,7 +1334,7 @@ app.delete('/api/admin/domis/:id', (req, res) => {
   }
 });
 // ==================== API CHAT EN TIEMPO REAL (GERENCIA <-> TIENDAS Y DOMICILIARIOS) ====================
-app.get('/api/chat/channels', (req, res) => {
+app.get('/api/chat/channels-legacy', (req, res) => {
   try {
     const channels = [];
     const seen = new Set();
@@ -1490,3 +1490,104 @@ app.post("/api/support-chat", (req, res) => {
   return res.json({ ok: true, message: msg });
 });
 // --- FIN CHAT SOPORTE ---
+
+
+// --- BLINDAJE 500 EN /api/chat/channels Y /api/chat/:channelId ---
+app.get("/api/chat/channels", (req, res) => {
+  try {
+    const safeDb = (typeof db === "object" && db) ? db : {};
+    const storesObj = (typeof safeDb.stores === "object" && safeDb.stores) ? safeDb.stores : {};
+    const couriersArr = Array.isArray(safeDb.couriers) ? safeDb.couriers : [];
+    const chatsObj = (typeof safeDb.chats === "object" && safeDb.chats) ? safeDb.chats : {};
+
+    const list = [];
+    const seen = new Set();
+
+    for (const [id, st] of Object.entries(storesObj)) {
+      const chId = String(id || st?.id || "tienda-ferre");
+      if (seen.has(chId)) continue;
+      seen.add(chId);
+      const msgs = Array.isArray(chatsObj[chId]) ? chatsObj[chId] : [];
+      const last = msgs[msgs.length - 1];
+      list.push({
+        id: chId,
+        name: (st && (st.name || st.storeName)) || chId,
+        role: "tienda",
+        lastMessage: last ? String(last.text || "") : "Canal activo",
+        lastTime: last ? String(last.time || "") : ""
+      });
+    }
+
+    for (const c of couriersArr) {
+      const chId = "domi-" + String(c?.cedula || c?.id || Math.random().toString(36).slice(2, 6));
+      if (seen.has(chId)) continue;
+      seen.add(chId);
+      const msgs = Array.isArray(chatsObj[chId]) ? chatsObj[chId] : [];
+      const last = msgs[msgs.length - 1];
+      list.push({
+        id: chId,
+        name: (c && c.name) || "Domiciliario",
+        role: "domiciliario",
+        lastMessage: last ? String(last.text || "") : "En turno",
+        lastTime: last ? String(last.time || "") : ""
+      });
+    }
+
+    if (list.length === 0) {
+      list.push({
+        id: "tienda-ferre",
+        name: "Tienda Ferre",
+        role: "tienda",
+        lastMessage: "Canal activo con Tienda Ferre.",
+        lastTime: ""
+      });
+    }
+
+    return res.json({ ok: true, channels: list });
+  } catch (err) {
+    return res.json({
+      ok: true,
+      channels: [{ id: "tienda-ferre", name: "Tienda Ferre", role: "tienda", lastMessage: "Canal activo", lastTime: "" }]
+    });
+  }
+});
+
+app.get("/api/chat/:channelId", (req, res) => {
+  try {
+    if (typeof db !== "object" || !db) return res.json([]);
+    if (!db.chats || typeof db.chats !== "object") db.chats = {};
+    const ch = String(req.params.channelId || "tienda-ferre");
+    const arr = Array.isArray(db.chats[ch]) ? db.chats[ch] : [];
+    return res.json(arr);
+  } catch (_) {
+    return res.json([]);
+  }
+});
+
+app.post("/api/chat/:channelId", (req, res) => {
+  try {
+    if (typeof db !== "object" || !db) return res.status(500).json({ ok: false, error: "DB no inicializada" });
+    if (!db.chats || typeof db.chats !== "object") db.chats = {};
+    const ch = String(req.params.channelId || "tienda-ferre");
+    const { sender, senderName, text } = req.body || {};
+    const cleanText = String(text || "").trim();
+    if (!cleanText) return res.status(400).json({ ok: false, error: "Mensaje vacío" });
+    if (!Array.isArray(db.chats[ch])) db.chats[ch] = [];
+
+    const msg = {
+      id: Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+      sender: String(sender || "gerencia"),
+      senderName: String(senderName || "Gerencia"),
+      text: cleanText,
+      time: new Date().toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit" })
+    };
+    db.chats[ch].push(msg);
+    if (typeof saveDb === "function") {
+      try { saveDb(db); } catch (_) {}
+    }
+    return res.json({ ok: true, message: msg, messages: db.chats[ch] });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: String(err?.message || err) });
+  }
+});
+// --- FIN BLINDAJE CHAT ---

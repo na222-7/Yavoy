@@ -63,6 +63,7 @@
     return null;
   }
 
+  window.__yvSetChatOpen = setChatOpen;
   function setChatOpen(state) {
     isOpen = Boolean(state);
     const box = document.getElementById("yvMiniChat");
@@ -101,7 +102,7 @@
     function onMove(cx, cy) {
       if (!dragging) return;
       const dx = cx - startX, dy = cy - startY;
-      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
+      if (Math.abs(dx) > 14 || Math.abs(dy) > 14) moved = true;
       if (!moved) return;
       wrap.style.right = "auto"; wrap.style.bottom = "auto";
       wrap.style.left = Math.max(8, Math.min(window.innerWidth - wrap.offsetWidth - 8, origLeft + dx)) + "px";
@@ -291,48 +292,3 @@
 
 
 
-;(function(){
-  if (window.__yavoyOneClickChat) return;
-  window.__yavoyOneClickChat = true;
-  let downX = 0, downY = 0, downTime = 0, blockNextClick = false;
-
-  document.addEventListener("pointerdown", function(e){
-    const btn = e.target.closest("#yvChatToggleBtn");
-    if (!btn) return;
-    downX = e.clientX;
-    downY = e.clientY;
-    downTime = Date.now();
-  }, true);
-
-  document.addEventListener("pointerup", function(e){
-    const btn = e.target.closest("#yvChatToggleBtn");
-    if (!btn) return;
-    const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
-    const elapsed = Date.now() - downTime;
-    if (dist < 12 && elapsed < 450) {
-      const box = document.getElementById("yvMiniChat");
-      if (box) {
-        blockNextClick = true;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        const willOpen = !box.classList.contains("yv-open");
-        box.classList.toggle("yv-open", willOpen);
-        box.style.opacity = willOpen ? "1" : "";
-        box.style.visibility = willOpen ? "visible" : "";
-        box.style.pointerEvents = willOpen ? "auto" : "";
-        const dot = document.getElementById("yvChatUnreadDot");
-        if (dot && willOpen) dot.style.display = "none";
-      }
-    }
-  }, true);
-
-  document.addEventListener("click", function(e){
-    if (!blockNextClick) return;
-    const btn = e.target.closest("#yvChatToggleBtn");
-    if (btn) {
-      blockNextClick = false;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    }
-  }, true);
-})();

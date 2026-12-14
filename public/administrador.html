@@ -1547,7 +1547,7 @@
       renderAll();
     }
 
-    async async function eliminarPedido(id){ if(window.__eliminarPedidoGlobal) return window.__eliminarPedidoGlobal(id); }
+    async function eliminarPedido(id){ if(window.__eliminarPedidoGlobal) return window.__eliminarPedidoGlobal(id); }
 
     function crearPedidoManual(e) {
       e.preventDefault();
@@ -2000,10 +2000,7 @@
           '<td style="padding:10px;">' + (d.storeName || d.tienda || 'Tienda Yavoy') + '</td>' +
           '<td style="padding:10px;">' + (d.neighborhood || d.barrio || '-') + '</td>' +
           '<td style="padding:10px;">' + (d.courierName || 'Sin asignar') + '</td>' +
-          '<td style="padding:10px;font-weight:700;">
-</html>
-
- + Number(d.deliveryFee || 0).toLocaleString("es-CO") + ' COP</td>' +
+          '<td style="padding:10px;font-weight:700;">COP ' + Number(d.deliveryFee || 0).toLocaleString("es-CO") + ' COP</td>' +
           '<td style="padding:10px;">' + badge + '</td>' +
         '</tr>';
       }).join("");

@@ -35,7 +35,32 @@
       }
       box.style.display='block';
       const msgs = await fetch('/api/chat/'+encodeURIComponent(id)).then(x=>x.json()).catch(()=>[]);
-      document.getElementById('yvMList').innerHTML = msgs.map(m=>`<div style="margin-bottom:4px;"><b>${m.senderName}:</b> ${m.text}</div>`).join('');
+      const listEl = document.getElementById('yvMList');
+      if (listEl && Array.isArray(msgs)) {
+        const sig = JSON.stringify(msgs);
+        if (listEl.dataset.sig !== sig) {
+          listEl.dataset.sig = sig;
+          listEl.innerHTML = msgs.map(m => {
+            const txt = String(m.text || '');
+            if (txt.includes('Chat finalizado')) {
+              return '<div style="text-align:center;margin:8px auto;padding:4px 12px;border-radius:999px;background:rgba(239,68,68,0.2);border:1px solid rgba(248,113,113,0.45);color:#fca5a5;font-weight:700;font-size:11px;width:fit-content;">' + txt + '</div>';
+            }
+            const s = String(m.sender || m.senderName || '').toLowerCase();
+            const isGer = s.includes('gerencia') || s.includes('admin') || s === 'owner' || m.role === 'gerencia';
+            const roleIcon = id.startsWith('domi-') ? '🛵' : '🏪';
+            const av = isGer
+              ? '<div style="width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;background:#16a34a;color:#fff;border:1.5px solid #86efac;flex-shrink:0;">🐰</div>'
+              : '<div style="width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;background:#1e293b;color:#38bdf8;border:1.5px solid rgba(56,189,248,0.5);flex-shrink:0;">' + roleIcon + '</div>';
+            return '<div style="display:flex;align-items:flex-end;gap:6px;margin-bottom:6px;flex-direction:' + (isGer ? 'row' : 'row-reverse') + ';">' +
+              av +
+              '<div style="padding:5px 8px;border-radius:8px;max-width:78%;background:' + (isGer ? '#1e293b' : '#14532d') + ';color:#fff;line-height:1.3;">' +
+                '<b style="font-size:10px;opacity:0.85;">' + (m.senderName || (isGer ? 'Gerencia' : name)) + ':</b> ' + txt +
+              '</div>' +
+            '</div>';
+          }).join('');
+          listEl.scrollTop = listEl.scrollHeight;
+        }
+      }
     }
   }
 

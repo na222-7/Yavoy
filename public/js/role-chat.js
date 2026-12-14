@@ -53,8 +53,14 @@
     if (!res || !res.ok) return;
     const list = await res.json();
     msgsEl.innerHTML = !list.length ? '<p style="color:#6b7280;text-align:center;margin-top:50px;">Escribe aquí a Gerencia.</p>' : list.map(m => {
-      const me = m.sender !== 'owner';
-      return `<div style="align-self:${me ? 'flex-end' : 'flex-start'};max-width:82%;background:${me ? '#76c800' : '#fff'};color:${me ? '#fff' : '#111827'};border:${me ? 'none' : '1px solid #e5e7eb'};padding:7px 10px;border-radius:10px;"><div style="font-size:10px;opacity:0.8;">${m.senderName} · ${m.time}</div><div>${m.text}</div></div>`;
+      const s = String(m.sender || m.senderName || '').toLowerCase();
+      const isGer = s === 'owner' || s.includes('gerencia') || s.includes('admin');
+      const me = !isGer;
+      const roleIcon = ch.role === 'domi' ? '🛵' : '🏪';
+      const av = isGer
+        ? '<div style="width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;background:#16a34a;color:#fff;border:1.5px solid #86efac;flex-shrink:0;">🐰</div>'
+        : '<div style="width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;background:#1e293b;color:#38bdf8;border:1.5px solid rgba(56,189,248,0.5);flex-shrink:0;">' + roleIcon + '</div>';
+      return `<div style="display:flex;align-items:flex-end;gap:6px;align-self:${me ? 'flex-end' : 'flex-start'};flex-direction:${me ? 'row-reverse' : 'row'};max-width:90%;">${av}<div style="background:${me ? '#76c800' : '#fff'};color:${me ? '#fff' : '#111827'};border:${me ? 'none' : '1px solid #e5e7eb'};padding:6px 10px;border-radius:10px;">${m.text}</div></div>`;
     }).join('');
     msgsEl.scrollTop = msgsEl.scrollHeight;
   }

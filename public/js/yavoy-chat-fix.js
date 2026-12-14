@@ -8,146 +8,58 @@
   if (!document.getElementById("yvMiniChatStyles")) {
     const st = document.createElement("style");
     st.id = "yvMiniChatStyles";
-    st.textContent = `
-      #yvFloatingWrap {
-        position: fixed;
-        bottom: 18px;
-        right: 18px;
-        z-index: 9999;
-        font-family: inherit, sans-serif;
-        display: none;
-        flex-direction: column;
-        align-items: flex-end;
-        touch-action: none;
-      }
-      #yvFloatingWrap.yv-returning {
-        transition: left 0.32s cubic-bezier(0.16, 1, 0.3, 1),
-                    top 0.32s cubic-bezier(0.16, 1, 0.3, 1),
-                    right 0.32s cubic-bezier(0.16, 1, 0.3, 1),
-                    bottom 0.32s cubic-bezier(0.16, 1, 0.3, 1);
-      }
-      #yvMiniChat {
-        background: #111827;
-        color: #fff;
-        border: 2px solid #76c800;
-        border-radius: 16px;
-        width: 285px;
-        padding: 10px;
-        font-size: 12px;
-        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
-        margin-bottom: 10px;
-        transform-origin: bottom right;
-        opacity: 0;
-        transform: translateY(14px) scale(0.92);
-        pointer-events: none;
-        visibility: hidden;
-        transition: opacity 0.24s cubic-bezier(0.16, 1, 0.3, 1),
-                    transform 0.24s cubic-bezier(0.16, 1, 0.3, 1),
-                    visibility 0.24s;
-      }
-      #yvMiniChat.yv-open {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-        pointer-events: auto;
-        visibility: visible;
-      }
-      #yvBtnRow {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-      }
-      #yvChatResetPos {
-        display: none;
-        width: 30px;
-        height: 30px;
-        border-radius: 50%;
-        background: #1e293b;
-        color: #94a3b8;
-        border: 1.5px solid rgba(148, 163, 184, 0.45);
-        font-size: 14px;
-        font-weight: 700;
-        cursor: pointer;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-        transition: transform 0.18s ease, color 0.18s ease;
-      }
-      #yvChatResetPos:hover {
-        color: #fff;
-        transform: scale(1.08);
-      }
-      #yvChatToggleBtn {
-        background: #111827;
-        color: #fff;
-        border: 2px solid #76c800;
-        border-radius: 999px;
-        padding: 10px 16px;
-        font-weight: 700;
-        font-size: 13px;
-        cursor: grab;
-        user-select: none;
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        transition: transform 0.18s ease, background 0.18s ease;
-      }
-      #yvChatToggleBtn:active {
-        cursor: grabbing;
-        transform: scale(0.97);
-      }
-      #yvChatUnreadDot {
-        width: 9px;
-        height: 9px;
-        border-radius: 50%;
-        background: #ef4444;
-        display: none;
-        box-shadow: 0 0 6px #ef4444;
-      }
-    `;
+    st.textContent = [
+      "#yvFloatingWrap { position:fixed; bottom:18px; right:18px; z-index:9999; font-family:inherit,sans-serif; display:none; flex-direction:column; align-items:flex-end; touch-action:none; }",
+      "#yvFloatingWrap.yv-returning { transition: left 0.32s ease, top 0.32s ease, right 0.32s ease, bottom 0.32s ease; }",
+      "#yvMiniChat { background:#111827; color:#fff; border:2px solid #76c800; border-radius:16px; width:285px; padding:10px; font-size:12px; box-shadow:0 14px 34px rgba(0,0,0,0.45); margin-bottom:10px; transform-origin:bottom right; opacity:0; transform:translateY(14px) scale(0.92); pointer-events:none; visibility:hidden; transition:opacity 0.24s ease, transform 0.24s ease, visibility 0.24s; }",
+      "#yvMiniChat.yv-open { opacity:1; transform:translateY(0) scale(1); pointer-events:auto; visibility:visible; }",
+      "#yvBtnRow { display:inline-flex; align-items:center; gap:6px; }",
+      "#yvChatResetPos { display:none; width:30px; height:30px; border-radius:50%; background:#1e293b; color:#94a3b8; border:1.5px solid rgba(148,163,184,0.45); font-size:14px; font-weight:700; cursor:pointer; align-items:center; justify-content:center; }",
+      "#yvChatToggleBtn { background:#111827; color:#fff; border:2px solid #76c800; border-radius:999px; padding:10px 16px; font-weight:700; font-size:13px; cursor:grab; user-select:none; box-shadow:0 6px 18px rgba(0,0,0,0.35); display:inline-flex; align-items:center; gap:7px; }",
+      "#yvChatUnreadDot { width:9px; height:9px; border-radius:50%; background:#ef4444; display:none; }"
+    ].join("
+");
     document.head.appendChild(st);
   }
 
-  function isVisible(el) {
-    return el && el.offsetParent !== null && getComputedStyle(el).display !== "none" && getComputedStyle(el).visibility !== "hidden";
+  function isShown(id) {
+    const el = document.getElementById(id);
+    if (!el) return false;
+    const cs = getComputedStyle(el);
+    return el.offsetParent !== null && cs.display !== "none" && cs.visibility !== "hidden";
   }
 
   function getActiveRoleSession() {
-    const landing = document.querySelector("#landingScreen, #roleSelector, #welcomeScreen, .role-select-screen");
-    if (isVisible(landing)) return null;
+    // Ocultar en splashScreen o loginWrap
+    if (isShown("splashScreen") || isShown("loginWrap")) return null;
 
-    try {
-      const s = JSON.parse(localStorage.getItem("yavoy_store") || "null");
-      if (s && (s.id || s.name)) {
-        const slug = String(s.name || s.id).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-        return { id: slug || String(s.id), name: s.name || "Tienda", role: "store", icon: "🏪", label: "Soporte Tienda" };
-      }
-    } catch (_) {}
-
-    const domiCc = localStorage.getItem("yavoy_domi_cc") || localStorage.getItem("domi_cc") || sessionStorage.getItem("yavoy_domi_cc");
-    let domiObj = null;
-    try { domiObj = JSON.parse(localStorage.getItem("yavoy_domi") || localStorage.getItem("yavoy_courier") || "null"); } catch (_) {}
-    const domiView = Array.from(document.querySelectorAll("[id*='domi'], [id*='courier'], [id*='repartidor']")).find(el => isVisible(el) && el.clientHeight > 150);
-
-    if (domiCc || domiObj || domiView) {
-      const dName = (domiObj && (domiObj.name || domiObj.nombre)) || (domiCc ? "Domi " + domiCc : "Domiciliario");
-      const dId = "domi-" + String((domiObj && (domiObj.cc || domiObj.id)) || domiCc || "activo").toLowerCase().replace(/[^a-z0-9]+/g, "-");
-      return { id: dId, name: "Domi · " + dName, role: "domi", icon: "🛵", label: "Soporte Domi" };
+    // 1. Rol Domiciliario (#domiWrap visible)
+    if (isShown("domiWrap")) {
+      const ccTxt = (document.getElementById("domiCedulaDisplay")?.textContent || localStorage.getItem("yavoy_domi_cc") || "").replace(/[^0-9]/g, "");
+      const nameTxt = (document.getElementById("domiNameDisplay")?.textContent || "").trim();
+      const dId = "domi-" + (ccTxt || "activo");
+      const dName = nameTxt ? "Domi · " + nameTxt : (ccTxt ? "Domi " + ccTxt : "Domiciliario");
+      return { id: dId, name: dName, role: "domi", icon: "🛵", label: "Soporte Domi" };
     }
 
-    let clientObj = null;
-    try { clientObj = JSON.parse(localStorage.getItem("yavoy_client") || localStorage.getItem("yavoy_user") || "null"); } catch (_) {}
-    const clientView = Array.from(document.querySelectorAll("[id*='client'], [id*='cliente'], [id*='customer'], [id*='catalog'], [id*='orderClient']")).find(el => isVisible(el) && el.clientHeight > 150);
-
-    if (clientObj || clientView) {
+    // 2. Rol Cliente (#clienteWrap visible)
+    if (isShown("clienteWrap")) {
       let cid = localStorage.getItem("yavoy_client_chat_id");
       if (!cid) {
         cid = "cliente-" + Math.floor(1000 + Math.random() * 9000);
         localStorage.setItem("yavoy_client_chat_id", cid);
       }
-      const cName = (clientObj && (clientObj.name || clientObj.nombre)) || cid.replace("cliente-", "Cliente #");
-      return { id: cid, name: "Cliente · " + cName, role: "client", icon: "🙋", label: "Soporte Cliente" };
+      return { id: cid, name: cid.replace("cliente-", "Cliente #"), role: "client", icon: "🙋", label: "Soporte Cliente" };
     }
+
+    // 3. Rol Tienda (sesion activa y login oculto)
+    try {
+      const s = JSON.parse(localStorage.getItem("yavoy_store") || "null");
+      if (s && (s.id || s.name)) {
+        const slug = String(s.name || s.id).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+        return { id: slug || String(s.id), name: s.name || "Tienda", role: "store", icon: "🏪", label: "Soporte Tienda" };
+      }
+    } catch (_) {}
 
     return null;
   }
@@ -158,14 +70,10 @@
     const dot = document.getElementById("yvChatUnreadDot");
     const wrap = document.getElementById("yvFloatingWrap");
     if (!box || !wrap) return;
-
     if (isOpen) {
       const rect = wrap.getBoundingClientRect();
-      const openDown = rect.top < 240;
-      const alignLeft = rect.left < 160;
-      box.style.transformOrigin = (openDown ? "top " : "bottom ") + (alignLeft ? "left" : "right");
-      wrap.style.alignItems = alignLeft ? "flex-start" : "flex-end";
-
+      box.style.transformOrigin = (rect.top < 240 ? "top " : "bottom ") + (rect.left < 160 ? "left" : "right");
+      wrap.style.alignItems = rect.left < 160 ? "flex-start" : "flex-end";
       box.classList.add("yv-open");
       if (dot) dot.style.display = "none";
       const inp = document.getElementById("yvMIn");
@@ -177,10 +85,8 @@
 
   function resetToOrigin(wrap, resetBtn) {
     wrap.classList.add("yv-returning");
-    wrap.style.left = "auto";
-    wrap.style.top = "auto";
-    wrap.style.right = "18px";
-    wrap.style.bottom = "18px";
+    wrap.style.left = "auto"; wrap.style.top = "auto";
+    wrap.style.right = "18px"; wrap.style.bottom = "18px";
     wrap.style.alignItems = "flex-end";
     if (resetBtn) resetBtn.style.display = "none";
     setTimeout(() => wrap.classList.remove("yv-returning"), 350);
@@ -188,43 +94,32 @@
 
   function enableDrag(wrap, handleBtn, resetBtn) {
     let dragging = false, moved = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
-
-    function onStart(clientX, clientY) {
-      dragging = true; moved = false; startX = clientX; startY = clientY;
-      const rect = wrap.getBoundingClientRect();
-      origLeft = rect.left; origTop = rect.top;
+    function onStart(cx, cy) {
+      dragging = true; moved = false; startX = cx; startY = cy;
+      const r = wrap.getBoundingClientRect(); origLeft = r.left; origTop = r.top;
       wrap.classList.remove("yv-returning");
     }
-
-    function onMove(clientX, clientY) {
+    function onMove(cx, cy) {
       if (!dragging) return;
-      const dx = clientX - startX, dy = clientY - startY;
+      const dx = cx - startX, dy = cy - startY;
       if (Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
       if (!moved) return;
-
-      const maxLeft = window.innerWidth - wrap.offsetWidth - 8;
-      const maxTop = window.innerHeight - wrap.offsetHeight - 8;
-      wrap.style.right = "auto";
-      wrap.style.bottom = "auto";
-      wrap.style.left = Math.max(8, Math.min(maxLeft, origLeft + dx)) + "px";
-      wrap.style.top = Math.max(8, Math.min(maxTop, origTop + dy)) + "px";
+      wrap.style.right = "auto"; wrap.style.bottom = "auto";
+      wrap.style.left = Math.max(8, Math.min(window.innerWidth - wrap.offsetWidth - 8, origLeft + dx)) + "px";
+      wrap.style.top = Math.max(8, Math.min(window.innerHeight - wrap.offsetHeight - 8, origTop + dy)) + "px";
       if (resetBtn) resetBtn.style.display = "inline-flex";
     }
-
     function onEnd() {
       if (!dragging) return;
       dragging = false;
       if (!moved) setChatOpen(!isOpen);
     }
-
     handleBtn.addEventListener("mousedown", (e) => { if (e.button === 0) { e.preventDefault(); onStart(e.clientX, e.clientY); } });
     window.addEventListener("mousemove", (e) => onMove(e.clientX, e.clientY));
     window.addEventListener("mouseup", onEnd);
-
     handleBtn.addEventListener("touchstart", (e) => { if (e.touches[0]) onStart(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
     window.addEventListener("touchmove", (e) => { if (dragging && e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
     window.addEventListener("touchend", onEnd);
-
     handleBtn.addEventListener("dblclick", (e) => { e.stopPropagation(); resetToOrigin(wrap, resetBtn); });
     if (resetBtn) resetBtn.addEventListener("click", (e) => { e.stopPropagation(); resetToOrigin(wrap, resetBtn); });
   }
@@ -238,7 +133,6 @@
   async function run() {
     const session = getActiveRoleSession();
     let wrap = document.getElementById("yvFloatingWrap");
-
     if (!session) {
       if (wrap) wrap.style.display = "none";
       isOpen = false;
@@ -251,34 +145,73 @@
     if (!wrap) {
       wrap = document.createElement("div");
       wrap.id = "yvFloatingWrap";
-      wrap.innerHTML = [
-        '<div id="yvMiniChat">',
-          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">',
-            '<span style="font-weight:700;color:#76c800;display:flex;align-items:center;gap:5px;">🐰 Soporte ¡Ya voy!</span>',
+
+      const chatBox = document.createElement("div");
+      chatBox.id = "yvMiniChat";
+
+      const head = document.createElement("div");
+      head.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;";
+      const title = document.createElement("span");
+      title.style.cssText = "font-weight:700;color:#76c800;display:flex;align-items:center;gap:5px;";
+      title.textContent = "🐰 Soporte ¡Ya voy!";
+      const closeBtn = document.createElement("button");
+      closeBtn.id = "yvMClose";
+      closeBtn.type = "button";
+      closeBtn.textContent = "×";
+      closeBtn.style.cssText = "background:none;border:none;color:#94a3b8;font-size:18px;line-height:1;cursor:pointer;padding:0 4px;";
+      head.appendChild(title);
+      head.appendChild(closeBtn);
+
+      const listDiv = document.createElement("div");
+      listDiv.id = "yvMList";
+      listDiv.style.cssText = "height:175px;overflow-y:auto;background:#0f172a;padding:8px;border-radius:10px;margin-bottom:8px;";
+
+      const frm = document.createElement("form");
+      frm.id = "yvMFrm";
+      frm.style.cssText = "display:flex;gap:5px;";
+      const inp = document.createElement("input");
+      inp.id = "yvMIn";
+      inp.placeholder = "Escribe...";
+      inp.style.cssText = "flex:1;padding:7px 9px;border-radius:8px;border:none;color:#000;font-size:12px;";
+      const sendBtn = document.createElement("button");
+      sendBtn.type = "submit";
+      sendBtn.textContent = ">";
+      sendBtn.style.cssText = "background:#76c800;color:#fff;border:none;border-radius:8px;padding:0 12px;font-weight:700;cursor:pointer;";
+      frm.appendChild(inp);
+      frm.appendChild(sendBtn);
+
+      chatBox.appendChild(head);
+      chatBox.appendChild(listDiv);
+      chatBox.appendChild(frm);
+
+      const btnRow = document.createElement("div");
+      btnRow.id = "yvBtnRow";
+      const resetBtn = document.createElement("button");
+      resetBtn.id = "yvChatResetPos";
+      resetBtn.type = "button";
+      resetBtn.title = "Volver al punto de inicio";
+      resetBtn.textContent = "↺";
+      const toggleBtn = document.createElement("button");
+      toggleBtn.id = "yvChatToggleBtn";
+      toggleBtn.type = "button";
+      const lblSpan = document.createElement("span");
+      lblSpan.id = "yvChatBtnLabel";
+      const dotSpan = document.createElement("span");
+      dotSpan.id = "yvChatUnreadDot";
+      toggleBtn.appendChild(lblSpan);
+      toggleBtn.appendChild(dotSpan);
+
+      btnRow.appendChild(resetBtn);
+      btnRow.appendChild(toggleBtn);
 Usa el código con precaución.
-'×',
-'',
-'',
-'',
-'',
-'>',
-'',
-'',
-'',
-'↺',
-'',
-'💬 Soporte',
-'',
-'',
-''
-].join("");
+wrap.appendChild(chatBox);
+wrap.appendChild(btnRow);
 document.body.appendChild(wrap);
-enableDrag(wrap, document.getElementById("yvChatToggleBtn"), document.getElementById("yvChatResetPos"));
-document.getElementById("yvMClose").onclick = (e) => { e.stopPropagation(); setChatOpen(false); };
-document.getElementById("yvMFrm").onsubmit = async (e) => {
+enableDrag(wrap, toggleBtn, resetBtn);
+closeBtn.onclick = (e) => { e.stopPropagation(); setChatOpen(false); };
+frm.onsubmit = async (e) => {
 e.preventDefault();
-const inp = document.getElementById("yvMIn");
-if (!inp || !inp.value.trim()) return;
+if (!inp.value.trim()) return;
 const txt = inp.value.trim();
 inp.value = "";
 await fetch("/api/chat/" + encodeURIComponent(actId), {
@@ -328,7 +261,7 @@ listEl.scrollTop = listEl.scrollHeight;
 }
 }
 }
-setInterval(run, 2500);
+setInterval(run, 2000);
 if (document.readyState === "loading") {
 window.addEventListener("DOMContentLoaded", run);
 } else {

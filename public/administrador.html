@@ -1,11 +1,12 @@
-�<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <!-- Icono de la pestaña del navegador (Favicon) -->
 <link rel="icon" type="image/png" href="public/img/web.png" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>¡Ya voy! � Panel Gerencial de Operaciones</title>
+
+  <title>¡Ya voy! — Panel Gerencial de Operaciones</title>
   <style>
     :root {
       --bg-root: #07090f;
@@ -332,7 +333,7 @@
       box-shadow: var(--shadow-white);
     }
 
-    /* ================= NAVEGACI�N ================= */
+    /* ================= NAVEGACIÓN ================= */
     .subnav {
       background: var(--bg-glass);
       backdrop-filter: blur(10px);
@@ -435,7 +436,7 @@
     .kpi-value.alert { color: var(--amber); }
     .kpi-value.money { color: var(--text-main); font-size: 1.04rem; }
 
-    /* ================= BOTONES CON ANIMACI�N BLANCA ================= */
+    /* ================= BOTONES CON ANIMACIÓN BLANCA ================= */
     .btn {
       padding: 5px 10px;
       border-radius: 7px;
@@ -968,7 +969,7 @@
         type="password"
         id="secretWordInput"
         class="secret-input"
-        placeholder="⬢⬢⬢⬢⬢⬢⬢⬢"
+        placeholder="••••••••"
         autocomplete="off"
         required
       />
@@ -1014,7 +1015,7 @@
     </div>
   </header>
 
-  <!-- ================= PESTA�AS ================= -->
+  <!-- ================= PESTAÑAS ================= -->
   <nav class="subnav">
     <button class="nav-tab active" onclick="switchTab('radar', this)">Despacho en Vivo</button>
     <button class="nav-tab" onclick="switchTab('soporte', this)">Chat Soporte Tiendas</button>
@@ -1088,7 +1089,7 @@
 
           <div class="console-actions">
             <span style="font-size:0.74rem; color:var(--text-muted); font-weight:700;">
-              �rdenes activas en operación
+              Órdenes activas en operación
             </span>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <span class="badge badge-amber">Pendientes: <strong id="count-pending">0</strong></span>
@@ -1109,7 +1110,6 @@
           <div class="board-controls">
             <button class="btn" onclick="enviarPlantillaSoporte('¿Cómo va la preparación del pedido? Ya tenemos domiciliario disponible.')">Pedir Estado</button>
             <button class="btn btn-primary" onclick="enviarPlantillaSoporte('Soporte ¡Ya voy!: ruta confirmada hacia el barrio del cliente.')">Confirmar Ruta</button>
-            <button type="button" class="btn" style="color:#fca5a5;border-color:rgba(252,165,165,0.4);" onclick="cerrarChatSoporte()">Cerrar Chat</button>
           </div>
         </div>
 
@@ -1190,7 +1190,7 @@
         </div>
       </div>
 
-      <!-- VISTA 5: LIQUIDACI�N -->
+      <!-- VISTA 5: LIQUIDACIÓN -->
       <div id="tab-liquidacion" class="tab-view">
         <div class="board-header">
           <h1 class="board-title">Liquidación de Servicios (20%)</h1>
@@ -1243,9 +1243,9 @@
   </main>
 
   <script>
-     (function () {
+      (function () {
     const img = new Image();
-    img.src = "img/web.png"; // En Render/Express, la carpeta 'public' suele ser la raíz (sin escribir 'public/')
+    img.src = "public/img/web.png"; // Asegúrate de que coincida con el nombre de tu archivo
     img.onload = function () {
       const size = 128;
       const canvas = document.createElement("canvas");
@@ -1253,23 +1253,20 @@
       canvas.height = size;
       const ctx = canvas.getContext("2d");
 
-      // Dibujo circular del logo
+      // Recorte circular
       ctx.beginPath();
       ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
       ctx.closePath();
       ctx.clip();
-      ctx.drawImage(img, 0, 0, size, size);
 
-      // CORRECCI�N: Si no existe la etiqueta del ícono, la crea automáticamente
-      let link = document.querySelector("link[rel*='icon']");
-      if (!link) {
-        link = document.createElement("link");
-        link.rel = "shortcut icon";
-        document.getElementsByTagName("head")[0].appendChild(link);
-      }
-      link.href = canvas.toDataURL("image/png");
+      // Dibuja la imagen centrada (ajustando un poco el zoom para quitar bordes negros)
+      const zoom = 1.08;
+      const offset = (size * (1 - zoom)) / 2;
+      ctx.drawImage(img, offset, offset, size * zoom, size * zoom);
+
+      document.getElementById("dynamicFavicon").href = canvas.toDataURL("image/png");
     };
-})();
+  })();
     const OWNER_SECRET = 'orejas';
 
     if (sessionStorage.getItem('yavoy_owner_unlocked') === '1') {
@@ -1318,7 +1315,13 @@
       }
     }
 
-    let pedidos = [];
+    let pedidos = [
+      { id: '4028', tienda: 'Burger Express', barrio: 'Centro', tarifa: 5000, km: '2.4 km', pago: 'Efectivo', estado: 'pending', repartidor: null, codigo: '814' },
+      { id: '4029', tienda: 'Pizzería Napoli', barrio: 'Pinares', tarifa: 5500, km: '3.1 km', pago: 'Llave', estado: 'pending', repartidor: null, codigo: '392' },
+      { id: '4024', tienda: 'Pollos El Rey', barrio: 'Turín', tarifa: 4500, km: '1.8 km', pago: 'Efectivo', estado: 'pickup', repartidor: 'Juan P.', codigo: '507' },
+      { id: '4018', tienda: 'Shawarma Ya', barrio: '30 de Agosto', tarifa: 6000, km: '2.9 km', pago: 'Llave', estado: 'route', repartidor: 'Mateo G.', codigo: '910' },
+      { id: '4005', tienda: 'Tacos & Grill', barrio: 'Cuba', tarifa: 5000, km: '2.2 km', pago: 'Efectivo', estado: 'done', repartidor: 'Andrés R.', codigo: '124' }
+    ];
 
     const domiciliarios = [
       { nombre: 'Andrés R.', zona: 'Disponible · Centro', estado: 'Libre', clase: 'badge-green', entregas: 6, efectivo: 30000 },
@@ -1327,14 +1330,33 @@
       { nombre: 'Carlos M.', zona: 'Pausa de turno', estado: 'Ocupado', clase: 'badge-amber', entregas: 3, efectivo: 14000 }
     ];
 
-    var tiendasSoporte = window.tiendasSoporte = [
-      { nombre: 'Tienda Ferre', zona: 'Comercio Aliado · Soporte Directo', telefono: '' }
+    const tiendasSoporte = [
+      { nombre: 'Burger Express', zona: 'Centro · Soporte Despacho', telefono: '3001112233' },
+      { nombre: 'Pizzería Napoli', zona: 'Pinares · Soporte Despacho', telefono: '3004445566' },
+      { nombre: 'Pollos El Rey', zona: 'Turín · Soporte Despacho', telefono: '3005556677' },
+      { nombre: 'Shawarma Ya', zona: '30 de Agosto · Soporte Despacho', telefono: '3006667788' },
+      { nombre: 'Tacos & Grill', zona: 'Cuba · Soporte Despacho', telefono: '3008889900' }
     ];
 
-    var tiendaChatActiva = window.tiendaChatActiva = tiendasSoporte[0].nombre; if (typeof window.forzarSyncChat === "function") window.forzarSyncChat();
+    let tiendaChatActiva = tiendasSoporte[0].nombre;
 
-    var historialSoporte = window.historialSoporte = {
-      'Tienda Ferre': []
+    const historialSoporte = {
+      'Burger Express': [
+        { sender: 'store', text: 'Pedido #4028 listo para recoger en punto.', time: '01:32 a. m.' },
+        { sender: 'owner', text: 'Asignamos domiciliario enseguida.', time: '01:33 a. m.' }
+      ],
+      'Pizzería Napoli': [
+        { sender: 'store', text: '¿Confirmamos código del pedido #4029?', time: '01:35 a. m.' }
+      ],
+      'Pollos El Rey': [
+        { sender: 'store', text: 'Juan P. ya recogió #4024.', time: '01:38 a. m.' }
+      ],
+      'Shawarma Ya': [
+        { sender: 'store', text: 'Sin novedades en 30 de Agosto.', time: '01:40 a. m.' }
+      ],
+      'Tacos & Grill': [
+        { sender: 'store', text: 'Pedido #4005 entregado.', time: '01:42 a. m.' }
+      ]
     };
 
     function asegurarTiendaEnChat(nombreTienda) {
@@ -1360,7 +1382,7 @@
 
     function seleccionarTiendaChat(nombreTienda) {
       asegurarTiendaEnChat(nombreTienda);
-      tiendaChatActiva = nombreTienda; if (typeof window.forzarSyncChat === "function") window.forzarSyncChat();
+      tiendaChatActiva = nombreTienda;
       renderSupportChat();
     }
 
@@ -1387,7 +1409,7 @@
         return `
           <button type="button" class="store-chat-item ${activeClass}" onclick="seleccionarTiendaChat('${t.nombre.replace(/'/g, "\\'")}')">
             <span class="store-chat-name">${t.nombre}</span>
-            <span class="store-chat-sub">${lastMsg.slice(0, 32)}${lastMsg.length > 32 ? '⬦' : ''}</span>
+            <span class="store-chat-sub">${lastMsg.slice(0, 32)}${lastMsg.length > 32 ? '…' : ''}</span>
           </button>
         `;
       }).join('');
@@ -1613,7 +1635,7 @@
               <strong>#${p.id}</strong>
               <span class="badge ${meta.badge}">${meta.label}</span>
               <strong>${p.tienda}</strong>
-              <span style="color:var(--text-muted);">�  ${p.barrio} (${p.km || 'N/A'})</span>
+              <span style="color:var(--text-muted);">→ ${p.barrio} (${p.km || 'N/A'})</span>
               <span style="color:var(--text-soft);">${p.repartidor || p.pago}</span>
               <span class="price-tag">$${Number(p.tarifa || 0).toLocaleString('es-CO')} COP</span>
             </div>
@@ -1734,284 +1756,65 @@
 <script src="/js/yavoy-live.js"></script>
 
 
-
-
 <script>
 (function () {
-  if (window.__yavoyAdminChatSyncV2) return;
-  window.__yavoyAdminChatSyncV2 = true;
+  if (window.__yavoyAdminMultiRoleChat) return;
+  window.__yavoyAdminMultiRoleChat = true;
+  let f = "tienda", all = [];
+  window.__yavoyActiveChannelSlug = "tienda-ferre";
 
-  function slugifyStore(name) {
-    return String(name || "tienda-ferre")
-      .toLowerCase()
-      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "tienda-ferre";
+  function inj() {
+    const h = document.querySelector(".chat-stores-header");
+    if (!h || document.getElementById("yavoyChatRoleFilter")) return;
+    h.innerHTML = '<div>CANALES DE CHAT</div><select id="yavoyChatRoleFilter" style="width:100%;margin-top:6px;background:#0b101b;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px;font-weight:700"><option value="tienda">Tiendas</option><option value="domiciliario">Domiciliarios</option><option value="usuario">Usuarios / Clientes</option><option value="domicilio">Domicilios</option></select>';
+    document.getElementById("yavoyChatRoleFilter").onchange = (e) => { f = e.target.value; ren(); };
   }
 
-  function formatHora(raw) {
-    if (!raw) return new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
-    return raw;
+  function ren() {
+    const b = document.getElementById("chatStoresList");
+    if (!b) return;
+    const it = all.filter((c) => c.categoria === f);
+    b.innerHTML = it.length
+      ? it.map((c) => '<div data-yavoy-ch="' + c.id + '" data-yavoy-name="' + c.nombre + '" data-yavoy-meta="' + c.meta + '" style="padding:10px;border-radius:10px;margin:6px;cursor:pointer;background:' + (window.__yavoyActiveChannelSlug === c.id ? '#fff' : '#111827') + ';color:' + (window.__yavoyActiveChannelSlug === c.id ? '#000' : '#fff') + ';border:1px solid #1f2937"><div style="font-weight:700;font-size:13px">' + c.nombre + '</div><div style="font-size:11px;opacity:.75">' + (c.lastText || c.meta) + '</div></div>').join("")
+      : '<div style="padding:12px;font-size:12px;color:#94a3b8">Sin chats activos aquí.</div>';
   }
 
-  async function syncRegisteredStores() {
+  async function ref() {
+    inj();
     try {
-      const res = await fetch("/api/chat/channels", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
-      const channels = Array.isArray(data) ? data : (data.channels || []);
-      let added = false;
-
-      for (const ch of channels) {
-        // todos los roles
-        const nombre = String(ch.name || ch.storeName || ch.title || "").trim();
-        if (!nombre) continue;
-
-        if (typeof asegurarTiendaEnChat === "function") {
-          const prevLen = Array.isArray(window.tiendasSoporte) ? window.tiendasSoporte.length : 0;
-          asegurarTiendaEnChat(nombre);
-          if (Array.isArray(window.tiendasSoporte) && window.tiendasSoporte.length > prevLen) {
-            added = true;
-          }
-        }
-      }
-
-      if (added && typeof renderSupportChat === "function") {
-        renderSupportChat();
-      }
-    } catch (_) {}
+      const r = await fetch("/api/chat/all-channels", { cache: "no-store" });
+      if (r.ok) { all = await r.json(); ren(); }
+    } catch {}
   }
 
-  async function syncActiveAdminChannel() {
-    try {
-      await syncRegisteredStores();
+  document.addEventListener("click", (e) => {
+    const c = e.target.closest("[data-yavoy-ch]");
+    if (!c) return;
+    window.__yavoyActiveChannelSlug = c.dataset.yavoyCh;
+    window.tiendaChatActiva = c.dataset.yavoyCh;
+    const t = document.getElementById("activeStoreChatName");
+    const m = document.getElementById("activeStoreChatMeta");
+    if (t) t.textContent = c.dataset.yavoyName;
+    if (m) m.textContent = c.dataset.yavoyMeta;
+    ren();
+    if (typeof window.forzarSyncChat === "function") window.forzarSyncChat();
+  }, true);
 
-      const storeName = window.tiendaChatActiva || "Tienda Ferre";
-      const slug = slugifyStore(storeName);
-      const res = await fetch("/api/chat/" + encodeURIComponent(slug), { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
-      const list = Array.isArray(data) ? data : (data.messages || []);
-      if (!Array.isArray(list)) return;
-
-      const mapped = list.map(m => {
-        const s = String(m.sender || m.senderName || "").toLowerCase();
-        const isOwner = s.includes("gerencia") || s.includes("admin") || s === "owner" || m.role === "gerencia";
-        return {
-          sender: isOwner ? "owner" : "store",
-          text: m.text || "",
-          time: formatHora(m.time)
-        };
-      });
-
-      if (window.historialSoporte && mapped.length > 0) {
-        const prev = JSON.stringify(window.historialSoporte[storeName] || []);
-        const next = JSON.stringify(mapped);
-        if (prev !== next) {
-          window.historialSoporte[storeName] = mapped;
-          if (typeof renderSupportChat === "function") renderSupportChat();
-          const box = document.getElementById("chatMessagesBox");
-          if (box) box.scrollTop = box.scrollHeight;
-        }
+  const origFetch = window.fetch;
+  window.fetch = function (u, o) {
+    if (typeof u === "string" && u.includes("/api/chat/") && !u.includes("all-channels") && !u.includes("channels-legacy")) {
+      const a = window.__yavoyActiveChannelSlug;
+      if (a && /^(domi-|usuario-|cliente-|domicilio-|orden-|pedido-)/i.test(a)) {
+        u = "/api/chat/" + encodeURIComponent(a) + (u.endsWith("/close") ? "/close" : "");
       }
-    } catch (_) {}
-  }
-
-  window.forzarSyncChat = syncActiveAdminChannel;
-
-  function initAdminChatBridge() {
-    if (typeof asegurarTiendaEnChat === "function") {
-      asegurarTiendaEnChat("Tienda Ferre");
-      if (!window.tiendaChatActiva || window.tiendaChatActiva === "Burger Express") {
-        window.tiendaChatActiva = "Tienda Ferre";
-      }
-      if (typeof renderSupportChat === "function") renderSupportChat();
     }
+    return origFetch.call(this, u, o);
+  };
 
-    const origDespachar = window.despacharMensajeSoporte;
-    if (typeof origDespachar === "function" && !origDespachar.__wrapped) {
-      const wrapped = async function (texto) {
-        const limpio = String(texto || "").trim();
-        if (!limpio) return;
-        const storeName = window.tiendaChatActiva || "Tienda Ferre";
-        const slug = slugifyStore(storeName);
-
-        await origDespachar(limpio);
-
-        try {
-          await fetch("/api/chat/" + encodeURIComponent(slug), {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              sender: "gerencia",
-              senderName: "Gerencia",
-              text: limpio
-            })
-          });
-          await syncActiveAdminChannel();
-        } catch (_) {}
-      };
-      wrapped.__wrapped = true;
-      window.despacharMensajeSoporte = wrapped;
-    }
-
-    syncActiveAdminChannel();
-    setInterval(syncActiveAdminChannel, 2500);
-  }
-
-  if (document.readyState === "loading") {
-    window.addEventListener("DOMContentLoaded", initAdminChatBridge);
-  } else {
-    initAdminChatBridge();
-  }
+  setInterval(ref, 3000);
+  window.addEventListener("DOMContentLoaded", ref);
 })();
 </script>
 
-
-<script>
-window.cerrarChatSoporte = async function () {
-  const storeName = window.tiendaChatActiva || "Tienda Ferre";
-  const slug = String(storeName).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "tienda-ferre";
-  try {
-    const res = await fetch("/api/chat/" + encodeURIComponent(slug) + "/close", { method: "POST" });
-    if (res.ok) {
-      const hora = new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
-      if (window.historialSoporte) {
-        window.historialSoporte[storeName] = [{ sender: "owner", text: "�x Chat finalizado", time: hora }];
-      }
-      if (typeof renderSupportChat === "function") renderSupportChat();
-      setTimeout(async () => {
-        await fetch("/api/chat/" + encodeURIComponent(slug), { method: "DELETE" }).catch(() => {});
-        if (window.historialSoporte) window.historialSoporte[storeName] = [];
-        if (typeof renderSupportChat === "function") renderSupportChat();
-      }, 3000);
-    }
-  } catch (_) {}
-};
-</script>
-
-
-
-
-
-<style>
-  .yv-avatar {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 14px;
-    font-weight: 800;
-    flex-shrink: 0;
-    user-select: none;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.28);
-  }
-  .yv-avatar-owner {
-    background: linear-gradient(135deg, #16a34a, #065f46);
-    color: #ffffff;
-    border: 1.5px solid #4ade80;
-  }
-  .yv-avatar-store {
-    background: linear-gradient(135deg, #1e293b, #0f172a);
-    color: #38bdf8;
-    border: 1.5px solid rgba(56, 189, 248, 0.5);
-  }
-  .yv-msg-row {
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-  .yv-msg-row.owner {
-    flex-direction: row-reverse;
-  }
-  .yv-msg-row.system {
-    justify-content: center;
-  }
-  .yv-msg-row.system .msg-bubble {
-    background: rgba(239, 68, 68, 0.14) !important;
-    border: 1px solid rgba(248, 113, 113, 0.45) !important;
-    color: #fca5a5 !important;
-    text-align: center;
-    border-radius: 999px !important;
-    padding: 6px 16px !important;
-  }
-</style>
-<script>
-(function () {
-  if (window.__yavoyChatAvatarsAdminV2) return;
-  window.__yavoyChatAvatarsAdminV2 = true;
-
-  function applyAdminAvatars() {
-    const headerTitle = document.getElementById("activeStoreChatName");
-    if (headerTitle && !headerTitle.dataset.hasAvatar) {
-      headerTitle.dataset.hasAvatar = "1";
-      const wrap = headerTitle.parentElement;
-      const outer = document.createElement("div");
-      outer.style.cssText = "display:flex;align-items:center;gap:10px;";
-      const av = document.createElement("span");
-      av.className = "yv-avatar yv-avatar-store";
-      av.style.width = "34px";
-      av.style.height = "34px";
-      av.style.fontSize = "16px";
-      av.textContent = "�x��";
-      wrap.parentNode.insertBefore(outer, wrap);
-      outer.appendChild(av);
-      outer.appendChild(wrap);
-    }
-
-    const box = document.getElementById("chatMessagesBox");
-    if (!box) return;
-    box.querySelectorAll(".msg-bubble").forEach(bubble => {
-      if (bubble.parentElement && bubble.parentElement.classList.contains("yv-msg-row")) return;
-      const txt = (bubble.textContent || "").trim();
-      const isSystem = txt.includes("Chat finalizado");
-      const isOwner = bubble.classList.contains("msg-owner");
-      const storeName = window.tiendaChatActiva || "T";
-      const initial = storeName.trim().charAt(0).toUpperCase() || "T";
-
-      const row = document.createElement("div");
-      if (isSystem) {
-        row.className = "yv-msg-row system";
-        bubble.parentNode.insertBefore(row, bubble);
-        row.appendChild(bubble);
-        return;
-      }
-
-      row.className = "yv-msg-row " + (isOwner ? "owner" : "store");
-      const av = document.createElement("div");
-      av.className = "yv-avatar " + (isOwner ? "yv-avatar-owner" : "yv-avatar-store");
-      av.textContent = isOwner ? "�x��" : initial;
-
-      bubble.parentNode.insertBefore(row, bubble);
-      row.appendChild(av);
-      row.appendChild(bubble);
-    });
-  }
-
-  // Envolver renderSupportChat para ejecutar al instante sin parpadeo
-  function hookRender() {
-    if (typeof window.renderSupportChat === "function" && !window.renderSupportChat.__avatarHooked) {
-      const orig = window.renderSupportChat;
-      const wrapped = function (...args) {
-        const res = orig.apply(this, args);
-        applyAdminAvatars();
-        return res;
-      };
-      wrapped.__avatarHooked = true;
-      window.renderSupportChat = wrapped;
-    }
-    applyAdminAvatars();
-  }
-
-  if (document.readyState === "loading") {
-    window.addEventListener("DOMContentLoaded", hookRender);
-  } else {
-    hookRender();
-  }
-  setTimeout(hookRender, 300);
-})();
-</script>
-
+</body>
+</html>

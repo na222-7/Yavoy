@@ -156,4 +156,24 @@ await syncDomiciliariosYPedidos();
 };
 syncDomiciliariosYPedidos();
 setInterval(syncDomiciliariosYPedidos, 3000);
+  window.limpiarPedidosViejos = async function () {
+    if (!confirm('¿Vaciar todos los pedidos viejos de prueba y dejar los contadores en })(); COP?')) return;
+    await fetch('/api/admin/reset-orders', { method: 'POST' });
+    if (typeof pedidos !== 'undefined') pedidos.length = 0;
+    await syncDomiciliariosYPedidos();
+  };
+
+  setTimeout(() => {
+    const syncBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Sincronizar'));
+    if (syncBtn && !document.getElementById('btnLimpiarTodo')) {
+      const btnClean = document.createElement('button');
+      btnClean.id = 'btnLimpiarTodo';
+      btnClean.type = 'button';
+      btnClean.className = 'btn';
+      btnClean.style.cssText = 'color:#fca5a5; border-color:rgba(252,165,165,0.4); margin-left:6px;';
+      btnClean.textContent = 'Limpiar Prueba';
+      btnClean.onclick = window.limpiarPedidosViejos;
+      syncBtn.parentNode.insertBefore(btnClean, syncBtn.nextSibling);
+    }
+  }, 800);
 })();

@@ -1,4 +1,4 @@
-﻿import express from 'express';
+import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -660,20 +660,163 @@ app.get('/api/stores/:storeId/summary.pdf', (req, res) => {
   doc.end();
 });
 
-app.get('/api/domicilios', (req, res) => {
-  const lista = [];
+// Hora exacta de Colombia (America/Bogota)
+function getColombiaTimeStr() {
+  return new Date().toLocaleTimeString('es-CO', {
+    timeZone: 'America/Bogota',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true
+  });
+}
+
+// Asignar pedido en cola automaticamente a un domiciliario disponible
+function tryAutoAssignCourier(delivery, specificCourier = null) {
+  if (!delivery || delivery.cancelled) return false;
+  if (delivery.courierId && delivery.courierName && delivery.courierName !== 'Por asignar') return false;
+
+  const busyIds = new Set();
+  for (const sh of Object.values(db.shifts || {})) {
+    for (const d of (sh.deliveries || [])) {
+      if (!d.cancelled && d.courierId && !['done', 'entregado', 'completado'].includes(String(d.dispatchStatus).toLowerCase())) {
+        busyIds.add(String(d.courierId));
+      }
+    }
+  }
+
+  let candidate = null;
+  if (specificCourier && specificCourier.online !== false && !busyIds.has(String(specificCourier.id))) {
+    candidate = specificCourier;
+  } else if (Array.isArray(db.couriers)) {
+    candidate = db.couriers.find(c => c.online !== false && !busyIds.has(String(c.id)));
+  }
+
+  if (!candidate) return false;
+
+  const nowStr = getColombiaTimeStr();
+  delivery.courierId = candidate.id;
+  delivery.courierName = candidate.name;
+  delivery.dispatchStatus = 'Asignado y en ruta';
+  delivery.assignedAt = nowStr;
+  if (!Array.isArray(delivery.auditLog)) delivery.auditLog = [];
+  delivery.auditLog.push({
+    time: nowStr,
+    role: 'Sistema Automático',
+    detail: 'Asignado automáticamente a ' + candidate.name + ' (CC: ' + candidate.cedula + ') · En ruta'
+  });
+
+  if (delivery.telegramChatId && typeof sendTelegramMessage === 'function') {
+    sendTelegramMessage(
+      delivery.telegramChatId,
+      `🛵 *¡Tu pedido ${delivery.orderId} ya está asignado y en ruta!*\n\nRepartidor: *${candidate.name}*\nVehículo: *${candidate.vehicle || 'Moto'} ${candidate.plate ? '(' + candidate.plate + ')' : ''}*\nHora: *${nowStr}*\nPIN de entrega: *${delivery.deliveryPin}*`
+    ).catch(() => {});
+  }
+  return true;
+}
+
+// Motor de cronometro de etapas: 5 min preparacion -> 2 min empaque -> 2 min buscando RT -> en cola hasta asignar
+function processOrderLifecycle() {
+  let changed = false;
+  const now = Date.now();
+
   for (const shift of Object.values(db.shifts || {})) {
-    const store = db.stores?.[shift.storeId] || {};
     for (const d of (shift.deliveries || [])) {
-      lista.push({
+      if (d.cancelled) continue;
+      const stLower = String(d.dispatchStatus || '').toLowerCase();
+      if (['done', 'entregado', 'completado', 'asignado y en ruta', 'en ruta', 'route'].includes(stLower)) continue;
+
+      if (!d.createdAtMs) {
+        d.createdAtMs = now;
+        changed = true;
+      }
+
+      const elapsedSec = Math.floor((now - d.createdAtMs) / 1000);
+      let nextStatus = d.dispatchStatus;
+
+      if (elapsedSec < 300) {
+        // 0 a 5 minutos: Preparacion con contador
+        const remMin = Math.ceil((300 - elapsedSec) / 60);
+        nextStatus = `En preparación (${remMin} min)`;
+      } else if (elapsedSec < 420) {
+        // 5 a 7 minutos (2 min): Proceso de empaque
+        nextStatus = 'En proceso de empaque';
+      } else if (elapsedSec < 540) {
+        // 7 a 9 minutos (2 min): Buscando RT disponible
+        nextStatus = 'Buscando RT disponible';
+        if (tryAutoAssignCourier(d)) {
+          changed = true;
+          continue;
+        }
+      } else {
+        // Mas de 9 minutos (+2 min buscando sin exito): En cola hasta encontrar domiciliario
+        nextStatus = 'Sé paciente, ya estás en cola';
+        if (tryAutoAssignCourier(d)) {
+          changed = true;
+          continue;
+        }
+      }
+
+      if (d.dispatchStatus !== nextStatus) {
+        d.dispatchStatus = nextStatus;
+        changed = true;
+      }
+    }
+  }
+
+  if (changed) saveDb(db);
+}
+
+setInterval(processOrderLifecycle, 5000);
+
+// Detectar presencia cuando el domiciliario entra o hace ping y asignarle pedido en cola si no tiene ruta
+app.post('/api/domi/presence', (req, res) => {
+  const { cedula } = req.body || {};
+  const cleanCc = String(cedula || '').replace(/\D/g, '');
+  const courier = (db.couriers || []).find(c => String(c.cedula) === cleanCc);
+  if (!courier) {
+    return res.status(404).json({ ok: false, kicked: true, error: 'Domiciliario eliminado o no registrado' });
+  }
+  courier.online = true;
+  courier.lastSeen = getColombiaTimeStr();
+
+  // Buscar pedidos esperando domiciliario (buscando RT o en cola) y asignar uno automaticamente
+  let assignedOrder = null;
+  for (const shift of Object.values(db.shifts || {})) {
+    for (const d of (shift.deliveries || [])) {
+      if (d.cancelled) continue;
+      const st = String(d.dispatchStatus || '').toLowerCase();
+      if (st.includes('buscando rt') || st.includes('en cola') || st === 'pending' || st === 'por asignar') {
+        if (tryAutoAssignCourier(d, courier)) {
+          assignedOrder = d;
+          break;
+        }
+      }
+    }
+    if (assignedOrder) break;
+  }
+
+  saveDb(db);
+  return res.json({ ok: true, courier, assignedOrder, serverTime: getColombiaTimeStr() });
+});
+
+app.get('/api/domicilios', (req, res) => {
+  processOrderLifecycle();
+  const list = [];
+  for (const shift of Object.values(db.shifts || {})) {
+    const store = (db.stores && db.stores[shift.storeId]) || {};
+    for (const d of (shift.deliveries || [])) {
+      // Ocultar en TODOS los roles operativos los pedidos cancelados/eliminados desde /administrador
+      if (d.cancelled || d.dispatchStatus === 'cancelled') continue;
+      list.push({
         ...d,
         storeId: shift.storeId,
-        storeName: store.name || shift.storeId || 'Tienda',
-        shiftId: shift.shiftId || null,
+        storeName: store.name || shift.storeId || 'Tienda Yavoy',
+        serverTime: getColombiaTimeStr()
       });
     }
   }
-  res.json(lista);
+  res.json(list.reverse());
 });
 
 app.get('/', (req, res) => {
@@ -751,7 +894,7 @@ function normalizePaymentMethod(rawText = '') {
   return null;
 }
 
-function saveConfirmedOrderToSystem(session, tgUser) {
+function saveConfirmedOrderToSystem(session, tgUser, chatId = null) {
   const storeKey = db.stores['tienda-ferre'] ? 'tienda-ferre' : Object.keys(db.stores || {})[0];
   const store = storeKey ? db.stores[storeKey] : null;
   if (!store) return null;
@@ -782,7 +925,7 @@ function saveConfirmedOrderToSystem(session, tgUser) {
 
   const delivery = {
     orderId: session.draft.provisionalCode,
-    assignedAt: now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }),
+    assignedAt: getColombiaTimeStr(), createdAtMs: Date.now(), telegramChatId: chatId,
     neighborhood: session.draft.address || 'Barrio por confirmar',
     courierName: 'Por asignar',
     clientName: tgUser?.first_name || 'Cliente Telegram',
@@ -792,7 +935,7 @@ function saveConfirmedOrderToSystem(session, tgUser) {
     paymentDisplay: paymentLabel,
     orderTotal: 0,
     deliveryFee: 0,
-    dispatchStatus: 'EN COCINA',
+    dispatchStatus: 'En preparación (5 min)',
     deliveryPin,
   };
 
@@ -871,7 +1014,7 @@ async function handleClientConversation(chatId, text, tgUser) {
 
   if (session.step === 'confirm') {
     if (lower === 'confirmar' || lower === 'confirmo' || lower === 'si' || lower === 'sí') {
-      const saved = saveConfirmedOrderToSystem(session, tgUser);
+      const saved = saveConfirmedOrderToSystem(session, tgUser, chatId);
       clientSessions.delete(chatId);
       if (!saved) {
         return '⚠️ Hubo un inconveniente al registrar el pedido en el sistema. Intenta de nuevo en un momento.';
@@ -990,6 +1133,206 @@ app.get('/administrador', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'administrador.html'));
 });
 
+
+// ==================== API CONEXION ADMINISTRADOR <-> DOMIS, PEDIDOS Y AUDITORIA ====================
+app.get('/api/orders', (req, res) => {
+  try {
+    const includeHistory = req.query.history === '1';
+    const allOrders = [];
+    for (const shift of Object.values(db.shifts || {})) {
+      const store = (db.stores && db.stores[shift.storeId]) || {};
+      const deliveries = Array.isArray(shift.deliveries) ? shift.deliveries : [];
+      for (const d of deliveries) {
+        const isCancelled = Boolean(d.cancelled || d.dispatchStatus === 'cancelled');
+        if (isCancelled && !includeHistory) continue;
+
+        let outcome = 'En curso';
+        if (isCancelled) outcome = 'Cancelado';
+        else if (['done', 'entregado', 'completado'].includes(String(d.dispatchStatus).toLowerCase())) outcome = 'Exitoso';
+
+        allOrders.push({
+          id: d.orderId || d.id,
+          orderId: d.orderId || d.id,
+          tienda: store.name || shift.storeId || 'Tienda Yavoy',
+          barrio: d.neighborhood || 'Dosquebradas / Pereira',
+          tarifa: isCancelled ? 0 : Number(d.deliveryFee || 5000),
+          tarifaOriginal: Number(d.deliveryFee || 5000),
+          pago: d.paymentDisplay || d.paymentMethod || 'Efectivo',
+          dispatchStatus: isCancelled ? 'cancelled' : (d.dispatchStatus || 'pending'),
+          outcome,
+          cancelled: isCancelled,
+          modifiedByHighRole: Boolean(d.modifiedByHighRole),
+          auditNote: d.auditNote || '',
+          auditLog: Array.isArray(d.auditLog) ? d.auditLog : [],
+          courierName: (!d.courierName || d.courierName === 'Por asignar') ? null : d.courierName,
+          courierId: d.courierId || null,
+          deliveryPin: d.deliveryPin || '----',
+          clientName: d.clientName || 'Cliente',
+          itemsSummary: d.itemsSummary || ''
+        });
+      }
+    }
+    res.json(allOrders.reverse());
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/orders/assign', (req, res) => {
+  try {
+    const { orderId, courierName, courierId, status, actorRole, note } = req.body || {};
+    let updated = null;
+    const nowStr = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+
+    for (const shift of Object.values(db.shifts || {})) {
+      const found = (shift.deliveries || []).find(d => String(d.orderId || d.id) === String(orderId));
+      if (found) {
+        if (!Array.isArray(found.auditLog)) found.auditLog = [];
+        const changes = [];
+        if (courierName !== undefined && courierName !== found.courierName) {
+          found.courierName = courierName;
+          changes.push('Asignado a ' + courierName);
+        }
+        if (courierId !== undefined) found.courierId = courierId;
+        if (status && status !== found.dispatchStatus) {
+          found.dispatchStatus = status;
+          changes.push('Estado -> ' + status);
+        }
+
+        const roleLabel = actorRole || 'Administrador / Gerencia';
+        const reasonText = (note && String(note).trim()) ? String(note).trim() : changes.join(' · ');
+        if (reasonText) {
+          found.modifiedByHighRole = true;
+          found.auditNote = '[' + nowStr + '] ' + roleLabel + ': ' + reasonText;
+          found.auditLog.push({ time: nowStr, role: roleLabel, detail: reasonText });
+        }
+
+        updated = found;
+        break;
+      }
+    }
+    if (updated) {
+      saveDb(db);
+      return res.json({ ok: true, order: updated });
+    }
+    return res.status(404).json({ ok: false, error: 'Pedido no encontrado' });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/orders/:orderId', (req, res) => {
+  try {
+    const targetId = String(req.params.orderId);
+    const reason = (req.body && req.body.reason) ? String(req.body.reason).trim() : 'Cancelado y retirado de operación por Gerencia';
+    const actorRole = (req.body && req.body.actorRole) ? String(req.body.actorRole).trim() : 'Administrador';
+    const nowStr = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    let cancelledOrder = null;
+
+    for (const shift of Object.values(db.shifts || {})) {
+      if (Array.isArray(shift.deliveries)) {
+        const found = shift.deliveries.find(d => String(d.orderId || d.id) === targetId);
+        if (found) {
+          found.cancelled = true;
+          found.dispatchStatus = 'cancelled';
+          found.courierName = 'Cancelado';
+          found.modifiedByHighRole = true;
+          found.auditNote = '[' + nowStr + '] CANCELADO por ' + actorRole + ': ' + reason;
+          if (!Array.isArray(found.auditLog)) found.auditLog = [];
+          found.auditLog.push({ time: nowStr, role: actorRole, detail: 'CANCELADO: ' + reason });
+          cancelledOrder = found;
+          break;
+        }
+      }
+    }
+    if (cancelledOrder) {
+      saveDb(db);
+      return res.json({ ok: true, order: cancelledOrder });
+    }
+    return res.status(404).json({ ok: false, error: 'Pedido no encontrado' });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/domis', (req, res) => {
+  try {
+    if (!Array.isArray(db.couriers)) db.couriers = [];
+    const list = db.couriers.map((d, idx) => ({
+      id: d.id || ('DOM-' + idx),
+      cedula: d.cedula || '',
+      nombre: d.name || ('Domiciliario ' + (idx + 1)),
+      telefono: d.phone || '',
+      vehiculo: d.vehicle || 'Moto',
+      placa: d.plate || '',
+      online: d.online !== false,
+      zona: (d.online !== false ? 'En línea' : 'Desconectado') + (d.vehicle ? ' · ' + d.vehicle : '') + (d.plate ? ' (' + d.plate + ')' : ''),
+      estado: d.online !== false ? 'Libre' : 'Ocupado',
+      clase: d.online !== false ? 'badge-green' : 'badge-amber',
+      entregas: Number(d.deliveredToday || 0),
+      efectivo: Number(d.earnedToday || 0)
+    }));
+    res.json(list);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/admin/domis', (req, res) => {
+  try {
+    if (!Array.isArray(db.couriers)) db.couriers = [];
+    const { name, cedula, phone, vehicle, plate } = req.body || {};
+    const cleanCc = String(cedula || '').replace(/\D/g, '');
+    if (!name || !cleanCc) return res.status(400).json({ ok: false, error: 'Nombre y cédula son obligatorios' });
+    if (db.couriers.some(d => d.cedula === cleanCc)) return res.status(409).json({ ok: false, error: 'Ya existe un domiciliario con esa cédula' });
+
+    const nuevo = {
+      id: createId('DOM'),
+      name: String(name).trim(),
+      cedula: cleanCc,
+      phone: normalizePhone(phone || ''),
+      vehicle: vehicle || 'Moto',
+      plate: String(plate || '').trim().toUpperCase(),
+      online: true,
+      deliveredToday: 0,
+      earnedToday: 0
+    };
+    db.couriers.push(nuevo);
+    saveDb(db);
+    res.json({ ok: true, courier: nuevo });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.patch('/api/admin/domis/:id/toggle', (req, res) => {
+  try {
+    if (!Array.isArray(db.couriers)) db.couriers = [];
+    const domi = db.couriers.find(d => String(d.id) === String(req.params.id) || String(d.cedula) === String(req.params.id));
+    if (!domi) return res.status(404).json({ ok: false, error: 'Domiciliario no encontrado' });
+    domi.online = !domi.online;
+    saveDb(db);
+    res.json({ ok: true, courier: domi });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/admin/domis/:id', (req, res) => {
+  try {
+    if (!Array.isArray(db.couriers)) db.couriers = [];
+    const target = String(req.params.id);
+    const before = db.couriers.length;
+    db.couriers = db.couriers.filter(d => String(d.id) !== target && String(d.cedula) !== target);
+    if (db.couriers.length < before) {
+      saveDb(db);
+      return res.json({ ok: true });
+    }
+    res.status(404).json({ ok: false, error: 'Domiciliario no encontrado' });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
 app.listen(PORT, '0.0.0.0', () => {
   saveDb(db);
   startTelegramPolling();

@@ -299,5 +299,23 @@
       "role": "propietario",
       "activatedAt": "2026-12-12T08:53:48.540Z"
     }
+  },
+  "chats": {
+    "tienda-ferre": [
+      {
+        "id": 1797252385523,
+        "sender": "gerencia",
+        "senderName": "Gerencia",
+        "text": "holaaaa",
+        "time": "07:46 a. m."
+      },
+      {
+        "id": 1797252403091,
+        "sender": "gerencia",
+        "senderName": "Gerencia",
+        "text": "holaaaa",
+        "time": "07:46 a. m."
+      }
+    ]
   }
 }

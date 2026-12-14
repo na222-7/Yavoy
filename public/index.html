@@ -1743,3 +1743,24 @@ window.addEventListener("load", () => {
 
 
 
+
+
+<script>
+window.__yavoyClosedBannerStyle = true;
+setInterval(() => {
+  document.querySelectorAll("#chatMessages div, #storeChatMessages div, .chat-messages div").forEach(el => {
+    if (el.textContent && el.textContent.trim() === "🔒 Chat finalizado" && !el.dataset.styledClosed) {
+      el.dataset.styledClosed = "1";
+      el.style.textAlign = "center";
+      el.style.margin = "10px auto";
+      el.style.padding = "6px 14px";
+      el.style.borderRadius = "999px";
+      el.style.background = "rgba(239, 68, 68, 0.18)";
+      el.style.border = "1px solid rgba(248, 113, 113, 0.45)";
+      el.style.color = "#fca5a5";
+      el.style.fontWeight = "700";
+      el.style.fontSize = "12px";
+    }
+  });
+}, 800);
+</script>

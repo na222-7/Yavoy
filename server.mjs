@@ -1390,11 +1390,41 @@ app.get('/api/chat/channels-legacy', (req, res) => {
 
 app.get('/api/chat/:channelId', (req, res) => {
   if (!db.chats || typeof db.chats !== 'object') db.chats = {};
-  const ch = String(req.params.channelId);
-  res.json(Array.isArray(db.chats[ch]) ? db.chats[ch] : []);
+  const raw = decodeURIComponent(String(req.params.channelId || '')).trim();
+  const slug = raw.toLowerCase().replace(/\s+/g, '-');
+  if (Array.isArray(db.chats[raw]) && db.chats[raw].length > 0) return res.json(db.chats[raw]);
+  if (Array.isArray(db.chats[slug]) && db.chats[slug].length > 0) return res.json(db.chats[slug]);
+  // Buscar coincidencia insensible a mayúsculas o guiones en db.chats
+  const keyMatch = Object.keys(db.chats).find(k => k.toLowerCase() === raw.toLowerCase() || k.toLowerCase() === slug);
+  if (keyMatch && Array.isArray(db.chats[keyMatch])) return res.json(db.chats[keyMatch]);
+  res.json(Array.isArray(db.chats[raw]) ? db.chats[raw] : []);
 });
 
-app.post('/api/chat/:channelId', (req, res) => {
+
+app.post("/api/chat/:channelId/close", (req, res) => {
+  try {
+    if (!db.chats || typeof db.chats !== "object") db.chats = {};
+    const raw = decodeURIComponent(String(req.params.channelId || "")).trim();
+    const slug = raw.toLowerCase().replace(/\s+/g, "-");
+    const hora = new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
+    const closedMsg = [{
+      sender: "system",
+      senderName: "Sistema",
+      role: "system",
+      closed: true,
+      text: "🔒 Chat finalizado",
+      time: hora
+    }];
+    db.chats[raw] = closedMsg;
+    db.chats[slug] = closedMsg;
+    if (typeof saveDb === "function") saveDb();
+    res.json({ ok: true, messages: closedMsg });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/chat/:channelId", (req, res) => {
   try {
     if (!db.chats || typeof db.chats !== 'object') db.chats = {};
     const ch = String(req.params.channelId);
@@ -1504,7 +1534,9 @@ app.get("/api/chat/channels", (req, res) => {
     const seen = new Set();
 
     for (const [id, st] of Object.entries(storesObj)) {
-      const chId = String(id || st?.id || "tienda-ferre");
+      const rawName = (st && (st.name || st.storeName)) || String(id || "");
+      const slugName = rawName.trim().toLowerCase().replace(/\s+/g, "-");
+      const chId = (chatsObj[slugName] && chatsObj[slugName].length > 0) ? slugName : String(id || slugName || "tienda-ferre");
       if (seen.has(chId)) continue;
       seen.add(chId);
       const msgs = Array.isArray(chatsObj[chId]) ? chatsObj[chId] : [];

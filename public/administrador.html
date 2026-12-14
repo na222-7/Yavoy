@@ -1109,6 +1109,7 @@
           <div class="board-controls">
             <button class="btn" onclick="enviarPlantillaSoporte('¿Cómo va la preparación del pedido? Ya tenemos domiciliario disponible.')">Pedir Estado</button>
             <button class="btn btn-primary" onclick="enviarPlantillaSoporte('Soporte ¡Ya voy!: ruta confirmada hacia el barrio del cliente.')">Confirmar Ruta</button>
+            <button type="button" class="btn" style="color:#fca5a5;border-color:rgba(252,165,165,0.4);" onclick="cerrarChatSoporte()">Cerrar Chat</button>
           </div>
         </div>
 
@@ -1864,4 +1865,22 @@
     initAdminChatBridge();
   }
 })();
+</script>
+
+
+<script>
+window.cerrarChatSoporte = async function () {
+  const storeName = window.tiendaChatActiva || "Tienda Ferre";
+  const slug = String(storeName).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "tienda-ferre";
+  try {
+    const res = await fetch("/api/chat/" + encodeURIComponent(slug) + "/close", { method: "POST" });
+    if (res.ok) {
+      const hora = new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
+      if (window.historialSoporte) {
+        window.historialSoporte[storeName] = [{ sender: "owner", text: "🔒 Chat finalizado", time: hora }];
+      }
+      if (typeof renderSupportChat === "function") renderSupportChat();
+    }
+  } catch (_) {}
+};
 </script>

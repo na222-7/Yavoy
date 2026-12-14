@@ -1,5 +1,5 @@
-(function(){
-  const isAdm = location.pathname.includes('administrador');
+﻿(function(){
+  const isAdm = false; if (location.pathname.includes('administrador')) return;
   let chs = [], actId = '';
 
   async function run(){
@@ -25,7 +25,7 @@
       if(!box){
         box = document.createElement('div'); box.id='yvMiniChat';
         box.style.cssText='position:fixed;bottom:16px;right:16px;z-index:9999;background:#111827;color:#fff;border:2px solid #76c800;border-radius:14px;width:280px;padding:10px;font-family:sans-serif;font-size:12px;';
-        box.innerHTML='<div style="font-weight:700;margin-bottom:6px;color:#76c800;">💬 Chat Gerencia</div><div id="yvMList" style="height:140px;overflow-y:auto;background:#0f172a;padding:6px;border-radius:8px;margin-bottom:6px;"></div><form id="yvMFrm" style="display:flex;gap:4px;"><input id="yvMIn" placeholder="Escribe..." style="flex:1;padding:6px;border-radius:6px;border:none;color:#000;"><button style="background:#76c800;color:#fff;border:none;border-radius:6px;padding:0 10px;font-weight:700;">></button></form>';
+        box.innerHTML='<div style="font-weight:700;margin-bottom:6px;color:#76c800;">ðŸ’¬ Chat Gerencia</div><div id="yvMList" style="height:140px;overflow-y:auto;background:#0f172a;padding:6px;border-radius:8px;margin-bottom:6px;"></div><form id="yvMFrm" style="display:flex;gap:4px;"><input id="yvMIn" placeholder="Escribe..." style="flex:1;padding:6px;border-radius:6px;border:none;color:#000;"><button style="background:#76c800;color:#fff;border:none;border-radius:6px;padding:0 10px;font-weight:700;">></button></form>';
         document.body.appendChild(box);
         document.getElementById('yvMFrm').onsubmit = async(e)=>{
           e.preventDefault(); const inp=document.getElementById('yvMIn'); if(!inp.value.trim())return;

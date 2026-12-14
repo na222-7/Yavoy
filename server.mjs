@@ -1388,6 +1388,67 @@ app.get('/api/chat/channels-legacy', (req, res) => {
   }
 });
 
+
+app.get("/api/chat/all-channels", (req, res) => {
+  try {
+    if (!db.chats || typeof db.chats !== "object") db.chats = {};
+    const list = [];
+    const seen = new Set();
+
+    const addItem = (id, nombre, categoria, meta) => {
+      const cleanId = String(id || "").trim();
+      if (!cleanId || seen.has(cleanId)) return;
+      seen.add(cleanId);
+      const msgs = Array.isArray(db.chats[cleanId]) ? db.chats[cleanId] : [];
+      const last = msgs.length ? msgs[msgs.length - 1] : null;
+      list.push({
+        id: cleanId,
+        nombre: nombre || cleanId,
+        categoria,
+        meta: meta || "",
+        count: msgs.length,
+        lastText: last ? String(last.text || "").slice(0, 60) : "",
+        lastTime: last ? (last.time || "") : ""
+      });
+    };
+
+    for (const st of Object.values(db.stores || {})) {
+      const id = String(st.storeId || st.id || st.name || "").toLowerCase().replace(/\s+/g, "-");
+      addItem(id, st.name || id, "tienda", "Comercio Aliado · Soporte Directo");
+    }
+    const storesPath = path.join(__dirname, "stores.json");
+    if (fs.existsSync(storesPath)) {
+      const fileStores = JSON.parse(fs.readFileSync(storesPath, "utf8"));
+      for (const st of (Array.isArray(fileStores) ? fileStores : [])) {
+        const id = String(st.id || st.name || "").toLowerCase().replace(/\s+/g, "-");
+        addItem(id, st.name || id, "tienda", "Comercio Aliado · Soporte Directo");
+      }
+    }
+
+    for (const d of (Array.isArray(db.couriers) ? db.couriers : [])) {
+      const id = "domi-" + String(d.cedula || d.id || "").trim();
+      addItem(id, `${d.name || "Domiciliario"} (CC ${d.cedula || ""})`, "domiciliario", "Domiciliario · Canal Directo");
+    }
+
+    for (const key of Object.keys(db.chats)) {
+      const low = key.toLowerCase();
+      if (low.startsWith("domi-")) {
+        addItem(key, "Domiciliario · " + key.replace(/^domi-/i, ""), "domiciliario", "Domiciliario · Soporte");
+      } else if (low.startsWith("usuario-") || low.startsWith("cliente-")) {
+        addItem(key, "Usuario · " + key.replace(/^(usuario|cliente)-/i, ""), "usuario", "Cliente / Usuario · Soporte");
+      } else if (low.startsWith("domicilio-") || low.startsWith("orden-") || low.startsWith("pedido-")) {
+        addItem(key, "Domicilio · " + key, "domicilio", "Seguimiento de Domicilio");
+      } else {
+        addItem(key, key, "tienda", "Comercio Aliado · Soporte Directo");
+      }
+    }
+
+    res.json(list);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 app.get('/api/chat/:channelId', (req, res) => {
   if (!db.chats || typeof db.chats !== 'object') db.chats = {};
   const raw = decodeURIComponent(String(req.params.channelId || '')).trim();

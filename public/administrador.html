@@ -1314,13 +1314,7 @@
       }
     }
 
-    let pedidos = [
-      { id: '4028', tienda: 'Burger Express', barrio: 'Centro', tarifa: 5000, km: '2.4 km', pago: 'Efectivo', estado: 'pending', repartidor: null, codigo: '814' },
-      { id: '4029', tienda: 'Pizzería Napoli', barrio: 'Pinares', tarifa: 5500, km: '3.1 km', pago: 'Llave', estado: 'pending', repartidor: null, codigo: '392' },
-      { id: '4024', tienda: 'Pollos El Rey', barrio: 'Turín', tarifa: 4500, km: '1.8 km', pago: 'Efectivo', estado: 'pickup', repartidor: 'Juan P.', codigo: '507' },
-      { id: '4018', tienda: 'Shawarma Ya', barrio: '30 de Agosto', tarifa: 6000, km: '2.9 km', pago: 'Llave', estado: 'route', repartidor: 'Mateo G.', codigo: '910' },
-      { id: '4005', tienda: 'Tacos & Grill', barrio: 'Cuba', tarifa: 5000, km: '2.2 km', pago: 'Efectivo', estado: 'done', repartidor: 'Andrés R.', codigo: '124' }
-    ];
+    let pedidos = [];
 
     let domiciliarios = [];
 
@@ -1498,7 +1492,7 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
 
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           pedidos = data.map((item, index) => {
             const rawStatus = String(item.estado || item.dispatchStatus || 'pending').toLowerCase();
             let estado = 'pending';

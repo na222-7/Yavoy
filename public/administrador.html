@@ -1757,5 +1757,102 @@
   
 <script src="/js/yavoy-live.js"></script>
 
+
+<script>
+(function () {
+  if (window.__yavoyAdminChatSyncV1) return;
+  window.__yavoyAdminChatSyncV1 = true;
+
+  function slugifyStore(name) {
+    return String(name || "tienda-ferre")
+      .toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "tienda-ferre";
+  }
+
+  function formatHora(raw) {
+    if (!raw) return new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
+    return raw;
+  }
+
+  async function syncActiveAdminChannel() {
+    try {
+      if (typeof asegurarTiendaEnChat === "function") {
+        asegurarTiendaEnChat("Tienda Ferre");
+      }
+      const storeName = window.tiendaChatActiva || "Tienda Ferre";
+      const slug = slugifyStore(storeName);
+      const res = await fetch("/api/chat/" + encodeURIComponent(slug), { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : (data.messages || []);
+      if (!Array.isArray(list)) return;
+
+      const mapped = list.map(m => {
+        const s = String(m.sender || m.senderName || "").toLowerCase();
+        const isOwner = s.includes("gerencia") || s.includes("admin") || s === "owner" || m.role === "gerencia";
+        return {
+          sender: isOwner ? "owner" : "store",
+          text: m.text || "",
+          time: formatHora(m.time)
+        };
+      });
+
+      if (window.historialSoporte && mapped.length > 0) {
+        const prev = JSON.stringify(window.historialSoporte[storeName] || []);
+        const next = JSON.stringify(mapped);
+        if (prev !== next) {
+          window.historialSoporte[storeName] = mapped;
+          if (typeof renderSupportChat === "function") renderSupportChat();
+          const box = document.getElementById("chatMessagesBox");
+          if (box) box.scrollTop = box.scrollHeight;
+        }
+      }
+    } catch (_) {}
+  }
+
+  window.forzarSyncChat = syncActiveAdminChannel;
+
+  window.addEventListener("DOMContentLoaded", function () {
+    if (typeof asegurarTiendaEnChat === "function") {
+      asegurarTiendaEnChat("Tienda Ferre");
+      if (!window.tiendaChatActiva || window.tiendaChatActiva === "Burger Express") {
+        window.tiendaChatActiva = "Tienda Ferre";
+      }
+      if (typeof renderSupportChat === "function") renderSupportChat();
+    }
+
+    const origDespachar = window.despacharMensajeSoporte;
+    window.despacharMensajeSoporte = async function (texto) {
+      const limpio = String(texto || "").trim();
+      if (!limpio) return;
+      const storeName = window.tiendaChatActiva || "Tienda Ferre";
+      const slug = slugifyStore(storeName);
+
+      if (typeof origDespachar === "function") {
+        await origDespachar(limpio);
+      }
+
+      try {
+        await fetch("/api/chat/" + encodeURIComponent(slug), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sender: "gerencia",
+            senderName: "Gerencia",
+            text: limpio
+          })
+        });
+        await syncActiveAdminChannel();
+      } catch (_) {}
+    };
+
+    syncActiveAdminChannel();
+    setInterval(syncActiveAdminChannel, 2000);
+  });
+})();
+</script>
+
 </body>
 </html>

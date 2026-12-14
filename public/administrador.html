@@ -1355,7 +1355,7 @@
 
     function asegurarTiendaEnChat(nombreTienda) {
       if (!nombreTienda) return;
-      const existe = tiendasSoporte.some(t => t.nombre.toLowerCase() === nombreTienda.toLowerCase());
+      const existe = tiendasSoporte.some(t => t?.nombre.toLowerCase() === nombreTienda.toLowerCase());
       if (!existe) {
         tiendasSoporte.push({
           nombre: nombreTienda,
@@ -1397,29 +1397,29 @@
       asegurarTiendaEnChat(tiendaChatActiva);
 
       listEl.innerHTML = tiendasSoporte.map(t => {
-        const activeClass = t.nombre === tiendaChatActiva ? 'active' : '';
-        const msgs = historialSoporte[t.nombre] || [];
+        const activeClass = t?.nombre === tiendaChatActiva ? 'active' : '';
+        const msgs = historialSoporte[t?.nombre] || [];
         const lastMsg = msgs[msgs.length - 1]?.text || 'Sin mensajes';
         return `
-          <button type="button" class="store-chat-item ${activeClass}" onclick="seleccionarTiendaChat('${t.nombre.replace(/'/g, "\\'")}')">
-            <span class="store-chat-name">${t.nombre}</span>
+          <button type="button" class="store-chat-item ${activeClass}" onclick="seleccionarTiendaChat('${t?.nombre.replace(/'/g, "\\'")}')">
+            <span class="store-chat-name">${t?.nombre}</span>
             <span class="store-chat-sub">${lastMsg.slice(0, 32)}${lastMsg.length > 32 ? '⬦' : ''}</span>
           </button>
         `;
       }).join('');
 
-      const infoTienda = tiendasSoporte.find(t => t.nombre === tiendaChatActiva) || {
+      const infoTienda = tiendasSoporte.find(t => t?.nombre === tiendaChatActiva) || {
         nombre: tiendaChatActiva,
         zona: 'Comercio Aliado · Soporte Directo'
       };
 
-      titleEl.textContent = infoTienda.nombre;
+      titleEl.textContent = infoTienda?.nombre;
       metaEl.textContent = infoTienda.zona;
 
       const messages = historialSoporte[tiendaChatActiva] || [];
       boxEl.innerHTML = messages.map(m => {
         const cls = m.sender === 'owner' ? 'msg-owner' : 'msg-store';
-        const author = m.sender === 'owner' ? 'Gerencia' : infoTienda.nombre;
+        const author = m.sender === 'owner' ? 'Gerencia' : infoTienda?.nombre;
         return `
           <div class="msg-bubble ${cls}">
             <div>${m.text}</div>
@@ -1444,7 +1444,7 @@
         time: hora
       });
 
-      const tiendaObj = tiendasSoporte.find(t => t.nombre === tiendaChatActiva);
+      const tiendaObj = tiendasSoporte.find(t => t?.nombre === tiendaChatActiva);
       const badgeEl = document.getElementById('chatBridgeBadge');
 
       if (tiendaObj?.telefono) {
@@ -1454,7 +1454,7 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               id: 'SOPORTE',
-              tienda: tiendaObj.nombre,
+              tienda: tiendaObj?.nombre,
               barrio: 'Soporte Gerencia',
               tarifa: 0,
               codigo: '---',
@@ -1673,7 +1673,7 @@
 
       document.getElementById('flotaTableBody').innerHTML = domiciliarios.map((d, idx) => `
         <tr>
-          <td><strong>${d.nombre}</strong></td>
+          <td><strong>${d?.nombre}</strong></td>
           <td>${d.zona}</td>
           <td>${d.entregas}</td>
           <td style="color:var(--text-main); font-weight:700;">$${d.efectivo.toLocaleString('es-CO')} COP</td>
@@ -1719,7 +1719,7 @@
       fleetList.innerHTML = domiciliarios.map(d => `
         <div class="rider-item">
           <div>
-            <strong>${d.nombre}</strong>
+            <strong>${d?.nombre}</strong>
             <div class="rider-sub">${d.zona}</div>
           </div>
           <span class="badge ${d.clase}">${d.estado}</span>
@@ -1769,7 +1769,7 @@
     if (!b) return;
     const it = all.filter((c) => c.categoria === f);
     b.innerHTML = it.length
-      ? it.map((c) => '<div data-yavoy-ch="' + c.id + '" data-yavoy-name="' + c.nombre + '" data-yavoy-meta="' + c.meta + '" style="padding:10px;border-radius:10px;margin:6px;cursor:pointer;background:' + (window.__yavoyActiveChannelSlug === c.id ? '#fff' : '#111827') + ';color:' + (window.__yavoyActiveChannelSlug === c.id ? '#000' : '#fff') + ';border:1px solid #1f2937"><div style="font-weight:700;font-size:13px">' + c.nombre + '</div><div style="font-size:11px;opacity:.75">' + (c.lastText || c.meta) + '</div></div>').join("")
+      ? it.map((c) => '<div data-yavoy-ch="' + c.id + '" data-yavoy-name="' + c?.nombre + '" data-yavoy-meta="' + c.meta + '" style="padding:10px;border-radius:10px;margin:6px;cursor:pointer;background:' + (window.__yavoyActiveChannelSlug === c.id ? '#fff' : '#111827') + ';color:' + (window.__yavoyActiveChannelSlug === c.id ? '#000' : '#fff') + ';border:1px solid #1f2937"><div style="font-weight:700;font-size:13px">' + c?.nombre + '</div><div style="font-size:11px;opacity:.75">' + (c.lastText || c.meta) + '</div></div>').join("")
       : '<div style="padding:12px;font-size:12px;color:#94a3b8">Sin chats activos aquí.</div>';
   }
 

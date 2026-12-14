@@ -1505,47 +1505,7 @@ app.post("/api/chat/:channelId/close", (req, res) => {
     const hora = new Date().toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit", hour12: true });
     const closedMsg = [{
       sender: "system",
-      senderName: "Sistema",
-      role: "system",
-      closed: true,
-      text: "Chat finalizado por Gerencia",
-      time: hora
-    }];
-
-    // Limpiar cualquier clave coincidente en db.chats (mayusculas, minusculas, con o sin guiones)
-    for (const k of Object.keys(db.chats)) {
-      const kSlug = k.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-      if (k.toLowerCase() === raw.toLowerCase() || kSlug === slug) {
-        db.chats[k] = closedMsg;
-      }
-    }
-    db.chats[raw] = closedMsg;
-    if (slug) db.chats[slug] = closedMsg;
-
-    if (typeof saveDb === "function") saveDb(db);
-    res.json({ ok: true, messages: closedMsg });
-  } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
-  }
-});
-    const closedMsg = [{
-      sender: "system",
-      senderName: "Sistema",
-      role: "system",
-      closed: true,
-      text: "🔒 Chat finalizado",
-      time: hora
-    }];
-    db.chats[raw] = closedMsg;
-    db.chats[slug] = closedMsg;
-    if (typeof saveDb === "function") saveDb();
-    res.json({ ok: true, messages: closedMsg });
-  } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
-  }
-});
-
-app.post("/api/chat/:channelId", (req, res) => {
+      app.post("/api/chat/:channelId", (req, res) => {
   try {
     if (!db.chats || typeof db.chats !== 'object') db.chats = {};
     const ch = String(req.params.channelId);

@@ -1,0 +1,1742 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <!-- Icono de la pestaña del navegador (Favicon) -->
+<link rel="icon" type="image/png" href="public/img/web.png" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>¡Ya voy! — Panel Gerencial de Operaciones</title>
+  <style>
+    :root {
+      --bg-root: #07090f;
+      --bg-glass: rgba(10, 14, 24, 0.72);
+      --bg-glass-strong: rgba(13, 18, 30, 0.86);
+      --bg-glass-soft: rgba(255, 255, 255, 0.07);
+      --border-line: rgba(255, 255, 255, 0.16);
+      --border-strong: rgba(255, 255, 255, 0.34);
+      --text-main: #ffffff;
+      --text-muted: #e2e8f0;
+      --text-soft: #cbd5e1;
+      --anim-white: #ffffff;
+      --anim-white-soft: rgba(255, 255, 255, 0.18);
+      --anim-white-glow: rgba(255, 255, 255, 0.32);
+      --amber: #fcd34d;
+      --amber-soft: rgba(245, 158, 11, 0.22);
+      --blue: #93c5fd;
+      --blue-soft: rgba(59, 130, 246, 0.22);
+      --gold: #fde68a;
+      --gold-soft: rgba(234, 179, 8, 0.2);
+      --danger: #fca5a5;
+      --danger-soft: rgba(239, 68, 68, 0.22);
+      --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 14px 32px rgba(0, 0, 0, 0.5);
+      --shadow-white: 0 8px 22px rgba(255, 255, 255, 0.22);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-root);
+      color: var(--text-main);
+      min-height: 100vh;
+      line-height: 1.4;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* ================= VIDEO DE FONDO DESDE /PUBLIC ================= */
+    .bg-video-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      background: var(--bg-root);
+    }
+
+    .bg-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* ================= ACCESO GERENCIAL ================= */
+    #loginGate {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(7, 9, 15, 0.65);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #loginGate.unlocked {
+      display: none;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 380px;
+      background: var(--bg-glass-strong);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 26px 22px;
+      text-align: center;
+      box-shadow: var(--shadow-md);
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+
+    .login-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--anim-white);
+      box-shadow: var(--shadow-white);
+    }
+
+    .owner-login-avatar {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid var(--anim-white);
+      background: var(--bg-glass-soft);
+      margin-bottom: 10px;
+    }
+
+    .owner-badge {
+      display: inline-block;
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #07090f;
+      background: var(--anim-white);
+      padding: 3px 11px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .login-title {
+      font-size: 1.16rem;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 4px;
+    }
+
+    .login-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+
+    .secret-input {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: rgba(7, 9, 15, 0.85);
+      color: var(--text-main);
+      font-size: 0.92rem;
+      letter-spacing: 0.15em;
+      text-align: center;
+      outline: none;
+      margin-bottom: 10px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .secret-input:focus {
+      border-color: var(--anim-white);
+      box-shadow: 0 0 0 3px var(--anim-white-soft);
+    }
+
+    .btn-unlock {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--anim-white);
+      background: var(--anim-white);
+      color: #07090f;
+      font-weight: 800;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+    }
+
+    .btn-unlock:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-white);
+      background: #f1f5f9;
+    }
+
+    .login-error {
+      color: var(--danger);
+      font-size: 0.76rem;
+      font-weight: 600;
+      margin-top: 8px;
+      min-height: 16px;
+    }
+
+    /* ================= ENCABEZADO ================= */
+    .topbar {
+      background: var(--bg-glass-strong);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-line);
+      padding: 9px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo {
+      height: 32px;
+      width: 32px;
+      object-fit: cover;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 1rem;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .owner-tag {
+      font-size: 0.62rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #07090f;
+      background: var(--anim-white);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .status-pill {
+      background: var(--bg-glass-soft);
+      color: var(--text-main);
+      border: 1px solid var(--border-strong);
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .status-pill:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 14px var(--anim-white-soft);
+    }
+
+    .dot-live {
+      width: 7px;
+      height: 7px;
+      background: var(--anim-white);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--anim-white);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .owner-chip {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--bg-glass-soft);
+      border: 1px solid var(--border-line);
+      padding: 3px 10px 3px 4px;
+      border-radius: 999px;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .owner-chip:hover {
+      transform: translateY(-2px);
+      border-color: var(--anim-white);
+      box-shadow: var(--shadow-white);
+    }
+
+    .owner-mini-photo {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid var(--anim-white);
+    }
+
+    .owner-chip-info {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .owner-chip-name {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .owner-chip-role {
+      font-size: 0.62rem;
+      color: var(--text-soft);
+      font-weight: 600;
+    }
+
+    .btn-ghost {
+      text-decoration: none;
+      color: var(--text-main);
+      font-weight: 700;
+      font-size: 0.72rem;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-line);
+      background: var(--bg-glass-soft);
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .btn-ghost:hover {
+      transform: translateY(-2px);
+      background: var(--anim-white);
+      color: #07090f;
+      border-color: var(--anim-white);
+      box-shadow: var(--shadow-white);
+    }
+
+    /* ================= NAVEGACIÓN ================= */
+    .subnav {
+      background: var(--bg-glass);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-line);
+      padding: 7px 22px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      align-items: center;
+    }
+
+    .nav-tab {
+      padding: 6px 13px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-main);
+      border: 1px solid var(--border-line);
+      border-radius: 8px;
+      background: var(--bg-glass-soft);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.18s ease, background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .nav-tab:hover {
+      transform: translateY(-2px);
+      background: var(--anim-white-soft);
+      color: var(--text-main);
+      border-color: var(--anim-white);
+      box-shadow: 0 6px 16px rgba(255, 255, 255, 0.15);
+    }
+
+    .nav-tab.active {
+      background: var(--anim-white);
+      color: #07090f;
+      border-color: var(--anim-white);
+      box-shadow: var(--shadow-white);
+      transform: translateY(-2px);
+      font-weight: 800;
+    }
+
+    /* ================= LAYOUT PRINCIPAL ================= */
+    .layout {
+      display: grid;
+      grid-template-columns: 205px 1fr 275px;
+      gap: 14px;
+      padding: 16px 22px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    .kpi-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .kpi-card {
+      background: var(--bg-glass);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-line);
+      border-radius: 10px;
+      padding: 11px 13px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-3px);
+      background: var(--bg-glass-strong);
+      border-color: var(--anim-white);
+      box-shadow: var(--shadow-white);
+    }
+
+    .kpi-card.highlight {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: var(--anim-white);
+      box-shadow: 0 6px 18px rgba(255, 255, 255, 0.14);
+    }
+
+    .kpi-card.highlight:hover {
+      transform: translateY(-3px);
+      background: rgba(255, 255, 255, 0.22);
+      box-shadow: var(--shadow-white);
+    }
+
+    .kpi-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+      font-weight: 700;
+    }
+
+    .kpi-value {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .kpi-value.alert { color: var(--amber); }
+    .kpi-value.money { color: var(--text-main); font-size: 1.04rem; }
+
+    /* ================= BOTONES CON ANIMACIÓN BLANCA ================= */
+    .btn {
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-glass-strong);
+      color: var(--text-main);
+      line-height: 1.25;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      background: var(--anim-white);
+      border-color: var(--anim-white);
+      color: #07090f;
+      box-shadow: var(--shadow-white);
+    }
+
+    .btn-primary {
+      background: var(--anim-white);
+      border-color: var(--anim-white);
+      color: #07090f;
+      font-weight: 800;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      background: #f8fafc;
+      color: #07090f;
+      box-shadow: var(--shadow-white);
+    }
+
+    .btn-gold {
+      background: var(--bg-glass-soft);
+      border-color: var(--border-strong);
+      color: var(--text-main);
+    }
+
+    .btn-gold:hover {
+      transform: translateY(-2px);
+      background: var(--anim-white);
+      color: #07090f;
+      box-shadow: var(--shadow-white);
+    }
+
+    .badge {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.64rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(252, 211, 77, 0.35); }
+    .badge-blue { background: var(--blue-soft); color: var(--blue); border: 1px solid rgba(147, 197, 253, 0.35); }
+    .badge-green { background: var(--anim-white); color: #07090f; font-weight: 800; }
+    .badge-gold { background: var(--gold-soft); color: var(--gold); border: 1px solid rgba(253, 230, 138, 0.35); }
+
+    /* ================= MESA DE DESPACHO EJECUTIVA ================= */
+    .board-container {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .board-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-line);
+      border-radius: 10px;
+      padding: 10px 14px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .board-header:hover {
+      transform: translateY(-2px);
+      border-color: var(--anim-white-glow);
+      box-shadow: var(--shadow-md);
+    }
+
+    .board-title {
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .board-controls {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .dispatch-console {
+      background: var(--bg-glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-line);
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .console-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      align-items: end;
+    }
+
+    .field-box {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-box label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .field-input {
+      padding: 7px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: rgba(7, 9, 15, 0.78);
+      color: var(--text-main);
+      font-size: 0.8rem;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+
+    .field-input option {
+      background: var(--bg-root);
+      color: var(--text-main);
+    }
+
+    .field-input:focus {
+      background: rgba(13, 18, 30, 0.95);
+      border-color: var(--anim-white);
+      box-shadow: 0 0 0 3px var(--anim-white-soft);
+    }
+
+    .console-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-line);
+    }
+
+    .active-queue {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .queue-row {
+      background: var(--bg-glass-strong);
+      border: 1px solid var(--border-line);
+      border-radius: 8px;
+      padding: 8px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+      color: var(--text-main);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .queue-row:hover {
+      transform: translateY(-2px);
+      border-color: var(--anim-white);
+      box-shadow: 0 6px 18px rgba(255, 255, 255, 0.14);
+    }
+
+    .queue-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .queue-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .price-tag {
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    /* ================= VISTAS SECUNDARIAS & CHAT SOPORTE ================= */
+    .tab-view { display: none; }
+    .tab-view.active { display: block; }
+
+    .table-card {
+      background: var(--bg-glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-line);
+      border-radius: 10px;
+      padding: 12px;
+      overflow-x: auto;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .exec-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+    }
+
+    .exec-table th {
+      text-align: left;
+      padding: 8px 10px;
+      color: var(--text-main);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid var(--border-strong);
+      background: var(--bg-glass-strong);
+    }
+
+    .exec-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-line);
+      color: var(--text-main);
+      background: rgba(7, 9, 15, 0.45);
+      transition: background-color 0.16s ease;
+    }
+
+    .exec-table tbody tr:hover td {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .chat-layout {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      background: var(--bg-glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-line);
+      border-radius: 10px;
+      overflow: hidden;
+      min-height: 410px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .chat-stores-list {
+      border-right: 1px solid var(--border-line);
+      background: var(--bg-glass-strong);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chat-stores-header {
+      padding: 9px 11px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border-line);
+    }
+
+    .store-chat-item {
+      padding: 9px 11px;
+      border: none;
+      border-bottom: 1px solid var(--border-line);
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: transform 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .store-chat-item:hover {
+      background: var(--anim-white-soft);
+      transform: translateX(2px);
+    }
+
+    .store-chat-item.active {
+      background: var(--anim-white);
+      color: #07090f;
+      box-shadow: var(--shadow-white);
+    }
+
+    .store-chat-item.active .store-chat-name,
+    .store-chat-item.active .store-chat-sub {
+      color: #07090f;
+    }
+
+    .store-chat-name {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .store-chat-sub {
+      font-size: 0.68rem;
+      color: var(--text-soft);
+    }
+
+    .chat-thread-panel {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chat-thread-top {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border-line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-glass-strong);
+    }
+
+    .chat-messages {
+      flex: 1;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
+    .msg-bubble {
+      max-width: 78%;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      line-height: 1.35;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .msg-bubble:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(255, 255, 255, 0.12);
+    }
+
+    .msg-owner {
+      align-self: flex-end;
+      background: var(--anim-white);
+      color: #07090f;
+      font-weight: 600;
+    }
+
+    .msg-store {
+      align-self: flex-start;
+      background: var(--bg-glass-strong);
+      color: var(--text-main);
+      border: 1px solid var(--border-strong);
+    }
+
+    .msg-meta {
+      font-size: 0.64rem;
+      opacity: 0.78;
+      margin-top: 2px;
+    }
+
+    .chat-compose {
+      padding: 9px 11px;
+      border-top: 1px solid var(--border-line);
+      display: flex;
+      gap: 7px;
+      background: var(--bg-glass-strong);
+    }
+
+    /* ================= PANEL DERECHO ================= */
+    .right-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-box {
+      background: var(--bg-glass);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-line);
+      border-radius: 10px;
+      padding: 12px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .panel-box:hover {
+      transform: translateY(-2px);
+      border-color: var(--anim-white);
+      box-shadow: var(--shadow-white);
+    }
+
+    .fleet-title {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .mini-radar {
+      height: 140px;
+      border-radius: 8px;
+      background:
+        linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+      background-size: 20px 20px;
+      background-color: rgba(7, 9, 15, 0.65);
+      position: relative;
+      border: 1px solid var(--border-line);
+    }
+
+    .radar-pin {
+      position: absolute;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.64rem;
+      font-weight: 700;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .radar-pin:hover {
+      transform: scale(1.06);
+      box-shadow: 0 0 12px var(--anim-white-glow);
+    }
+
+    .pin-store { background: rgba(13, 18, 30, 0.92); color: var(--text-main); border: 1px solid var(--border-strong); top: 20%; left: 10%; }
+    .pin-rider { background: var(--anim-white); color: #07090f; font-weight: 800; top: 54%; left: 42%; }
+    .pin-client { background: var(--gold-soft); color: var(--gold); border: 1px solid rgba(253, 230, 138, 0.35); top: 15%; right: 8%; }
+
+    .rider-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 4px;
+      border-bottom: 1px solid var(--border-line);
+      font-size: 0.78rem;
+      color: var(--text-main);
+      border-radius: 6px;
+      transition: transform 0.16s ease, background-color 0.16s ease;
+    }
+
+    .rider-item:hover {
+      background: var(--anim-white-soft);
+      transform: translateX(2px);
+    }
+
+    .rider-item:last-child { border-bottom: none; }
+    .rider-sub { font-size: 0.68rem; color: var(--text-soft); }
+
+    .alert-banner {
+      background: var(--bg-glass-strong);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .alert-banner:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px var(--anim-white-soft);
+    }
+
+    @media (max-width: 1200px) {
+      .layout { grid-template-columns: 1fr; }
+      .kpi-sidebar { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+      .console-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 760px) {
+      .chat-layout { grid-template-columns: 1fr; }
+      .chat-stores-list { border-right: none; border-bottom: 1px solid var(--border-line); max-height: 140px; overflow-y: auto; }
+      .console-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= VIDEO DE FONDO (CARPETA /PUBLIC) ================= -->
+  <div class="bg-video-wrap" aria-hidden="true">
+    <video class="bg-video" autoplay muted loop playsinline>
+      <source src="/fondoadm.mp4" type="video/mp4" />
+    </video>
+  </div>
+
+  <!-- ================= ACCESO GERENCIAL ================= -->
+  <div id="loginGate">
+    <form class="login-card" onsubmit="unlockOwnerPanel(event)">
+      <img
+        src="/img/owner.jpg"
+        onerror="this.onerror=null; this.src='/img/web.png';"
+        alt="Gerencia ¡Ya voy!"
+        class="owner-login-avatar"
+      />
+      <div><span class="owner-badge">Panel Gerencial · ¡Ya voy!</span></div>
+      <h2 class="login-title">Control Ejecutivo de Despacho</h2>
+      <p class="login-sub">Ingresa tu clave de acceso para operar el panel</p>
+
+      <input
+        type="password"
+        id="secretWordInput"
+        class="secret-input"
+        placeholder="••••••••"
+        autocomplete="off"
+        required
+      />
+
+      <button type="submit" class="btn-unlock">Ingresar</button>
+      <div class="login-error" id="loginError"></div>
+    </form>
+  </div>
+
+  <!-- ================= ENCABEZADO ================= -->
+  <header class="topbar">
+    <div class="brand">
+      <img src="/img/web.png" alt="¡Ya voy!" class="brand-logo" onerror="this.style.display='none'" />
+      <div class="brand-title">
+        <span>¡Ya voy!</span>
+        <span class="owner-tag">Gerencia</span>
+      </div>
+    </div>
+
+    <div class="status-pill">
+      <span class="dot-live"></span>
+      <span id="statusSummary">Operación Activa</span>
+    </div>
+
+    <div class="top-actions">
+      <span id="clock" style="font-size:0.76rem; color:var(--text-muted); font-weight:700;">--:--</span>
+
+      <div class="owner-chip" title="Sesión gerencial activa">
+        <img
+          src="/img/owner.jpg"
+          onerror="this.onerror=null; this.src='/img/web.png';"
+          alt="Gerencia"
+          class="owner-mini-photo"
+        />
+        <div class="owner-chip-info">
+          <span class="owner-chip-name">Gerencia</span>
+          <span class="owner-chip-role">Dirección Operativa</span>
+        </div>
+      </div>
+
+      <button class="btn-ghost" onclick="lockOwnerPanel()">Bloquear</button>
+      <a href="/" class="btn-ghost">Inicio</a>
+    </div>
+  </header>
+
+  <!-- ================= PESTAÑAS ================= -->
+  <nav class="subnav">
+    <button class="nav-tab active" onclick="switchTab('radar', this)">Despacho en Vivo</button>
+    <button class="nav-tab" onclick="switchTab('soporte', this)">Chat Soporte Tiendas</button>
+    <button class="nav-tab" onclick="switchTab('tiendas', this)">Tiendas Aliadas</button>
+    <button class="nav-tab" onclick="switchTab('flota', this)">Domiciliarios</button>
+    <button class="nav-tab" onclick="switchTab('liquidacion', this)">Liquidación</button>
+  </nav>
+
+  <!-- ================= CONTENIDO PRINCIPAL ================= -->
+  <main class="layout">
+    <aside class="kpi-sidebar">
+      <div class="kpi-card highlight">
+        <div class="kpi-label">Comisión Gerencia (20%)</div>
+        <div class="kpi-value" id="kpiOwnerCut">$0 COP</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Domicilios Hoy</div>
+        <div class="kpi-value money" id="kpiMoney">$0 COP</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Pedidos Registrados</div>
+        <div class="kpi-value" id="kpiTotal">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">En Tienda / En Ruta</div>
+        <div class="kpi-value" id="kpiInRoute">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Por Asignar</div>
+        <div class="kpi-value alert" id="kpiPending">0</div>
+      </div>
+    </aside>
+
+    <section class="board-container">
+      <!-- VISTA 1: MESA DE DESPACHO LIMPIA -->
+      <div id="tab-radar" class="tab-view active">
+        <div class="board-header">
+          <h1 class="board-title">Mesa de Despacho · Tienda a Barrio</h1>
+          <div class="board-controls">
+            <button class="btn" onclick="simularNuevoPedido()">Simular Orden</button>
+            <button class="btn" onclick="abrirSoporteRapido()">Soporte Tienda</button>
+            <button class="btn btn-primary" onclick="cargarPedidos()">Sincronizar</button>
+          </div>
+        </div>
+
+        <div class="dispatch-console" style="margin-top: 10px;">
+          <form class="console-grid" onsubmit="crearPedidoManual(event)">
+            <div class="field-box">
+              <label>Tienda Origen</label>
+              <input type="text" id="inpTienda" class="field-input" placeholder="Ej. Burger Express" required />
+            </div>
+            <div class="field-box">
+              <label>Barrio Destino</label>
+              <input type="text" id="inpBarrio" class="field-input" placeholder="Ej. Centro / Pinares" required />
+            </div>
+            <div class="field-box">
+              <label>Tarifa Envío (COP)</label>
+              <input type="number" id="inpTarifa" class="field-input" value="5000" min="1000" step="500" required />
+            </div>
+            <div class="field-box">
+              <label>Pago y Despacho</label>
+              <div style="display:flex; gap:6px;">
+                <select id="inpPago" class="field-input" style="flex:1;">
+                  <option value="Efectivo">Efectivo</option>
+                  <option value="Llave">Llave</option>
+                </select>
+                <button type="submit" class="btn btn-primary">Despachar</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="console-actions">
+            <span style="font-size:0.74rem; color:var(--text-muted); font-weight:700;">
+              Órdenes activas en operación
+            </span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <span class="badge badge-amber">Pendientes: <strong id="count-pending">0</strong></span>
+              <span class="badge badge-blue">Tienda: <strong id="count-pickup">0</strong></span>
+              <span class="badge badge-green">Ruta: <strong id="count-route">0</strong></span>
+              <span class="badge badge-gold">Listos: <strong id="count-done">0</strong></span>
+            </div>
+          </div>
+
+          <div class="active-queue" id="activeOrdersQueue"></div>
+        </div>
+      </div>
+
+      <!-- VISTA 2: CHAT GENERAL DE SOPORTE CON TIENDAS -->
+      <div id="tab-soporte" class="tab-view">
+        <div class="board-header">
+          <h1 class="board-title">Chat General de Soporte · Tiendas Aliadas</h1>
+          <div class="board-controls">
+            <button class="btn" onclick="enviarPlantillaSoporte('¿Cómo va la preparación del pedido? Ya tenemos domiciliario disponible.')">Pedir Estado</button>
+            <button class="btn btn-primary" onclick="enviarPlantillaSoporte('Soporte ¡Ya voy!: ruta confirmada hacia el barrio del cliente.')">Confirmar Ruta</button>
+          </div>
+        </div>
+
+        <div class="chat-layout" style="margin-top: 10px;">
+          <div class="chat-stores-list">
+            <div class="chat-stores-header">Comercios</div>
+            <div id="chatStoresList"></div>
+          </div>
+
+          <div class="chat-thread-panel">
+            <div class="chat-thread-top">
+              <div>
+                <strong id="activeStoreChatName" style="font-size:0.86rem;">Burger Express</strong>
+                <div id="activeStoreChatMeta" style="font-size:0.7rem; color:var(--text-soft);">Soporte operativo · Línea activa</div>
+              </div>
+              <span class="badge badge-green" id="chatBridgeBadge">Canal Listo</span>
+            </div>
+
+            <div class="chat-messages" id="chatMessagesBox"></div>
+
+            <form class="chat-compose" onsubmit="enviarMensajeSoporte(event)">
+              <input
+                type="text"
+                id="chatMessageInput"
+                class="field-input"
+                style="flex:1;"
+                placeholder="Escribe un mensaje de soporte para la tienda..."
+                required
+              />
+              <button type="submit" class="btn btn-primary">Enviar</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- VISTA 3: TIENDAS ALIADAS -->
+      <div id="tab-tiendas" class="tab-view">
+        <div class="board-header">
+          <h1 class="board-title">Tiendas Aliadas</h1>
+          <button class="btn btn-gold" onclick="switchTab('radar')">Ir a Despacho</button>
+        </div>
+        <div class="table-card" style="margin-top: 10px;">
+          <table class="exec-table">
+            <thead>
+              <tr>
+                <th>Tienda Aliada</th>
+                <th>Zona</th>
+                <th>Pedidos</th>
+                <th>Facturación</th>
+                <th>Estado</th>
+                <th>Soporte</th>
+              </tr>
+            </thead>
+            <tbody id="tiendasTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- VISTA 4: DOMICILIARIOS -->
+      <div id="tab-flota" class="tab-view">
+        <div class="board-header">
+          <h1 class="board-title">Domiciliarios en Turno</h1>
+          <span class="badge badge-green">4 Unidades</span>
+        </div>
+        <div class="table-card" style="margin-top: 10px;">
+          <table class="exec-table">
+            <thead>
+              <tr>
+                <th>Domiciliario</th>
+                <th>Estado / Zona</th>
+                <th>Entregas</th>
+                <th>Recaudo</th>
+                <th>Acción</th>
+              </tr>
+            </thead>
+            <tbody id="flotaTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- VISTA 5: LIQUIDACIÓN -->
+      <div id="tab-liquidacion" class="tab-view">
+        <div class="board-header">
+          <h1 class="board-title">Liquidación de Servicios (20%)</h1>
+          <button class="btn btn-primary" onclick="exportarCorteCSV()">Exportar CSV</button>
+        </div>
+        <div class="table-card" style="margin-top: 10px;">
+          <table class="exec-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Tienda</th>
+                <th>Barrio</th>
+                <th>Domiciliario</th>
+                <th>Tarifa</th>
+                <th>Comisión (20%)</th>
+              </tr>
+            </thead>
+            <tbody id="liquidacionTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <aside class="right-panel">
+      <div class="panel-box">
+        <div class="fleet-title">
+          <span>Cobertura de Ruta</span>
+          <span class="badge badge-green">Activa</span>
+        </div>
+        <div class="mini-radar">
+          <div class="radar-pin pin-store">Tienda Origen</div>
+          <div class="radar-pin pin-rider">Domiciliario</div>
+          <div class="radar-pin pin-client">Barrio Destino</div>
+        </div>
+      </div>
+
+      <div class="panel-box">
+        <div class="fleet-title">
+          <span>Estado de Flota</span>
+          <span style="font-size:0.7rem; color:var(--text-muted);">En turno</span>
+        </div>
+        <div id="fleetList"></div>
+      </div>
+
+      <div class="alert-banner" id="delayAlert">
+        <span>Revisa órdenes pendientes en horas pico.</span>
+        <button class="btn-ghost" style="padding:2px 6px;" onclick="this.parentElement.style.display='none'">x</button>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+      (function () {
+    const img = new Image();
+    img.src = "public/img/web.png"; // Asegúrate de que coincida con el nombre de tu archivo
+    img.onload = function () {
+      const size = 128;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+
+      // Recorte circular
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+
+      // Dibuja la imagen centrada (ajustando un poco el zoom para quitar bordes negros)
+      const zoom = 1.08;
+      const offset = (size * (1 - zoom)) / 2;
+      ctx.drawImage(img, offset, offset, size * zoom, size * zoom);
+
+      document.getElementById("dynamicFavicon").href = canvas.toDataURL("image/png");
+    };
+  })();
+    const OWNER_SECRET = 'orejas';
+
+    if (sessionStorage.getItem('yavoy_owner_unlocked') === '1') {
+      document.getElementById('loginGate').classList.add('unlocked');
+    }
+
+    function unlockOwnerPanel(e) {
+      e.preventDefault();
+      const input = document.getElementById('secretWordInput');
+      const errorMsg = document.getElementById('loginError');
+
+      if (input.value.trim().toLowerCase() === OWNER_SECRET) {
+        sessionStorage.setItem('yavoy_owner_unlocked', '1');
+        document.getElementById('loginGate').classList.add('unlocked');
+        input.value = '';
+        errorMsg.textContent = '';
+      } else {
+        errorMsg.textContent = 'Clave incorrecta. Intenta de nuevo.';
+        input.value = '';
+        input.focus();
+      }
+    }
+
+    function lockOwnerPanel() {
+      sessionStorage.removeItem('yavoy_owner_unlocked');
+      document.getElementById('loginGate').classList.remove('unlocked');
+      document.getElementById('secretWordInput').focus();
+    }
+
+    function switchTab(tabName, btnElement) {
+      document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active'));
+      if (btnElement) {
+        btnElement.classList.add('active');
+      } else {
+        const targetBtn = Array.from(document.querySelectorAll('.nav-tab')).find(
+          b => b.getAttribute('onclick')?.includes(`'${tabName}'`)
+        );
+        if (targetBtn) targetBtn.classList.add('active');
+      }
+
+      document.querySelectorAll('.tab-view').forEach(view => view.classList.remove('active'));
+      document.getElementById(`tab-${tabName}`).classList.add('active');
+      renderSecondaryTables();
+      if (tabName === 'soporte') {
+        renderSupportChat();
+      }
+    }
+
+    let pedidos = [];
+
+    let domiciliarios = [];
+
+    let tiendasSoporte = [];
+
+    let tiendaChatActiva = "";
+
+    const historialSoporte = {
+      'Burger Express': [
+        { sender: 'store', text: 'Pedido #4028 listo para recoger en punto.', time: '01:32 a. m.' },
+        { sender: 'owner', text: 'Asignamos domiciliario enseguida.', time: '01:33 a. m.' }
+      ],
+      'Pizzería Napoli': [
+        { sender: 'store', text: '¿Confirmamos código del pedido #4029?', time: '01:35 a. m.' }
+      ],
+      'Pollos El Rey': [
+        { sender: 'store', text: 'Juan P. ya recogió #4024.', time: '01:38 a. m.' }
+      ],
+      'Shawarma Ya': [
+        { sender: 'store', text: 'Sin novedades en 30 de Agosto.', time: '01:40 a. m.' }
+      ],
+      'Tacos & Grill': [
+        { sender: 'store', text: 'Pedido #4005 entregado.', time: '01:42 a. m.' }
+      ]
+    };
+
+    function asegurarTiendaEnChat(nombreTienda) {
+      if (!nombreTienda) return;
+      const existe = tiendasSoporte.some(t => t.nombre.toLowerCase() === nombreTienda.toLowerCase());
+      if (!existe) {
+        tiendasSoporte.push({
+          nombre: nombreTienda,
+          zona: 'Comercio Aliado · Soporte Directo',
+          telefono: ''
+        });
+      }
+      if (!historialSoporte[nombreTienda]) {
+        historialSoporte[nombreTienda] = [
+          {
+            sender: 'store',
+            text: `Canal activo con ${nombreTienda}.`,
+            time: new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })
+          }
+        ];
+      }
+    }
+
+    function seleccionarTiendaChat(nombreTienda) {
+      asegurarTiendaEnChat(nombreTienda);
+      tiendaChatActiva = nombreTienda;
+      renderSupportChat();
+    }
+
+    function abrirSoporteRapido(nombreTienda) {
+      if (nombreTienda) seleccionarTiendaChat(nombreTienda);
+      switchTab('soporte');
+      const input = document.getElementById('chatMessageInput');
+      if (input) input.focus();
+    }
+
+    function renderSupportChat() {
+      const listEl = document.getElementById('chatStoresList');
+      const boxEl = document.getElementById('chatMessagesBox');
+      const titleEl = document.getElementById('activeStoreChatName');
+      const metaEl = document.getElementById('activeStoreChatMeta');
+      if (!listEl || !boxEl || !titleEl || !metaEl) return;
+
+      asegurarTiendaEnChat(tiendaChatActiva);
+
+      listEl.innerHTML = tiendasSoporte.map(t => {
+        const activeClass = t.nombre === tiendaChatActiva ? 'active' : '';
+        const msgs = historialSoporte[t.nombre] || [];
+        const lastMsg = msgs[msgs.length - 1]?.text || 'Sin mensajes';
+        return `
+          <button type="button" class="store-chat-item ${activeClass}" onclick="seleccionarTiendaChat('${t.nombre.replace(/'/g, "\\'")}')">
+            <span class="store-chat-name">${t.nombre}</span>
+            <span class="store-chat-sub">${lastMsg.slice(0, 32)}${lastMsg.length > 32 ? '…' : ''}</span>
+          </button>
+        `;
+      }).join('');
+
+      const infoTienda = tiendasSoporte.find(t => t.nombre === tiendaChatActiva) || {
+        nombre: tiendaChatActiva,
+        zona: 'Comercio Aliado · Soporte Directo'
+      };
+
+      titleEl.textContent = infoTienda.nombre;
+      metaEl.textContent = infoTienda.zona;
+
+      const messages = historialSoporte[tiendaChatActiva] || [];
+      boxEl.innerHTML = messages.map(m => {
+        const cls = m.sender === 'owner' ? 'msg-owner' : 'msg-store';
+        const author = m.sender === 'owner' ? 'Gerencia' : infoTienda.nombre;
+        return `
+          <div class="msg-bubble ${cls}">
+            <div>${m.text}</div>
+            <div class="msg-meta">${author} · ${m.time}</div>
+          </div>
+        `;
+      }).join('');
+
+      boxEl.scrollTop = boxEl.scrollHeight;
+    }
+
+    async function despacharMensajeSoporte(texto) {
+      const limpio = String(texto || '').trim();
+      if (!limpio) return;
+
+      asegurarTiendaEnChat(tiendaChatActiva);
+      const hora = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+
+      historialSoporte[tiendaChatActiva].push({
+        sender: 'owner',
+        text: limpio,
+        time: hora
+      });
+
+      const tiendaObj = tiendasSoporte.find(t => t.nombre === tiendaChatActiva);
+      const badgeEl = document.getElementById('chatBridgeBadge');
+
+      if (tiendaObj?.telefono) {
+        try {
+          const res = await fetch('/api/wa/notify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: 'SOPORTE',
+              tienda: tiendaObj.nombre,
+              barrio: 'Soporte Gerencia',
+              tarifa: 0,
+              codigo: '---',
+              clienteTel: tiendaObj.telefono
+            })
+          });
+          if (badgeEl) {
+            badgeEl.textContent = res.ok ? 'Enviado' : 'Chat Local';
+            badgeEl.className = res.ok ? 'badge badge-green' : 'badge badge-blue';
+          }
+        } catch (_) {
+          if (badgeEl) {
+            badgeEl.textContent = 'Chat Local';
+            badgeEl.className = 'badge badge-blue';
+          }
+        }
+      }
+
+      renderSupportChat();
+    }
+
+    function enviarMensajeSoporte(e) {
+      e.preventDefault();
+      const input = document.getElementById('chatMessageInput');
+      if (!input || !input.value.trim()) return;
+      const texto = input.value.trim();
+      input.value = '';
+      despacharMensajeSoporte(texto);
+    }
+
+    function enviarPlantillaSoporte(texto) {
+      despacharMensajeSoporte(texto);
+    }
+
+    async function cargarPedidos() {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2500);
+
+      try {
+        const res = await fetch('/api/orders', { signal: controller.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        if (Array.isArray(data)) {
+          pedidos = data.map((item, index) => {
+            const rawStatus = String(item.estado || item.dispatchStatus || 'pending').toLowerCase();
+            let estado = 'pending';
+            if (['done', 'entregado', 'completado'].includes(rawStatus)) estado = 'done';
+            else if (['route', 'en ruta', 'en camino'].includes(rawStatus)) estado = 'route';
+            else if (['pickup', 'en tienda', 'recogida'].includes(rawStatus)) estado = 'pickup';
+
+            const tiendaNombre = item.tienda || item.storeName || 'Tienda Aliada';
+            asegurarTiendaEnChat(tiendaNombre);
+
+            return {
+              id: String(item.id || item.orderId || `YV-${index + 101}`),
+              tienda: tiendaNombre,
+              barrio: item.barrio || item.neighborhood || 'Centro',
+              tarifa: Number(item.tarifa ?? item.deliveryFee ?? 5000),
+              km: item.km || (item.distanceKm ? `${Number(item.distanceKm).toFixed(1)} km` : '2.0 km'),
+              pago: item.pago || item.paymentMethod || 'Efectivo',
+              estado,
+              repartidor: item.repartidor || item.courierName || null,
+              codigo: String(item.codigo || item.deliveryPin || '---')
+            };
+          });
+        }
+        document.getElementById('statusSummary').textContent = 'Operación Activa · Sincronizado';
+      } catch (_) {
+        document.getElementById('statusSummary').textContent = 'Operación Activa · Local';
+      } finally {
+        clearTimeout(timer);
+        renderAll();
+      }
+    }
+
+    function avanzarPedido(id) {
+      const p = pedidos.find(item => String(item.id) === String(id));
+      if (!p) return;
+
+      if (p.estado === 'pending') {
+        p.estado = 'pickup';
+        p.repartidor = p.repartidor || 'Andrés R.';
+      } else if (p.estado === 'pickup') {
+        p.estado = 'route';
+      } else if (p.estado === 'route') {
+        p.estado = 'done';
+      }
+
+      renderAll();
+    }
+
+    function eliminarPedido(id) {
+      pedidos = pedidos.filter(item => String(item.id) !== String(id));
+      renderAll();
+    }
+
+    function crearPedidoManual(e) {
+      e.preventDefault();
+      const tienda = document.getElementById('inpTienda').value.trim();
+      const barrio = document.getElementById('inpBarrio').value.trim();
+      const tarifa = Number(document.getElementById('inpTarifa').value) || 5000;
+      const pago = document.getElementById('inpPago').value;
+
+      asegurarTiendaEnChat(tienda);
+
+      pedidos.unshift({
+        id: String(Math.floor(4030 + Math.random() * 900)),
+        tienda,
+        barrio,
+        tarifa,
+        km: `${(1.5 + Math.random() * 2.5).toFixed(1)} km`,
+        pago,
+        estado: 'pending',
+        repartidor: null,
+        codigo: String(Math.floor(100 + Math.random() * 899))
+      });
+
+      document.getElementById('inpTienda').value = '';
+      document.getElementById('inpBarrio').value = '';
+      document.getElementById('inpTarifa').value = '5000';
+      renderAll();
+    }
+
+    function simularNuevoPedido() {
+      const tiendas = ['Burger Express', 'Pizzería Napoli', 'Pollos El Rey', 'Shawarma Ya'];
+      const barrios = ['Centro', 'Pinares', 'Turín', '30 de Agosto', 'Cuba'];
+      const pagos = ['Efectivo', 'Llave'];
+
+      pedidos.unshift({
+        id: String(Math.floor(4030 + Math.random() * 900)),
+        tienda: tiendas[Math.floor(Math.random() * tiendas.length)],
+        barrio: barrios[Math.floor(Math.random() * barrios.length)],
+        tarifa: 5000,
+        km: `${(1.5 + Math.random() * 2.5).toFixed(1)} km`,
+        pago: pagos[Math.floor(Math.random() * pagos.length)],
+        estado: 'pending',
+        repartidor: null,
+        codigo: String(Math.floor(100 + Math.random() * 899))
+      });
+
+      renderAll();
+    }
+
+    function renderBoard() {
+      const queueEl = document.getElementById('activeOrdersQueue');
+      if (!queueEl) return;
+
+      const counts = { pending: 0, pickup: 0, route: 0, done: 0 };
+      let totalDomicilios = 0;
+
+      const estadoMeta = {
+        pending: { label: 'Por asignar', badge: 'badge-amber', action: 'Asignar' },
+        pickup: { label: 'En tienda', badge: 'badge-blue', action: 'A ruta' },
+        route: { label: 'En ruta', badge: 'badge-green', action: 'Entregar' },
+        done: { label: 'Entregado', badge: 'badge-gold', action: null }
+      };
+
+      queueEl.innerHTML = pedidos.map(p => {
+        const estado = counts[p.estado] !== undefined ? p.estado : 'pending';
+        counts[estado]++;
+        totalDomicilios += Number(p.tarifa || 0);
+
+        const meta = estadoMeta[estado];
+        const nextBtn = meta.action
+          ? `<button type="button" class="btn btn-primary" onclick="avanzarPedido('${p.id}')">${meta.action}</button>`
+          : '';
+
+        return `
+          <div class="queue-row">
+            <div class="queue-main">
+              <strong>#${p.id}</strong>
+              <span class="badge ${meta.badge}">${meta.label}</span>
+              <strong>${p.tienda}</strong>
+              <span style="color:var(--text-muted);">→ ${p.barrio} (${p.km || 'N/A'})</span>
+              <span style="color:var(--text-soft);">${p.repartidor || p.pago}</span>
+              <span class="price-tag">$${Number(p.tarifa || 0).toLocaleString('es-CO')} COP</span>
+            </div>
+            <div class="queue-actions">
+              ${nextBtn}
+              <button type="button" class="btn" onclick="abrirSoporteRapido('${p.tienda.replace(/'/g, "\\'")}')">Chat</button>
+              <button type="button" class="btn" style="color:var(--danger); border-color:rgba(252,165,165,0.35);" onclick="eliminarPedido('${p.id}')">x</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('count-pending').textContent = counts.pending;
+      document.getElementById('count-pickup').textContent = counts.pickup;
+      document.getElementById('count-route').textContent = counts.route;
+      document.getElementById('count-done').textContent = counts.done;
+
+      document.getElementById('kpiTotal').textContent = pedidos.length;
+      document.getElementById('kpiPending').textContent = counts.pending;
+      document.getElementById('kpiInRoute').textContent = counts.route + counts.pickup;
+      document.getElementById('kpiMoney').textContent = `$${totalDomicilios.toLocaleString('es-CO')} COP`;
+      document.getElementById('kpiOwnerCut').textContent = `$${Math.round(totalDomicilios * 0.2).toLocaleString('es-CO')} COP`;
+    }
+
+    function renderSecondaryTables() {
+      const tiendasUnicas = [...new Set(pedidos.map(p => p.tienda))];
+      document.getElementById('tiendasTableBody').innerHTML = tiendasUnicas.map(t => {
+        const lista = pedidos.filter(p => p.tienda === t);
+        const suma = lista.reduce((acc, item) => acc + Number(item.tarifa || 0), 0);
+        return `
+          <tr>
+            <td><strong>${t}</strong></td>
+            <td>Operación Local</td>
+            <td>${lista.length}</td>
+            <td>$${suma.toLocaleString('es-CO')} COP</td>
+            <td><span class="badge badge-green">Activa</span></td>
+            <td><button type="button" class="btn" onclick="abrirSoporteRapido('${t.replace(/'/g, "\\'")}')">Soporte</button></td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('flotaTableBody').innerHTML = domiciliarios.map((d, idx) => `
+        <tr>
+          <td><strong>${d.nombre}</strong></td>
+          <td>${d.zona}</td>
+          <td>${d.entregas}</td>
+          <td style="color:var(--text-main); font-weight:700;">$${d.efectivo.toLocaleString('es-CO')} COP</td>
+          <td><button type="button" class="btn" onclick="toggleRiderStatus(${idx})">Cambiar</button></td>
+        </tr>
+      `).join('');
+
+      document.getElementById('liquidacionTableBody').innerHTML = pedidos.map(p => `
+        <tr>
+          <td><strong>#${p.id}</strong></td>
+          <td>${p.tienda}</td>
+          <td>${p.barrio}</td>
+          <td>${p.repartidor || 'Sin asignar'}</td>
+          <td>$${Number(p.tarifa).toLocaleString('es-CO')} COP</td>
+          <td style="color:var(--text-main); font-weight:800;">$${Math.round(Number(p.tarifa) * 0.2).toLocaleString('es-CO')} COP</td>
+        </tr>
+      `).join('');
+    }
+
+    function toggleRiderStatus(idx) {
+      const r = domiciliarios[idx];
+      r.estado = r.estado === 'Libre' ? 'Ocupado' : 'Libre';
+      r.clase = r.estado === 'Libre' ? 'badge-green' : 'badge-amber';
+      renderFleet();
+      renderSecondaryTables();
+    }
+
+    function exportarCorteCSV() {
+      const filas = [['ID', 'Tienda', 'Barrio', 'Domiciliario', 'Metodo', 'Tarifa_COP', 'Comision_20']];
+      pedidos.forEach(p => {
+        filas.push([p.id, p.tienda, p.barrio, p.repartidor || 'Sin asignar', p.pago, p.tarifa, Math.round(p.tarifa * 0.2)]);
+      });
+      const csv = filas.map(f => f.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `liquidacion_yavoy_${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+    }
+
+    function renderFleet() {
+      const fleetList = document.getElementById('fleetList');
+      fleetList.innerHTML = domiciliarios.map(d => `
+        <div class="rider-item">
+          <div>
+            <strong>${d.nombre}</strong>
+            <div class="rider-sub">${d.zona}</div>
+          </div>
+          <span class="badge ${d.clase}">${d.estado}</span>
+        </div>
+      `).join('');
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock').textContent =
+        now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function renderAll() {
+      renderBoard();
+      renderFleet();
+      renderSecondaryTables();
+      renderSupportChat();
+    }
+
+    renderAll();
+    updateClock();
+    cargarPedidos();
+    setInterval(updateClock, 30000);
+  </script>
+
+  <script src="/socket.io/socket.io.js"></script>
+<script src="/js/yavoy-live.js"></script>
+
+<script src="/js/yavoy-chat-fix.js"></script>
+</body>
+</html>

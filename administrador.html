@@ -1340,81 +1340,162 @@
   </script>
 <script>
 (function () {
-  if (window.__yavoyChatBridgeLoaded) return;
-  window.__yavoyChatBridgeLoaded = true;
+  if (window.__yavoyCleanChatV3) return;
+  window.__yavoyCleanChatV3 = true;
 
   const isAdmin = location.pathname.includes("admin");
+  let activeChannelId = "tienda-ferre";
+  let lastRenderedSignature = "";
 
-  function getActiveStoreName() {
-    if (!isAdmin) {
-      const el = document.getElementById("storeHeading") || document.getElementById("storeInfoName");
-      return (el && el.textContent.trim()) || "Tienda Ferre";
-    }
-    const activeCard = document.querySelector(".active, [aria-selected='true']");
-    if (activeCard) {
-      const strong = activeCard.querySelector("strong, h4, .store-name") || activeCard;
-      const line = strong.textContent.trim().split("\n")[0].trim();
-      if (line) return line;
-    }
-    return "Tienda Ferre";
+  function getChatInput() {
+    const inputs = Array.from(document.querySelectorAll("input[type='text'], textarea"));
+    return inputs.find((el) => {
+      const r = el.getBoundingClientRect();
+      const ph = (el.placeholder || "").toLowerCase();
+      return r.width > 40 && r.height > 20 && !ph.includes("buscar") && !ph.includes("cédula") && !ph.includes("pin");
+    }) || null;
   }
 
-  async function syncSupportChat() {
+  function getSendButton(input) {
+    if (!input) return null;
+    const parent = input.closest("form") || input.parentElement;
+    if (parent) {
+      const btn = parent.querySelector("button");
+      if (btn) return btn;
+    }
+    return Array.from(document.querySelectorAll("button")).find((b) =>
+      (b.textContent || "").trim().toLowerCase().includes("enviar")
+    ) || null;
+  }
+
+  function getMessagesBox(input) {
+    const explicit = document.querySelector("#chatMessages, #adminChatMessages, #storeChatMessages, .chat-messages, .messages-box");
+    if (explicit) return explicit;
+    if (input && input.parentElement && input.parentElement.parentElement) {
+      const wrap = input.parentElement.parentElement;
+      const sib = Array.from(wrap.children).find((el) => el !== input.parentElement && el.clientHeight > 80);
+      if (sib) return sib;
+    }
+    return null;
+  }
+
+  function renderMessages(box, messages) {
+    if (!box || !Array.isArray(messages)) return;
+    const sig = JSON.stringify(messages.map((m) => [m.id || m.time, m.sender || m.senderName, m.text]));
+    if (sig === lastRenderedSignature) return;
+    lastRenderedSignature = sig;
+
+    box.innerHTML = messages.map((m) => {
+      const sender = m.senderName || m.sender || "Usuario";
+      const mine = isAdmin
+        ? /gerencia|admin/i.test(sender) || m.role === "gerencia"
+        : !/gerencia|admin/i.test(sender);
+      const time = m.time || "";
+      return '<div style="margin:6px 0;padding:8px 12px;border-radius:12px;max-width:82%;font-size:13px;' +
+        (mine
+          ? 'margin-left:auto;background:#ffffff;color:#07090f;font-weight:700;'
+          : 'margin-right:auto;background:#1e293b;color:#ffffff;border:1px solid rgba(255,255,255,0.2);') +
+        '"><div style="font-size:10px;opacity:0.72;margin-bottom:2px;">' +
+        String(sender).replace(/</g, "&lt;") + (time ? " · " + time : "") +
+        '</div><div>' + String(m.text || "").replace(/</g, "&lt;") + '</div></div>';
+    }).join("");
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function pullMessages() {
     try {
-      const store = getActiveStoreName();
-      const res = await fetch("/api/support-chat?store=" + encodeURIComponent(store));
+      const res = await fetch("/api/chat/" + encodeURIComponent(activeChannelId), { cache: "no-store" });
+      if (!res.ok) return;
       const data = await res.json();
-      if (!data.ok || !Array.isArray(data.messages)) return;
-
-      const box = isAdmin
-        ? document.querySelector("#adminChatMessages, .chat-messages, [data-chat-box]")
-        : document.querySelector("#storeChatMessages, .chat-body, [data-store-chat]");
-
-      if (!box) return;
-      box.innerHTML = data.messages.map((m) => {
-        const mine = (isAdmin && m.role === "gerencia") || (!isAdmin && m.role === "tienda");
-        return '<div style="margin:6px 0;padding:8px 12px;border-radius:12px;max-width:82%;' +
-          (mine
-            ? 'margin-left:auto;background:#ffffff;color:#07090f;font-weight:600;'
-            : 'margin-right:auto;background:#1e293b;color:#ffffff;border:1px solid rgba(255,255,255,0.2);') +
-          '"><div style="font-size:10px;opacity:0.75;margin-bottom:2px;">' + m.sender + ' · ' + m.time + '</div>' +
-          '<div>' + m.text.replace(/</g, "&lt;") + '</div></div>';
-      }).join("");
-      box.scrollTop = box.scrollHeight;
-    } catch (e) {}
+      const list = Array.isArray(data) ? data : (data.messages || []);
+      const input = getChatInput();
+      renderMessages(getMessagesBox(input), list);
+    } catch (_) {}
   }
 
-  document.addEventListener("submit", async (e) => {
-    const form = e.target;
-    const input = form.querySelector("input[placeholder*='Gerencia'], input[placeholder*='mensaje'], input[placeholder*='Escribe'], input[type='text']");
+  async function sendCurrentMessage(btn) {
+    const input = getChatInput();
     if (!input) return;
-    const isChatInput = /gerencia|soporte|escribe|hola/i.test(input.placeholder || "") || form.closest("[class*='chat'], [id*='chat']");
-    if (!isChatInput) return;
-
-    e.preventDefault();
-    const text = input.value.trim();
+    const text = (input.value || "").trim();
     if (!text) return;
-    input.value = "";
 
-    const store = getActiveStoreName();
-    await fetch("/api/support-chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        store,
-        sender: isAdmin ? "Gerencia" : store,
-        role: isAdmin ? "gerencia" : "tienda",
-        text
-      })
-    });
-    syncSupportChat();
+    input.value = "";
+    if (btn) {
+      btn.disabled = true;
+      btn.style.animation = "none";
+    }
+
+    const storeTitle = (document.getElementById("storeHeading")?.textContent || "").trim();
+    const senderName = isAdmin ? "Gerencia" : (storeTitle || "Tienda Ferre");
+
+    try {
+      const res = await fetch("/api/chat/" + encodeURIComponent(activeChannelId), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sender: isAdmin ? "gerencia" : "tienda",
+          senderName,
+          text
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const list = Array.isArray(data.messages) ? data.messages : null;
+        if (list) {
+          lastRenderedSignature = "";
+          renderMessages(getMessagesBox(input), list);
+        } else {
+          lastRenderedSignature = "";
+          await pullMessages();
+        }
+      }
+    } catch (_) {
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  document.addEventListener("click", (e) => {
+    const item = e.target.closest("[data-channel], [data-channel-id]");
+    if (item) {
+      const ch = item.getAttribute("data-channel") || item.getAttribute("data-channel-id");
+      if (ch) {
+        activeChannelId = ch;
+        lastRenderedSignature = "";
+        pullMessages();
+      }
+    }
+
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    if ((btn.textContent || "").trim().toLowerCase().includes("enviar")) {
+      const input = getChatInput();
+      if (input && (input.value || "").trim()) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        sendCurrentMessage(btn);
+      }
+    }
   }, true);
 
-  setInterval(syncSupportChat, 2000);
-  window.addEventListener("DOMContentLoaded", syncSupportChat);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      const input = getChatInput();
+      if (input && document.activeElement === input && (input.value || "").trim()) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        sendCurrentMessage(getSendButton(input));
+      }
+    }
+  }, true);
+
+  setInterval(pullMessages, 2500);
+  window.addEventListener("DOMContentLoaded", pullMessages);
 })();
 </script>
 </body>
 </html>
+
+
 
 

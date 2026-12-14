@@ -80,6 +80,8 @@
       if (inp) setTimeout(() => inp.focus(), 180);
     } else {
       box.classList.remove("yv-open");
+      const resetBtn = document.getElementById("yvChatResetPos");
+      if (typeof resetToOrigin === "function") resetToOrigin(wrap, resetBtn);
     }
   }
 

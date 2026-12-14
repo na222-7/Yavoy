@@ -2,3 +2,6 @@
 .env
 *.log
 .DS_Store
+
+auth_yavoy_wa/
+

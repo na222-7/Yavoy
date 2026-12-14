@@ -1829,6 +1829,70 @@
 })();
 </script>
 
+<script id="yavoyFixChatBox">
+(function () {
+  let lastMsgSig = "";
+
+  window.forzarSyncChat = async function (force) {
+    const boxEl = document.getElementById("chatMessagesBox");
+    const slug = window.__yavoyActiveChannelSlug;
+    if (!boxEl || !slug) return;
+    try {
+      const r = await fetch("/api/chat/" + encodeURIComponent(slug), { cache: "no-store" });
+      if (!r.ok) return;
+      const data = await r.json();
+      const msgs = Array.isArray(data) ? data : (data.messages || data.mensajes || []);
+      const sig = slug + "|" + JSON.stringify(msgs);
+      if (!force && sig === lastMsgSig) return;
+      lastMsgSig = sig;
+
+      if (!msgs.length) {
+        boxEl.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;margin-top:20px;">Sin mensajes en este canal a?n.</div>';
+        return;
+      }
+
+      const activeName = document.getElementById("activeStoreChatName")?.textContent || slug;
+      boxEl.innerHTML = msgs.map(m => {
+        const txt = String(m.text || m.mensaje || m.message || m.msg || "").replace(/</g, "&lt;");
+        const s = String(m.sender || m.senderName || m.role || "").toLowerCase();
+        const isOwner = s.includes("gerencia") || s.includes("admin") || s === "owner" || m.role === "gerencia";
+        const cls = isOwner ? "msg-owner" : "msg-store";
+        const author = isOwner ? "Gerencia" : (m.senderName || activeName);
+        const hora = m.time || (m.createdAt ? new Date(m.createdAt).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }) : "");
+        return '<div class="msg-bubble ' + cls + '"><div>' + txt + '</div><div class="msg-meta">' + author + (hora ? " ? " + hora : "") + '</div></div>';
+      }).join("");
+      boxEl.scrollTop = boxEl.scrollHeight;
+    } catch (e) {}
+  };
+
+  window.despacharMensajeSoporte = async function (texto) {
+    const limpio = String(texto || "").trim();
+    const slug = window.__yavoyActiveChannelSlug;
+    if (!limpio || !slug) return;
+    try {
+      await fetch("/api/chat/" + encodeURIComponent(slug), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sender: "owner",
+          senderName: "Gerencia",
+          role: "gerencia",
+          text: limpio,
+          mensaje: limpio
+        })
+      });
+      await window.forzarSyncChat(true);
+    } catch (e) {}
+  };
+
+  setInterval(() => window.forzarSyncChat(false), 2500);
+  if (document.readyState === "loading") {
+    window.addEventListener("DOMContentLoaded", () => window.forzarSyncChat(true));
+  } else {
+    window.forzarSyncChat(true);
+  }
+})();
+</script>
 </body>
 </html>
 

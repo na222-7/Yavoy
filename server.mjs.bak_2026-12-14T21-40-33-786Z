@@ -1,0 +1,1692 @@
+﻿import express from 'express';
+import cors from 'cors';
+import fs from 'fs';
+import crypto from 'crypto';
+import PDFDocument from 'pdfkit';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const DATA_DIR = path.join(__dirname, 'data');
+const DB_FILE = path.join(DATA_DIR, 'yavoy-db.json');
+const STORES_FILE = path.join(__dirname, 'stores.json');
+
+const ADMIN_REPORT_WEBHOOK = process.env.ADMIN_REPORT_WEBHOOK || null;
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "9102586676:AAEbtykVOWa6MDGWCzg2KS68CJfTOLanoCo";
+const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || "9269949108";
+
+function normalizePhone(p = '') {
+  return String(p).replace(/\D/g, '');
+}
+
+function hashSecret(val) {
+  return crypto.createHash('sha256').update(String(val)).digest('hex');
+}
+
+function genCode(len = 6) {
+  const max = 10 ** len;
+  return String(crypto.randomInt(0, max)).padStart(len, '0');
+}
+
+function createId(prefix) {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function formatCOP(amount = 0) {
+  return `$${Number(amount || 0).toLocaleString('es-CO')}`;
+}
+
+async function enviarTelegram(texto) {
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID || !texto) return false;
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: texto }),
+    });
+    return res.ok;
+  } catch (err) {
+    console.error('Error enviando a Telegram:', err.message);
+    return false;
+  }
+}
+
+async function dispatchChannelCode({ email, phone, message, code }) {
+  const deliveries = [];
+
+  if (email && process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+    try {
+      const nodemailer = await import('nodemailer');
+      const transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST,
+        port: Number(process.env.SMTP_PORT || 587),
+        secure: process.env.SMTP_SECURE === 'true',
+        auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+      });
+      await transporter.sendMail({
+        from: process.env.SMTP_FROM || process.env.SMTP_USER,
+        to: email,
+        subject: '¡Ya voy! — Código de confirmación',
+        text: `${message}. Código: ${code}`,
+      });
+      deliveries.push({ channel: 'email', to: email, sent: true });
+    } catch (err) {
+      console.error('Error SMTP:', err.message);
+      deliveries.push({ channel: 'email', to: email, sent: false });
+    }
+  }
+
+  if (phone && process.env.WHATSAPP_WEBHOOK_URL) {
+    try {
+      const r = await fetch(process.env.WHATSAPP_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: normalizePhone(phone), code, message }),
+      });
+      deliveries.push({ channel: 'whatsapp', to: normalizePhone(phone), sent: r.ok });
+    } catch (err) {
+      console.error('Error Webhook WhatsApp:', err.message);
+      deliveries.push({ channel: 'whatsapp', to: normalizePhone(phone), sent: false });
+    }
+  }
+
+  const tgSent = await enviarTelegram(`🔐 ${message}\nMedio: ${email || ''} ${normalizePhone(phone || '')}\nCódigo: ${code}`);
+  deliveries.push({ channel: 'telegram', to: TELEGRAM_CHAT_ID, sent: tgSent });
+
+  console.log(`[YAVOY CODE] ${message} -> ${code}`, deliveries);
+  return deliveries;
+}
+
+function defaultDb() {
+  return {
+    stores: {
+      'tienda-ferre': {
+        storeId: 'tienda-ferre',
+        name: 'Tienda Ferre',
+        barrio: 'Pinares',
+        phone: '3001112233',
+        pin: '1234',
+        status: 'closed',
+        currentShiftId: null,
+      },
+    },
+    shifts: {},
+    clients: [
+      {
+        id: 'CLI-01',
+        name: 'Laura Gómez',
+        email: 'cliente@yavoy.co',
+        phone: '3005551122',
+        addr: 'Cra 80 # 13A-40 · Pinares',
+        passHash: hashSecret('123456'),
+        verified: true,
+      },
+    ],
+    couriers: [
+      {
+        id: 'DOM-01',
+        name: 'Mateo R.',
+        cedula: '1001234567',
+        phone: '3104449988',
+        vehicle: 'Moto',
+        plate: 'ABC12D',
+        online: true,
+        deliveredToday: 9,
+        earnedToday: 54000,
+      },
+    ],
+    otps: {},
+  };
+}
+
+
+function loadDb() {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (!fs.existsSync(DB_FILE)) {
+    const initial = defaultDb();
+    fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2));
+    return initial;
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    return { ...defaultDb(), ...parsed };
+  } catch {
+    const initial = defaultDb();
+    fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2));
+    return initial;
+  }
+}
+
+function saveDb(data) {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2));
+}
+
+function syncStoresJson(data) {
+  try {
+    const list = Object.values(data.stores || {}).map((s) => ({
+      id: s.storeId || s.id,
+      name: s.name,
+      pin: s.pin,
+      barrio: s.barrio || '',
+      phone: s.phone || '',
+    }));
+    fs.writeFileSync(STORES_FILE, JSON.stringify(list, null, 2));
+  } catch (err) {
+    console.error('Error sincronizando stores.json:', err.message);
+  }
+}
+
+const db = loadDb();
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(__dirname));
+
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  next();
+});
+
+function buildSummaryText(store, shift, eventType = 'RESUMEN') {
+  const deliveries = shift?.deliveries || [];
+  const lines = [
+    `¡Ya voy! — ${eventType} (${store.name})`,
+    `Fecha: ${shift?.date || new Date().toISOString().slice(0, 10)}`,
+    `Estado tienda: ${String(store.status || 'closed').toUpperCase()}`,
+    `Total domicilios del día: ${deliveries.length}`,
+    '',
+    'Detalle uno por uno:',
+  ];
+
+  if (deliveries.length === 0) {
+    lines.push('No hay domicilios asignados registrados en este turno.');
+  } else {
+    deliveries.forEach((d, idx) => {
+      lines.push(
+        `${idx + 1}. Pedido ${d.orderId} · ${d.assignedAt} · Barrio: ${d.neighborhood} · Domiciliario: ${d.courierName} · Pedido: ${formatCOP(d.orderTotal)} · Domicilio: ${formatCOP(d.deliveryFee)} · Estado: ${d.dispatchStatus}`
+      );
+    });
+  }
+
+  return lines.join('\n');
+}
+
+async function sendAdminReport(payload) {
+  if (TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID) {
+    const ok = await enviarTelegram(payload.summaryText);
+    return { sent: ok, channel: 'telegram' };
+  }
+
+  if (!ADMIN_REPORT_WEBHOOK) {
+    return { sent: false, reason: 'no_webhook_or_telegram_configured' };
+  }
+
+  try {
+    const res = await fetch(ADMIN_REPORT_WEBHOOK, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return { sent: res.ok, channel: 'webhook', status: res.status };
+  } catch (err) {
+    return { sent: false, channel: 'webhook', error: err.message };
+  }
+}
+
+function getTargetShift(storeId, shiftId) {
+  const store = db.stores[storeId];
+  if (!store) return null;
+
+  if (shiftId && db.shifts[shiftId]) return db.shifts[shiftId];
+  if (store.currentShiftId && db.shifts[store.currentShiftId]) {
+    return db.shifts[store.currentShiftId];
+  }
+
+  const storeShifts = Object.values(db.shifts)
+    .filter((s) => s.storeId === storeId)
+    .sort((a, b) => (b.openedAt || '').localeCompare(a.openedAt || ''));
+
+  return storeShifts[0] || null;
+}
+
+/* ==================== OTP, REGISTRO Y LOGIN SIN DUPLICADOS ==================== */
+
+app.post('/api/auth/request-otp', async (req, res) => {
+  const { role, purpose, email, phone } = req.body || {};
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanPhone = normalizePhone(phone);
+  const identifier = cleanEmail || cleanPhone;
+
+  if (!identifier) {
+    return res.status(400).json({ ok: false, error: 'Indica correo o celular para enviar el código.' });
+  }
+
+  if (purpose === 'register') {
+    if (role === 'cliente' && db.clients.some((c) => c.email.toLowerCase() === cleanEmail || (cleanPhone && normalizePhone(c.phone) === cleanPhone))) {
+      return res.status(409).json({ ok: false, error: 'Ese correo o celular ya está registrado. Usa otros datos.' });
+    }
+    if (role === 'domiciliario' && cleanPhone && db.couriers.some((d) => normalizePhone(d.phone) === cleanPhone)) {
+      return res.status(409).json({ ok: false, error: 'Ese celular ya está registrado en otro domiciliario.' });
+    }
+  }
+
+  const code = genCode(6);
+  const key = `${role}:${purpose}:${identifier}`;
+  db.otps[key] = { code, expiresAt: Date.now() + 10 * 60 * 1000 };
+  saveDb(db);
+
+  const deliveries = await dispatchChannelCode({
+    email: cleanEmail,
+    phone: cleanPhone,
+    message: `Código de confirmación (${role} - ${purpose})`,
+    code,
+  });
+
+  const externalSent = deliveries.some((d) => d.channel !== 'telegram' && d.sent);
+  return res.json({
+    ok: true,
+    deliveries,
+    devCode: externalSent ? undefined : code,
+    message: externalSent
+      ? 'Código enviado a tu medio de contacto.'
+      : `Código generado: ${code} (también enviado a Telegram/consola).`,
+  });
+});
+
+app.post('/api/cliente/register', (req, res) => {
+  const { name, email, phone, addr, password, otp } = req.body || {};
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanPhone = normalizePhone(phone);
+
+  if (!name || !cleanEmail || !password) {
+    return res.status(400).json({ ok: false, error: 'Nombre, correo y contraseña son obligatorios.' });
+  }
+
+  if (db.clients.some((c) => c.email.toLowerCase() === cleanEmail)) {
+    return res.status(409).json({ ok: false, error: 'Ese correo ya está registrado. Usa otro correo.' });
+  }
+  if (cleanPhone && db.clients.some((c) => normalizePhone(c.phone) === cleanPhone)) {
+    return res.status(409).json({ ok: false, error: 'Ese celular ya está registrado. Usa otro número.' });
+  }
+
+  const otpKey = `cliente:register:${cleanEmail}`;
+  const rec = db.otps[otpKey];
+  if (!rec || rec.code !== String(otp || '').trim() || Date.now() > rec.expiresAt) {
+    return res.status(400).json({ ok: false, error: 'Código de confirmación inválido o vencido.' });
+  }
+
+  const client = {
+    id: createId('CLI'),
+    name: String(name).trim(),
+    email: cleanEmail,
+    phone: cleanPhone,
+    addr: String(addr || '').trim(),
+    passHash: hashSecret(password),
+    verified: true,
+  };
+
+  db.clients.push(client);
+  delete db.otps[otpKey];
+  saveDb(db);
+
+  return res.json({
+    ok: true,
+    client: { id: client.id, name: client.name, email: client.email, phone: client.phone, addr: client.addr },
+  });
+});
+
+app.post('/api/cliente/login', (req, res) => {
+  const { email, password } = req.body || {};
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const client = db.clients.find((c) => c.email.toLowerCase() === cleanEmail);
+  if (!client || client.passHash !== hashSecret(password || '')) {
+    return res.status(401).json({ ok: false, error: 'Correo o contraseña incorrectos.' });
+  }
+  return res.json({
+    ok: true,
+    client: { id: client.id, name: client.name, email: client.email, phone: client.phone, addr: client.addr },
+  });
+});
+
+app.post('/api/cliente/reset-password', (req, res) => {
+  const { email, otp, newPassword } = req.body || {};
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanEmail || !newPassword || String(newPassword).length < 4) {
+    return res.status(400).json({ ok: false, error: 'Ingresa correo y nueva contraseña (mín. 4 caracteres).' });
+  }
+  const otpKey = `cliente:recover:${cleanEmail}`;
+  const rec = db.otps[otpKey];
+  if (!rec || rec.code !== String(otp || '').trim() || Date.now() > rec.expiresAt) {
+    return res.status(400).json({ ok: false, error: 'Código OTP inválido o vencido.' });
+  }
+  const client = db.clients.find((c) => c.email.toLowerCase() === cleanEmail);
+  if (!client) {
+    return res.status(404).json({ ok: false, error: 'No existe una cuenta con ese correo.' });
+  }
+  client.passHash = hashSecret(newPassword);
+  delete db.otps[otpKey];
+  saveDb(db);
+  return res.json({ ok: true, message: 'Contraseña actualizada.' });
+});
+
+app.post('/api/store/register', (req, res) => {
+  const { name, barrio, phone, pin } = req.body || {};
+  const cleanName = String(name || '').trim();
+  const cleanPhone = normalizePhone(phone);
+  const cleanPin = String(pin || '').trim();
+
+  if (!cleanName || !/^\d{4,6}$/.test(cleanPin)) {
+    return res.status(400).json({ ok: false, error: 'Nombre de tienda y PIN numérico (4 a 6 dígitos) son obligatorios.' });
+  }
+
+  const allStores = Object.values(db.stores || {});
+  if (allStores.some((s) => String(s.name || '').toLowerCase() === cleanName.toLowerCase())) {
+    return res.status(409).json({ ok: false, error: 'Ya existe una tienda con ese nombre. Usa otro.' });
+  }
+  if (allStores.some((s) => String(s.pin || '').trim() === cleanPin)) {
+    return res.status(409).json({ ok: false, error: 'Ese PIN ya está en uso por otra tienda. Elige otro PIN.' });
+  }
+  if (cleanPhone && allStores.some((s) => normalizePhone(s.phone) === cleanPhone)) {
+    return res.status(409).json({ ok: false, error: 'Ese celular ya está registrado en otra tienda.' });
+  }
+
+  const storeId = createId('tienda');
+  const store = {
+    storeId,
+    name: cleanName,
+    barrio: String(barrio || '').trim(),
+    phone: cleanPhone,
+    pin: cleanPin,
+    status: 'closed',
+    currentShiftId: null,
+  };
+
+  db.stores[storeId] = store;
+  saveDb(db);
+  syncStoresJson(db);
+
+  return res.json({ ok: true, store: { id: storeId, ...store } });
+});
+
+app.post('/api/domi/login', (req, res) => {
+  const { cedula } = req.body || {};
+  const cleanCc = String(cedula || '').replace(/\D/g, '');
+  if (!/^\d{5,12}$/.test(cleanCc)) {
+    return res.status(400).json({ ok: false, error: 'Ingresa una cédula válida.' });
+  }
+  const courier = db.couriers.find((d) => d.cedula === cleanCc);
+  if (!courier) {
+    return res.status(404).json({ ok: false, error: 'Esa cédula no está registrada. Usa Registrarme como domi.' });
+  }
+  return res.json({ ok: true, courier });
+});
+
+app.post('/api/domi/register', (req, res) => {
+  const { name, cedula, phone, vehicle, plate, otp } = req.body || {};
+  const cleanCc = String(cedula || '').replace(/\D/g, '');
+  const cleanPhone = normalizePhone(phone);
+  const cleanPlate = String(plate || '').trim().toUpperCase();
+
+  if (!name || !/^\d{5,12}$/.test(cleanCc)) {
+    return res.status(400).json({ ok: false, error: 'Nombre y cédula válida son obligatorios.' });
+  }
+
+  if (db.couriers.some((d) => d.cedula === cleanCc)) {
+    return res.status(409).json({ ok: false, error: 'Esa cédula ya está registrada. Usa otra cédula.' });
+  }
+  if (cleanPhone && db.couriers.some((d) => normalizePhone(d.phone) === cleanPhone)) {
+    return res.status(409).json({ ok: false, error: 'Ese celular ya está registrado en otro domiciliario.' });
+  }
+  if (cleanPlate && db.couriers.some((d) => (d.plate || '').toUpperCase() === cleanPlate)) {
+    return res.status(409).json({ ok: false, error: 'Esa placa ya está registrada. Usa otra placa.' });
+  }
+
+  const otpKey = `domiciliario:register:${cleanPhone || cleanCc}`;
+  const rec = db.otps[otpKey];
+  if (!rec || rec.code !== String(otp || '').trim() || Date.now() > rec.expiresAt) {
+    return res.status(400).json({ ok: false, error: 'Código OTP inválido o vencido.' });
+  }
+
+  const courier = {
+    id: createId('DOM'),
+    name: String(name).trim(),
+    cedula: cleanCc,
+    phone: cleanPhone,
+    vehicle: vehicle || 'Moto',
+    plate: cleanPlate,
+    online: true,
+    deliveredToday: 0,
+    earnedToday: 0,
+  };
+
+  db.couriers.push(courier);
+  delete db.otps[otpKey];
+  saveDb(db);
+
+  return res.json({ ok: true, courier });
+});
+
+/* ==================== TURNOS, DOMICILIOS Y REPORTES ==================== */
+
+app.post('/api/stores/:storeId/open', async (req, res) => {
+  const store = db.stores[req.params.storeId];
+  if (!store) return res.status(404).json({ error: 'Tienda no encontrada' });
+
+  const now = new Date();
+  const shiftId = createId('shift');
+  const shift = {
+    shiftId,
+    storeId: store.storeId,
+    date: now.toISOString().slice(0, 10),
+    openedAt: now.toISOString(),
+    closedAt: null,
+    status: 'open',
+    deliveries: [],
+  };
+
+  db.shifts[shiftId] = shift;
+  store.status = 'open';
+  store.currentShiftId = shiftId;
+  saveDb(db);
+
+  const summaryText = buildSummaryText(store, shift, 'APERTURA DE TIENDA');
+  const adminNotification = await sendAdminReport({
+    event: 'STORE_OPEN',
+    storeId: store.storeId,
+    storeName: store.name,
+    shiftId,
+    totalDeliveries: 0,
+    summaryText,
+    deliveries: [],
+  });
+
+  return res.json({
+    ok: true,
+    store,
+    shift,
+    totalDeliveries: 0,
+    summaryText,
+    adminNotification,
+  });
+});
+
+app.post('/api/stores/:storeId/assign-delivery', async (req, res) => {
+  const store = db.stores[req.params.storeId];
+  if (!store) return res.status(404).json({ error: 'Tienda no encontrada' });
+
+  const shift = getTargetShift(store.storeId, req.body.shiftId);
+  if (!shift || shift.status !== 'open') {
+    return res.status(400).json({ error: 'La tienda no tiene una jornada abierta activa' });
+  }
+
+  const now = new Date();
+  const deliveryPin = genCode(4);
+  const delivery = {
+    orderId: req.body.orderId || createId('YV'),
+    assignedAt: req.body.assignedAt || now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }),
+    neighborhood: req.body.neighborhood || 'Barrio por confirmar',
+    courierName: req.body.courierName || 'Domiciliario asignado',
+    orderTotal: Number(req.body.orderTotal || 0),
+    deliveryFee: Number(req.body.deliveryFee || 0),
+    dispatchStatus: req.body.dispatchStatus || 'ENCONTRAMOS REPARTIDOR',
+    deliveryPin,
+  };
+
+  shift.deliveries.push(delivery);
+  saveDb(db);
+
+  await dispatchChannelCode({
+    email: req.body.clientEmail || '',
+    phone: req.body.clientPhone || '',
+    message: `Pedido ${delivery.orderId} en camino. PIN de entrega`,
+    code: deliveryPin,
+  });
+
+  return res.json({
+    ok: true,
+    storeId: store.storeId,
+    shiftId: shift ? shift.shiftId : null,
+    totalDeliveries: shift.deliveries.length,
+    delivery,
+    deliveries: shift.deliveries,
+  });
+});
+
+app.post('/api/stores/:storeId/close', async (req, res) => {
+  const store = db.stores[req.params.storeId];
+  if (!store) return res.status(404).json({ error: 'Tienda no encontrada' });
+
+  const shift = getTargetShift(store.storeId, req.body.shiftId);
+  if (!shift) return res.status(404).json({ error: 'No hay turno para cerrar' });
+
+  shift.closedAt = new Date().toISOString();
+  shift.status = 'closed';
+  store.status = 'closed';
+  store.currentShiftId = null;
+  saveDb(db);
+
+  const summaryText = buildSummaryText(store, shift, 'CIERRE DE TIENDA');
+  const adminNotification = await sendAdminReport({
+    event: 'STORE_CLOSE',
+    storeId: store.storeId,
+    storeName: store.name,
+    shiftId: shift ? shift.shiftId : null,
+    totalDeliveries: shift.deliveries.length,
+    summaryText,
+    deliveries: shift.deliveries,
+  });
+
+  return res.json({
+    ok: true,
+    store,
+    shift,
+    totalDeliveries: shift.deliveries.length,
+    summaryText,
+    adminNotification,
+  });
+});
+
+app.get('/api/stores/:storeId/summary', (req, res) => {
+  const store = db.stores[req.params.storeId];
+  if (!store) return res.status(404).json({ error: 'Tienda no encontrada' });
+
+  const shift = getTargetShift(store.storeId, req.query.shiftId);
+  if (!shift) {
+    return res.json({
+      ok: true,
+      store,
+      totalDeliveries: 0,
+      deliveries: [],
+      summaryText: `¡Ya voy! — ${store.name}\nTotal domicilios del día: 0\nSin registros aún.`,
+    });
+  }
+
+  const label = (req.query.type || 'RESUMEN').toUpperCase();
+  const summaryText = buildSummaryText(store, shift, label);
+
+  return res.json({
+    ok: true,
+    store,
+    shift,
+    totalDeliveries: shift.deliveries.length,
+    deliveries: shift.deliveries,
+    summaryText,
+  });
+});
+
+app.get('/api/stores/:storeId/summary.pdf', (req, res) => {
+  const store = db.stores[req.params.storeId];
+  if (!store) return res.status(404).json({ error: 'Tienda no encontrada' });
+
+  const shift = getTargetShift(store.storeId, req.query.shiftId);
+  const deliveries = shift?.deliveries || [];
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="resumen-${store.storeId}-${shift?.date || 'hoy'}.pdf"`
+  );
+
+  const doc = new PDFDocument({ margin: 40 });
+  doc.pipe(res);
+
+  doc.fontSize(18).fillColor('#00A859').text('¡Ya voy! — Historial de Domicilios', { align: 'left' });
+  doc.moveDown(0.5);
+  doc.fontSize(11).fillColor('#111111').text(`Tienda: ${store.name} (${store.storeId})`);
+  doc.text(`Fecha: ${shift?.date || new Date().toISOString().slice(0, 10)}`);
+  doc.text(`Estado actual de tienda: ${String(store.status || 'closed').toUpperCase()}`);
+  doc.text(`Total domicilios del día: ${deliveries.length}`);
+  doc.moveDown(1);
+
+  if (deliveries.length === 0) {
+    doc.fontSize(11).fillColor('#444444').text('No hay domicilios asignados en este turno.');
+  } else {
+    deliveries.forEach((d, idx) => {
+      doc
+        .fontSize(10)
+        .fillColor('#111111')
+        .text(
+          `${idx + 1}. Pedido ${d.orderId} | Hora: ${d.assignedAt} | Barrio: ${d.neighborhood} | Domiciliario: ${d.courierName} | Pedido: ${formatCOP(d.orderTotal)} | Domicilio: ${formatCOP(d.deliveryFee)} | Estado: ${d.dispatchStatus}`
+        );
+      doc.moveDown(0.4);
+    });
+  }
+
+  doc.end();
+});
+
+// Hora exacta de Colombia (America/Bogota)
+function getColombiaTimeStr() {
+  return new Date().toLocaleTimeString('es-CO', {
+    timeZone: 'America/Bogota',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true
+  });
+}
+
+// Asignar pedido en cola automaticamente a un domiciliario disponible
+function tryAutoAssignCourier(delivery, specificCourier = null) {
+  if (!delivery || delivery.cancelled) return false;
+  if (delivery.courierId && delivery.courierName && delivery.courierName !== 'Por asignar') return false;
+
+  const busyIds = new Set();
+  for (const sh of Object.values(db.shifts || {})) {
+    for (const d of (sh.deliveries || [])) {
+      if (!d.cancelled && d.courierId && !['done', 'entregado', 'completado'].includes(String(d.dispatchStatus).toLowerCase())) {
+        busyIds.add(String(d.courierId));
+      }
+    }
+  }
+
+  let candidate = null;
+  if (specificCourier && specificCourier.online !== false && !busyIds.has(String(specificCourier.id))) {
+    candidate = specificCourier;
+  } else if (Array.isArray(db.couriers)) {
+    candidate = db.couriers.find(c => c.online !== false && !busyIds.has(String(c.id)));
+  }
+
+  if (!candidate) return false;
+
+  const nowStr = getColombiaTimeStr();
+  delivery.courierId = candidate.id;
+  delivery.courierName = candidate.name;
+  delivery.dispatchStatus = 'Asignado y en ruta';
+  delivery.assignedAt = nowStr;
+  if (!Array.isArray(delivery.auditLog)) delivery.auditLog = [];
+  delivery.auditLog.push({
+    time: nowStr,
+    role: 'Sistema Automático',
+    detail: 'Asignado automáticamente a ' + candidate.name + ' (CC: ' + candidate.cedula + ') · En ruta'
+  });
+
+  if (delivery.telegramChatId && typeof sendTelegramMessage === 'function') {
+    sendTelegramMessage(
+      delivery.telegramChatId,
+      `🛵 *¡Tu pedido ${delivery.orderId} ya está asignado y en ruta!*\n\nRepartidor: *${candidate.name}*\nVehículo: *${candidate.vehicle || 'Moto'} ${candidate.plate ? '(' + candidate.plate + ')' : ''}*\nHora: *${nowStr}*\nPIN de entrega: *${delivery.deliveryPin}*`
+    ).catch(() => {});
+  }
+  return true;
+}
+
+// Motor de cronometro de etapas: 5 min preparacion -> 2 min empaque -> 2 min buscando RT -> en cola hasta asignar
+function processOrderLifecycle() {
+  let changed = false;
+  const now = Date.now();
+
+  for (const shift of Object.values(db.shifts || {})) {
+    for (const d of (shift.deliveries || [])) {
+      if (d.cancelled) continue;
+      const stLower = String(d.dispatchStatus || '').toLowerCase();
+      if (['done', 'entregado', 'completado', 'asignado y en ruta', 'en ruta', 'route'].includes(stLower)) continue;
+
+      if (!d.createdAtMs) {
+        d.createdAtMs = now;
+        changed = true;
+      }
+
+      const elapsedSec = Math.floor((now - d.createdAtMs) / 1000);
+      let nextStatus = d.dispatchStatus;
+
+      if (elapsedSec < 300) {
+        // 0 a 5 minutos: Preparacion con contador
+        const remMin = Math.ceil((300 - elapsedSec) / 60);
+        nextStatus = `En preparación (${remMin} min)`;
+      } else if (elapsedSec < 420) {
+        // 5 a 7 minutos (2 min): Proceso de empaque
+        nextStatus = 'En proceso de empaque';
+      } else if (elapsedSec < 540) {
+        // 7 a 9 minutos (2 min): Buscando RT disponible
+        nextStatus = 'Buscando RT disponible';
+        if (tryAutoAssignCourier(d)) {
+          changed = true;
+          continue;
+        }
+      } else {
+        // Mas de 9 minutos (+2 min buscando sin exito): En cola hasta encontrar domiciliario
+        nextStatus = 'Sé paciente, ya estás en cola';
+        if (tryAutoAssignCourier(d)) {
+          changed = true;
+          continue;
+        }
+      }
+
+      if (d.dispatchStatus !== nextStatus) {
+        d.dispatchStatus = nextStatus;
+        changed = true;
+      }
+    }
+  }
+
+  if (changed) saveDb(db);
+}
+
+setInterval(processOrderLifecycle, 5000);
+
+// Detectar presencia cuando el domiciliario entra o hace ping y asignarle pedido en cola si no tiene ruta
+app.post('/api/domi/presence', (req, res) => {
+  const { cedula } = req.body || {};
+  const cleanCc = String(cedula || '').replace(/\D/g, '');
+  const courier = (db.couriers || []).find(c => String(c.cedula) === cleanCc);
+  if (!courier) {
+    return res.status(404).json({ ok: false, kicked: true, error: 'Domiciliario eliminado o no registrado' });
+  }
+  courier.online = true;
+  courier.lastSeen = getColombiaTimeStr();
+
+  // Buscar pedidos esperando domiciliario (buscando RT o en cola) y asignar uno automaticamente
+  let assignedOrder = null;
+  for (const shift of Object.values(db.shifts || {})) {
+    for (const d of (shift.deliveries || [])) {
+      if (d.cancelled) continue;
+      const st = String(d.dispatchStatus || '').toLowerCase();
+      if (st.includes('buscando rt') || st.includes('en cola') || st === 'pending' || st === 'por asignar') {
+        if (tryAutoAssignCourier(d, courier)) {
+          assignedOrder = d;
+          break;
+        }
+      }
+    }
+    if (assignedOrder) break;
+  }
+
+  saveDb(db);
+  return res.json({ ok: true, courier, assignedOrder, serverTime: getColombiaTimeStr() });
+});
+
+app.get('/api/domicilios', (req, res) => {
+  processOrderLifecycle();
+  const list = [];
+  for (const shift of Object.values(db.shifts || {})) {
+    const store = (db.stores && db.stores[shift.storeId]) || {};
+    for (const d of (shift.deliveries || [])) {
+      // Ocultar en TODOS los roles operativos los pedidos cancelados/eliminados desde /administrador
+      if (d.cancelled || d.dispatchStatus === 'cancelled') continue;
+      list.push({
+        ...d,
+        storeId: shift.storeId,
+        storeName: store.name || shift.storeId || 'Tienda Yavoy',
+        serverTime: getColombiaTimeStr()
+      });
+    }
+  }
+  res.json(list.reverse());
+});
+
+app.get('/', (req, res) => {
+  const publicIndex = path.join(__dirname, 'public', 'index.html');
+  const rootIndex = path.join(__dirname, 'index.html');
+  res.sendFile(fs.existsSync(publicIndex) ? publicIndex : rootIndex);
+});
+
+app.post('/api/store-login', (req, res) => {
+  const { pin } = req.body || {};
+  const cleanPin = String(pin || '').trim();
+
+  const dbStore = Object.values(db.stores || {}).find((s) => String(s.pin || '').trim() === cleanPin);
+  if (dbStore) {
+    return res.json({
+      ok: true,
+      store: { id: dbStore.storeId || dbStore.id, name: dbStore.name },
+    });
+  }
+
+  const storesPath = path.join(__dirname, 'stores.json');
+  if (fs.existsSync(storesPath)) {
+    const stores = JSON.parse(fs.readFileSync(storesPath, 'utf8'));
+    const store = stores.find((s) => String(s.pin).trim() === cleanPin);
+    if (store) {
+      return res.json({
+        ok: true,
+        store: { id: store.id, name: store.name },
+      });
+    }
+  }
+
+  return res.status(401).json({ ok: false, error: 'PIN inválido' });
+});
+
+/* ==================== FASE 1: BOT CLIENTE + LLAVE / EFECTIVO + DESPACHO ==================== */
+
+const clientSessions = new Map();
+
+function formatDraftSummary(session) {
+  const d = session.draft;
+  return [
+    '📋 *Antes de mandarlo a cocina, rectifiquemos:*',
+    `- *Productos:* ${d.items || 'Por definir'}`,
+    `- *Dirección:* ${d.address || 'Por definir'}`,
+    `- *Método de pago:* ${d.paymentMethod || 'Por definir'}${d.paymentNotes ? ` (${d.paymentNotes})` : ''}`,
+    '',
+    `*Código provisional:* ${d.provisionalCode}`,
+    '',
+    '¿Confirmamos este pedido para pasarlo a preparación y empaque? Responde *CONFIRMAR* si está todo listo, o escribe *VOLVER* / dime qué quieres cambiar.',
+  ].join('\n');
+}
+
+function createFreshSession() {
+  return {
+    step: 'idle',
+    draft: {
+      items: '',
+      address: '',
+      paymentMethod: '',
+      paymentNotes: '',
+      provisionalCode: `YVY-${crypto.randomInt(100000, 999999)}`,
+    },
+  };
+}
+
+function normalizePaymentMethod(rawText = '') {
+  const t = rawText.toLowerCase().trim();
+  if (t.includes('llave') || t.includes('bre-b') || t.includes('breb') || t.includes('transfer')) {
+    return 'Llave';
+  }
+  if (t.includes('efectivo') || t.includes('billete') || t.includes('cash') || t.includes('plata')) {
+    return 'Efectivo';
+  }
+  return null;
+}
+
+function saveConfirmedOrderToSystem(session, tgUser, chatId = null) {
+  const storeKey = db.stores['tienda-ferre'] ? 'tienda-ferre' : Object.keys(db.stores || {})[0];
+  const store = storeKey ? db.stores[storeKey] : null;
+  if (!store) return null;
+
+  let shift = getTargetShift(store.storeId, null);
+  if (!shift || shift.status !== 'open') {
+    const now = new Date();
+    const shiftId = createId('shift');
+    shift = {
+      shiftId,
+      storeId: store.storeId,
+      date: now.toISOString().slice(0, 10),
+      openedAt: now.toISOString(),
+      closedAt: null,
+      status: 'open',
+      deliveries: [],
+    };
+    db.shifts[shiftId] = shift;
+    store.status = 'open';
+    store.currentShiftId = shiftId;
+  }
+
+  const now = new Date();
+  const deliveryPin = genCode(4);
+  const paymentLabel = session.draft.paymentNotes
+    ? `${session.draft.paymentMethod} (${session.draft.paymentNotes})`
+    : session.draft.paymentMethod;
+
+  const delivery = {
+    orderId: session.draft.provisionalCode,
+    assignedAt: getColombiaTimeStr(), createdAtMs: Date.now(), telegramChatId: chatId,
+    neighborhood: session.draft.address || 'Barrio por confirmar',
+    courierName: 'Por asignar',
+    clientName: tgUser?.first_name || 'Cliente Telegram',
+    itemsSummary: session.draft.items,
+    paymentMethod: session.draft.paymentMethod,
+    paymentNotes: session.draft.paymentNotes || '',
+    paymentDisplay: paymentLabel,
+    orderTotal: 0,
+    deliveryFee: 0,
+    dispatchStatus: 'En preparación (5 min)',
+    deliveryPin,
+  };
+
+  shift.deliveries.push(delivery);
+  saveDb(db);
+  return delivery;
+}
+
+async function handleClientConversation(chatId, text, tgUser) {
+  const lower = text.toLowerCase().trim();
+  let session = clientSessions.get(chatId);
+
+  if (!session) {
+    session = createFreshSession();
+    clientSessions.set(chatId, session);
+  }
+
+  if (['reiniciar', 'cancelar', 'empezar de nuevo'].includes(lower)) {
+    const fresh = createFreshSession();
+    fresh.step = 'items';
+    clientSessions.set(chatId, fresh);
+    return '¡Listo! Empezamos de nuevo sin problema. ¿Qué productos o qué antojo quieres pedir hoy?';
+  }
+
+  if (lower === 'volver' || lower === 'regresar') {
+    if (session.step === 'confirm') {
+      session.step = 'payment';
+      return 'Volvemos al método de pago. ¿Pagarás con *Llave* o *Efectivo*? (Si es efectivo, dime también con qué billete pagas o si necesitas devuelta).';
+    }
+    if (session.step === 'payment') {
+      session.step = 'address';
+      return 'Volvemos a la dirección. ¿A qué dirección o barrio te llevamos el pedido?';
+    }
+    if (session.step === 'address') {
+      session.step = 'items';
+      return 'Volvemos a los productos. ¿Qué deseas pedir?';
+    }
+  }
+
+  if (session.step === 'idle') {
+    session.step = 'items';
+    return [
+      '¡Hola! Qué gusto saludarte. 😊',
+      '',
+      'Bienvenido a *¡Ya voy!* 🛵🍔 ¿Qué tal va tu día? Cuéntame, ¿con qué antojo te gustaría consentirte hoy o qué te estás imaginando para comer? Estoy aquí para ayudarte a armar tu pedido con todo el gusto.',
+    ].join('\n');
+  }
+
+  if (session.step === 'items') {
+    session.draft.items = text;
+    session.step = 'address';
+    return `Anotado: *${text}*. 👍\n\nAhora cuéntame, ¿cuál es la *dirección* y el *barrio* donde te entregamos?`;
+  }
+
+  if (session.step === 'address') {
+    session.draft.address = text;
+    session.step = 'payment';
+    return [
+      `Perfecto, dirección registrada: *${text}*. 📍`,
+      '',
+      '¿Cómo vas a pagar? Elige *Llave* o *Efectivo*.',
+      '*(Si eliges Efectivo, cuéntame de una vez con qué billete pagas o si necesitas devuelta).*',
+    ].join('\n');
+  }
+
+  if (session.step === 'payment') {
+    const detected = normalizePaymentMethod(text);
+    if (!detected) {
+      return 'Por favor indícame si tu método de pago es *Llave* o *Efectivo* para continuar.';
+    }
+    session.draft.paymentMethod = detected;
+    session.draft.paymentNotes = detected === 'Efectivo' ? text : '';
+    session.step = 'confirm';
+    return formatDraftSummary(session);
+  }
+
+  if (session.step === 'confirm') {
+    if (lower === 'confirmar' || lower === 'confirmo' || lower === 'si' || lower === 'sí') {
+      const saved = saveConfirmedOrderToSystem(session, tgUser, chatId);
+      clientSessions.delete(chatId);
+      if (!saved) {
+        return '⚠️ Hubo un inconveniente al registrar el pedido en el sistema. Intenta de nuevo en un momento.';
+      }
+      return [
+        '✅ *Pedido en cocina y en preparación.*',
+        '',
+        `Código: *${saved.orderId}*`,
+        `Dirección: *${saved.neighborhood}*`,
+        `Método de pago: *${saved.paymentDisplay}*`,
+        `PIN de entrega: *${saved.deliveryPin}*`,
+        '',
+        'Tu orden ya quedó registrada en el sistema de ¡Ya voy! para su despacho.',
+      ].join('\n');
+    }
+
+    const pm = normalizePaymentMethod(text);
+    if (pm) {
+      session.draft.paymentMethod = pm;
+      session.draft.paymentNotes = pm === 'Efectivo' ? text : '';
+      return formatDraftSummary(session);
+    }
+
+    if (lower.startsWith('direccion:') || lower.startsWith('dirección:')) {
+      session.draft.address = text.replace(/^direcci[oó]n:\s*/i, '').trim();
+      return formatDraftSummary(session);
+    }
+
+    if (lower.startsWith('productos:') || lower.startsWith('pedido:')) {
+      session.draft.items = text.replace(/^(productos|pedido):\s*/i, '').trim();
+      return formatDraftSummary(session);
+    }
+
+    return [
+      'Si todo está bien, responde *CONFIRMAR*.',
+      'Si quieres cambiar algo, escribe *VOLVER*, o dime *productos: ...*, *dirección: ...*, o elige *Llave* / *Efectivo*.',
+    ].join('\n');
+  }
+
+  return '¡Hola! Escríbeme qué se te antoja hoy para armar tu pedido.';
+}
+
+let telegramOffset = 0;
+let telegramModeActive = false;
+
+async function sendTelegramMessage(chatId, text) {
+  if (!TELEGRAM_BOT_TOKEN || !chatId || !text) return;
+  try {
+    await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        parse_mode: 'Markdown',
+      }),
+    });
+  } catch {
+    await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text }),
+    }).catch(() => {});
+  }
+}
+
+async function startTelegramPolling() {
+  if (!TELEGRAM_BOT_TOKEN) return;
+
+  while (true) {
+    try {
+      const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates?timeout=25&offset=${telegramOffset}`;
+      const res = await fetch(url);
+      if (!res.ok) {
+        await new Promise((r) => setTimeout(r, 3000));
+        continue;
+      }
+
+      const data = await res.json();
+      const updates = Array.isArray(data.result) ? data.result : [];
+
+      for (const upd of updates) {
+        telegramOffset = upd.update_id + 1;
+        const msg = upd.message;
+        if (!msg || !msg.text) continue;
+
+        const chatId = msg.chat?.id;
+        const text = String(msg.text).trim();
+        const lower = text.toLowerCase();
+
+        if (lower === 'orejas') {
+          telegramModeActive = true;
+          clientSessions.set(chatId, createFreshSession());
+          await sendTelegramMessage(chatId, 'MOD_SYSTEM_V2_ACTIVO');
+          console.log(`[TG] Activado con 'orejas' desde chat ${chatId}`);
+          continue;
+        }
+
+        if (telegramModeActive) {
+          const reply = await handleClientConversation(chatId, text, msg.from);
+          await sendTelegramMessage(chatId, reply);
+          console.log(`[TG] Chat ${chatId} -> ${text}`);
+        }
+      }
+    } catch (err) {
+      console.error('Error polling Telegram:', err.message);
+      await new Promise((r) => setTimeout(r, 4000));
+    }
+  }
+}
+
+const PORT = process.env.PORT || 3000;
+
+// Sirve el panel en http://localhost:3000/administrador
+app.get('/administrador', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'administrador.html'));
+});
+
+
+// ==================== API CONEXION ADMINISTRADOR <-> DOMIS, PEDIDOS Y AUDITORIA ====================
+app.get('/api/orders', (req, res) => {
+  try {
+    const includeHistory = req.query.history === '1';
+    const allOrders = [];
+    for (const shift of Object.values(db.shifts || {})) {
+      const store = (db.stores && db.stores[shift.storeId]) || {};
+      const deliveries = Array.isArray(shift.deliveries) ? shift.deliveries : [];
+      for (const d of deliveries) {
+        const isCancelled = Boolean(d.cancelled || d.dispatchStatus === 'cancelled');
+        if (isCancelled && !includeHistory) continue;
+
+        let outcome = 'En curso';
+        if (isCancelled) outcome = 'Cancelado';
+        else if (['done', 'entregado', 'completado'].includes(String(d.dispatchStatus).toLowerCase())) outcome = 'Exitoso';
+
+        allOrders.push({
+          id: d.orderId || d.id,
+          orderId: d.orderId || d.id,
+          tienda: store.name || shift.storeId || 'Tienda Yavoy',
+          barrio: d.neighborhood || 'Dosquebradas / Pereira',
+          tarifa: isCancelled ? 0 : Number(d.deliveryFee || 5000),
+          tarifaOriginal: Number(d.deliveryFee || 5000),
+          pago: d.paymentDisplay || d.paymentMethod || 'Efectivo',
+          dispatchStatus: isCancelled ? 'cancelled' : (d.dispatchStatus || 'pending'),
+          outcome,
+          cancelled: isCancelled,
+          modifiedByHighRole: Boolean(d.modifiedByHighRole),
+          auditNote: d.auditNote || '',
+          auditLog: Array.isArray(d.auditLog) ? d.auditLog : [],
+          courierName: (!d.courierName || d.courierName === 'Por asignar') ? null : d.courierName,
+          courierId: d.courierId || null,
+          deliveryPin: d.deliveryPin || '----',
+          clientName: d.clientName || 'Cliente',
+          itemsSummary: d.itemsSummary || ''
+        });
+      }
+    }
+    res.json(allOrders.reverse());
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/orders/assign', (req, res) => {
+  try {
+    const { orderId, courierName, courierId, status, actorRole, note } = req.body || {};
+    let updated = null;
+    const nowStr = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+
+    for (const shift of Object.values(db.shifts || {})) {
+      const found = (shift.deliveries || []).find(d => String(d.orderId || d.id) === String(orderId));
+      if (found) {
+        if (!Array.isArray(found.auditLog)) found.auditLog = [];
+        const changes = [];
+        if (courierName !== undefined && courierName !== found.courierName) {
+          found.courierName = courierName;
+          changes.push('Asignado a ' + courierName);
+        }
+        if (courierId !== undefined) found.courierId = courierId;
+        if (status && status !== found.dispatchStatus) {
+          found.dispatchStatus = status;
+          changes.push('Estado -> ' + status);
+        }
+
+        const roleLabel = actorRole || 'Administrador / Gerencia';
+        const reasonText = (note && String(note).trim()) ? String(note).trim() : changes.join(' · ');
+        if (reasonText) {
+          found.modifiedByHighRole = true;
+          found.auditNote = '[' + nowStr + '] ' + roleLabel + ': ' + reasonText;
+          found.auditLog.push({ time: nowStr, role: roleLabel, detail: reasonText });
+        }
+
+        updated = found;
+        break;
+      }
+    }
+    if (updated) {
+      saveDb(db);
+      return res.json({ ok: true, order: updated });
+    }
+    return res.status(404).json({ ok: false, error: 'Pedido no encontrado' });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/orders/:orderId', (req, res) => {
+  try {
+    const targetId = String(req.params.orderId);
+    const reason = (req.body && req.body.reason) ? String(req.body.reason).trim() : 'Cancelado y retirado de operación por Gerencia';
+    const actorRole = (req.body && req.body.actorRole) ? String(req.body.actorRole).trim() : 'Administrador';
+    const nowStr = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    let cancelledOrder = null;
+
+    for (const shift of Object.values(db.shifts || {})) {
+      if (Array.isArray(shift.deliveries)) {
+        const found = shift.deliveries.find(d => String(d.orderId || d.id) === targetId);
+        if (found) {
+          found.cancelled = true;
+          found.dispatchStatus = 'cancelled';
+          found.courierName = 'Cancelado';
+          found.modifiedByHighRole = true;
+          found.auditNote = '[' + nowStr + '] CANCELADO por ' + actorRole + ': ' + reason;
+          if (!Array.isArray(found.auditLog)) found.auditLog = [];
+          found.auditLog.push({ time: nowStr, role: actorRole, detail: 'CANCELADO: ' + reason });
+          cancelledOrder = found;
+          break;
+        }
+      }
+    }
+    if (cancelledOrder) {
+      saveDb(db);
+      return res.json({ ok: true, order: cancelledOrder });
+    }
+    return res.status(404).json({ ok: false, error: 'Pedido no encontrado' });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/domis', (req, res) => {
+  try {
+    if (!Array.isArray(db.couriers)) db.couriers = [];
+    const list = db.couriers.map((d, idx) => ({
+      id: d.id || ('DOM-' + idx),
+      cedula: d.cedula || '',
+      nombre: d.name || ('Domiciliario ' + (idx + 1)),
+      telefono: d.phone || '',
+      vehiculo: d.vehicle || 'Moto',
+      placa: d.plate || '',
+      online: d.online !== false,
+      zona: (d.online !== false ? 'En línea' : 'Desconectado') + (d.vehicle ? ' · ' + d.vehicle : '') + (d.plate ? ' (' + d.plate + ')' : ''),
+      estado: d.online !== false ? 'Libre' : 'Ocupado',
+      clase: d.online !== false ? 'badge-green' : 'badge-amber',
+      entregas: Number(d.deliveredToday || 0),
+      efectivo: Number(d.earnedToday || 0)
+    }));
+    res.json(list);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/admin/domis', (req, res) => {
+  try {
+    if (!Array.isArray(db.couriers)) db.couriers = [];
+    const { name, cedula, phone, vehicle, plate } = req.body || {};
+    const cleanCc = String(cedula || '').replace(/\D/g, '');
+    if (!name || !cleanCc) return res.status(400).json({ ok: false, error: 'Nombre y cédula son obligatorios' });
+    if (db.couriers.some(d => d.cedula === cleanCc)) return res.status(409).json({ ok: false, error: 'Ya existe un domiciliario con esa cédula' });
+
+    const nuevo = {
+      id: createId('DOM'),
+      name: String(name).trim(),
+      cedula: cleanCc,
+      phone: normalizePhone(phone || ''),
+      vehicle: vehicle || 'Moto',
+      plate: String(plate || '').trim().toUpperCase(),
+      online: true,
+      deliveredToday: 0,
+      earnedToday: 0
+    };
+    db.couriers.push(nuevo);
+    saveDb(db);
+    res.json({ ok: true, courier: nuevo });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.patch('/api/admin/domis/:id/toggle', (req, res) => {
+  try {
+    if (!Array.isArray(db.couriers)) db.couriers = [];
+    const domi = db.couriers.find(d => String(d.id) === String(req.params.id) || String(d.cedula) === String(req.params.id));
+    if (!domi) return res.status(404).json({ ok: false, error: 'Domiciliario no encontrado' });
+    domi.online = !domi.online;
+    saveDb(db);
+    res.json({ ok: true, courier: domi });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/admin/domis/:id', (req, res) => {
+  try {
+    if (!Array.isArray(db.couriers)) db.couriers = [];
+    const target = String(req.params.id);
+    const before = db.couriers.length;
+    db.couriers = db.couriers.filter(d => String(d.id) !== target && String(d.cedula) !== target);
+    if (db.couriers.length < before) {
+      saveDb(db);
+      return res.json({ ok: true });
+    }
+    res.status(404).json({ ok: false, error: 'Domiciliario no encontrado' });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+// ==================== API CHAT EN TIEMPO REAL (GERENCIA <-> TIENDAS Y DOMICILIARIOS) ====================
+app.get('/api/chat/channels-legacy', (req, res) => {
+  try {
+    const channels = [];
+    const seen = new Set();
+
+    for (const st of Object.values(db.stores || {})) {
+      const id = String(st.storeId || st.id || st.name);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      channels.push({
+        id,
+        nombre: st.name || id,
+        tipo: 'Tienda',
+        zona: '🏪 Tienda Aliada · Canal Directo',
+        telefono: st.phone || ''
+      });
+    }
+
+    const storesPath = path.join(__dirname, 'stores.json');
+    if (fs.existsSync(storesPath)) {
+      const fileStores = JSON.parse(fs.readFileSync(storesPath, 'utf8'));
+      for (const st of (Array.isArray(fileStores) ? fileStores : [])) {
+        const id = String(st.id || st.name);
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        channels.push({
+          id,
+          nombre: st.name || id,
+          tipo: 'Tienda',
+          zona: '🏪 Tienda Aliada · Canal Directo',
+          telefono: st.phone || ''
+        });
+      }
+    }
+
+    for (const d of (Array.isArray(db.couriers) ? db.couriers : [])) {
+      const id = 'domi-' + String(d.cedula || d.id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      channels.push({
+        id,
+        nombre: `${d.name} (Domi)`,
+        tipo: 'Domiciliario',
+        zona: `🛵 Domiciliario · CC ${d.cedula || ''} (${d.online !== false ? 'En línea' : 'Pausado'})`,
+        telefono: d.phone || ''
+      });
+    }
+
+    res.json(channels);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+
+app.get("/api/chat/all-channels", (req, res) => {
+  try {
+    if (!db.chats || typeof db.chats !== "object") db.chats = {};
+    const list = [];
+    const seen = new Set();
+
+    const addItem = (id, nombre, categoria, meta) => {
+      const cleanId = String(id || "").trim();
+      if (!cleanId || seen.has(cleanId)) return;
+      seen.add(cleanId);
+      const msgs = Array.isArray(db.chats[cleanId]) ? db.chats[cleanId] : [];
+      const last = msgs.length ? msgs[msgs.length - 1] : null;
+      list.push({
+        id: cleanId,
+        nombre: nombre || cleanId,
+        categoria,
+        meta: meta || "",
+        count: msgs.length,
+        lastText: last ? String(last.text || "").slice(0, 60) : "",
+        lastTime: last ? (last.time || "") : ""
+      });
+    };
+
+    for (const st of Object.values(db.stores || {})) {
+      const id = String(st.storeId || st.id || st.name || "").toLowerCase().replace(/\s+/g, "-");
+      addItem(id, st.name || id, "tienda", "Comercio Aliado · Soporte Directo");
+    }
+    const storesPath = path.join(__dirname, "stores.json");
+    if (fs.existsSync(storesPath)) {
+      const fileStores = JSON.parse(fs.readFileSync(storesPath, "utf8"));
+      for (const st of (Array.isArray(fileStores) ? fileStores : [])) {
+        const id = String(st.id || st.name || "").toLowerCase().replace(/\s+/g, "-");
+        addItem(id, st.name || id, "tienda", "Comercio Aliado · Soporte Directo");
+      }
+    }
+
+    for (const d of (Array.isArray(db.couriers) ? db.couriers : [])) {
+      const id = "domi-" + String(d.cedula || d.id || "").trim();
+      addItem(id, `${d.name || "Domiciliario"} (CC ${d.cedula || ""})`, "domiciliario", "Domiciliario · Canal Directo");
+    }
+
+    for (const key of Object.keys(db.chats)) {
+      const low = key.toLowerCase();
+      if (low.startsWith("domi-")) {
+        addItem(key, "Domiciliario · " + key.replace(/^domi-/i, ""), "domiciliario", "Domiciliario · Soporte");
+      } else if (low.startsWith("usuario-") || low.startsWith("cliente-")) {
+        addItem(key, "Usuario · " + key.replace(/^(usuario|cliente)-/i, ""), "usuario", "Cliente / Usuario · Soporte");
+      } else if (low.startsWith("domicilio-") || low.startsWith("orden-") || low.startsWith("pedido-")) {
+        addItem(key, "Domicilio · " + key, "domicilio", "Seguimiento de Domicilio");
+      } else {
+        addItem(key, key, "tienda", "Comercio Aliado · Soporte Directo");
+      }
+    }
+
+    res.json(list);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/chat/:channelId', (req, res) => {
+  if (!db.chats || typeof db.chats !== 'object') db.chats = {};
+  const raw = decodeURIComponent(String(req.params.channelId || '')).trim();
+  const slug = raw.toLowerCase().replace(/\s+/g, '-');
+  if (Array.isArray(db.chats[raw]) && db.chats[raw].length > 0) return res.json(db.chats[raw]);
+  if (Array.isArray(db.chats[slug]) && db.chats[slug].length > 0) return res.json(db.chats[slug]);
+  // Buscar coincidencia insensible a mayúsculas o guiones en db.chats
+  const keyMatch = Object.keys(db.chats).find(k => k.toLowerCase() === raw.toLowerCase() || k.toLowerCase() === slug);
+  if (keyMatch && Array.isArray(db.chats[keyMatch])) return res.json(db.chats[keyMatch]);
+  res.json(Array.isArray(db.chats[raw]) ? db.chats[raw] : []);
+});
+
+
+app.post("/api/chat/:channelId/close", (req, res) => {
+  try {
+    if (!db.chats || typeof db.chats !== "object") db.chats = {};
+    const raw = decodeURIComponent(String(req.params.channelId || "")).trim();
+    const slug = raw.toLowerCase().replace(/\s+/g, "-");
+    const hora = new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
+    const closedMsg = [{
+      sender: "system",
+      senderName: "Sistema",
+      role: "system",
+      closed: true,
+      text: "🔒 Chat finalizado",
+      time: hora
+    }];
+    db.chats[raw] = closedMsg;
+    db.chats[slug] = closedMsg;
+    if (typeof saveDb === "function") saveDb();
+    res.json({ ok: true, messages: closedMsg });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/chat/:channelId", (req, res) => {
+  try {
+    if (!db.chats || typeof db.chats !== 'object') db.chats = {};
+    const ch = String(req.params.channelId);
+    const { sender, senderName, text } = req.body || {};
+    if (!text || !String(text).trim()) {
+      return res.status(400).json({ ok: false, error: 'Mensaje vacío' });
+    }
+    if (!Array.isArray(db.chats[ch])) db.chats[ch] = [];
+
+    const nowTime = new Date().toLocaleTimeString('es-CO', {
+      timeZone: 'America/Bogota',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+
+    const msg = {
+      id: Date.now(),
+      sender: sender || 'owner',
+      senderName: senderName || (sender === 'owner' ? 'Gerencia ¡Ya voy!' : 'Aliado'),
+      text: String(text).trim(),
+      time: nowTime
+    };
+
+    db.chats[ch].push(msg);
+    saveDb(db);
+    res.json({ ok: true, message: msg, messages: db.chats[ch] });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+app.listen(PORT, '0.0.0.0', () => {
+  saveDb(db);
+  startTelegramPolling();
+  console.log(`Orejeas volando 🐇 en http://0.0.0.0:${PORT}`);
+});
+
+
+
+
+// --- LIMPIEZA REAL DE ORDENES EN SERVIDOR ---
+app.post("/api/orders/clear-test", (req, res) => {
+  try {
+    if (Array.isArray(globalThis.orders)) globalThis.orders.length = 0;
+    if (Array.isArray(globalThis.pedidos)) globalThis.pedidos.length = 0;
+    if (Array.isArray(globalThis.deliveries)) globalThis.deliveries.length = 0;
+    return res.json({ ok: true, cleared: true });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: String(err) });
+  }
+});
+
+app.delete("/api/orders/:id", (req, res) => {
+  const id = String(req.params.id || "");
+  for (const arr of [globalThis.orders, globalThis.pedidos, globalThis.deliveries]) {
+    if (Array.isArray(arr)) {
+      const idx = arr.findIndex((o) => String(o?.id ?? o?.orderId ?? o?.codigo ?? "") === id);
+      if (idx !== -1) arr.splice(idx, 1);
+    }
+  }
+  return res.json({ ok: true, deletedId: id });
+});
+// --- FIN LIMPIEZA REAL DE ORDENES ---
+
+
+// --- CHAT SOPORTE SINCRONIZADO TIENDA <-> GERENCIA ---
+globalThis.supportChatMessages = globalThis.supportChatMessages || [];
+
+app.get("/api/support-chat", (req, res) => {
+  const store = String(req.query.store || "").trim();
+  const list = store
+    ? globalThis.supportChatMessages.filter((m) => m.store.toLowerCase() === store.toLowerCase())
+    : globalThis.supportChatMessages;
+  return res.json({ ok: true, messages: list });
+});
+
+app.post("/api/support-chat", (req, res) => {
+  const { store, sender, role, text } = req.body || {};
+  const cleanText = String(text || "").trim();
+  const cleanStore = String(store || "Tienda General").trim();
+  if (!cleanText) return res.status(400).json({ ok: false, error: "Mensaje vacío" });
+
+  const msg = {
+    id: Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+    store: cleanStore,
+    sender: String(sender || cleanStore).trim(),
+    role: String(role || "tienda").trim(),
+    text: cleanText,
+    time: new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })
+  };
+  globalThis.supportChatMessages.push(msg);
+  if (globalThis.supportChatMessages.length > 300) globalThis.supportChatMessages.shift();
+  return res.json({ ok: true, message: msg });
+});
+// --- FIN CHAT SOPORTE ---
+
+
+// --- BLINDAJE 500 EN /api/chat/channels Y /api/chat/:channelId ---
+app.get("/api/chat/channels", (req, res) => {
+  try {
+    const safeDb = (typeof db === "object" && db) ? db : {};
+    const storesObj = (typeof safeDb.stores === "object" && safeDb.stores) ? safeDb.stores : {};
+    const couriersArr = Array.isArray(safeDb.couriers) ? safeDb.couriers : [];
+    const chatsObj = (typeof safeDb.chats === "object" && safeDb.chats) ? safeDb.chats : {};
+
+    const list = [];
+    const seen = new Set();
+
+    for (const [id, st] of Object.entries(storesObj)) {
+      const rawName = (st && (st.name || st.storeName)) || String(id || "");
+      const slugName = rawName.trim().toLowerCase().replace(/\s+/g, "-");
+      const chId = (chatsObj[slugName] && chatsObj[slugName].length > 0) ? slugName : String(id || slugName || "tienda-ferre");
+      if (seen.has(chId)) continue;
+      seen.add(chId);
+      const msgs = Array.isArray(chatsObj[chId]) ? chatsObj[chId] : [];
+      const last = msgs[msgs.length - 1];
+      list.push({
+        id: chId,
+        name: (st && (st.name || st.storeName)) || chId,
+        nombre: (st && (st.name || st.storeName)) || chId,
+        zona: "Comercio Aliado · Soporte Directo",
+        role: "tienda",
+        lastMessage: last ? String(last.text || "") : "Canal activo",
+        lastTime: last ? String(last.time || "") : ""
+      });
+    }
+
+    for (const c of couriersArr) {
+      const chId = "domi-" + String(c?.cedula || c?.id || Math.random().toString(36).slice(2, 6));
+      if (seen.has(chId)) continue;
+      seen.add(chId);
+      const msgs = Array.isArray(chatsObj[chId]) ? chatsObj[chId] : [];
+      const last = msgs[msgs.length - 1];
+      list.push({
+        id: chId,
+        name: (c && c.name) || "Domiciliario",
+        role: "domiciliario",
+        nombre: (c && (c.nombre || c.name)) || chId,
+        zona: "Domiciliario · En Turno",
+        lastMessage: last ? String(last.text || "") : "En turno",
+        lastTime: last ? String(last.time || "") : ""
+      });
+    }
+
+    if (list.length === 0) {
+      list.push({
+        id: "tienda-ferre",
+        name: "Tienda Ferre",
+        role: "tienda",
+        lastMessage: "Canal activo con Tienda Ferre.",
+        lastTime: ""
+      });
+    }
+
+    return res.json({ ok: true, channels: list });
+  } catch (err) {
+    return res.json({
+      ok: true,
+      channels: [{ id: "tienda-ferre", name: "Tienda Ferre", role: "tienda", lastMessage: "Canal activo", lastTime: "" }]
+    });
+  }
+});
+
+app.get("/api/chat/:channelId", (req, res) => {
+  try {
+    if (typeof db !== "object" || !db) return res.json([]);
+    if (!db.chats || typeof db.chats !== "object") db.chats = {};
+    const ch = String(req.params.channelId || "tienda-ferre");
+    const arr = Array.isArray(db.chats[ch]) ? db.chats[ch] : [];
+    return res.json(arr);
+  } catch (_) {
+    return res.json([]);
+  }
+});
+
+app.post("/api/chat/:channelId", (req, res) => {
+  try {
+    if (typeof db !== "object" || !db) return res.status(500).json({ ok: false, error: "DB no inicializada" });
+    if (!db.chats || typeof db.chats !== "object") db.chats = {};
+    const ch = String(req.params.channelId || "tienda-ferre");
+    const { sender, senderName, text } = req.body || {};
+    const cleanText = String(text || "").trim();
+    if (!cleanText) return res.status(400).json({ ok: false, error: "Mensaje vacío" });
+    if (!Array.isArray(db.chats[ch])) db.chats[ch] = [];
+
+    const msg = {
+      id: Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+      sender: String(sender || "gerencia"),
+      senderName: String(senderName || "Gerencia"),
+      text: cleanText,
+      time: new Date().toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "2-digit", minute: "2-digit" })
+    };
+    db.chats[ch].push(msg);
+    if (typeof saveDb === "function") {
+      try { saveDb(db); } catch (_) {}
+    }
+    return res.json({ ok: true, message: msg, messages: db.chats[ch] });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: String(err?.message || err) });
+  }
+});
+// --- FIN BLINDAJE CHAT ---
+
+

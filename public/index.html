@@ -1764,3 +1764,43 @@ setInterval(() => {
   });
 }, 800);
 </script>
+
+
+<script>
+(function () {
+  if (window.__yavoyChatAvatarsStoreV1) return;
+  window.__yavoyChatAvatarsStoreV1 = true;
+
+  function applyStoreAvatars() {
+    const boxes = document.querySelectorAll("#chatMessages, #storeChatMessages, .chat-messages");
+    boxes.forEach(box => {
+      Array.from(box.children).forEach(bubble => {
+        if (bubble.dataset.hasAvatar || bubble.classList.contains("yv-store-row")) return;
+        const txt = bubble.textContent || "";
+        if (txt.includes("Chat finalizado")) return;
+
+        const isGerencia = /gerencia|admin|¡ya voy!/i.test(txt);
+        bubble.dataset.hasAvatar = "1";
+
+        const row = document.createElement("div");
+        row.className = "yv-store-row";
+        row.style.cssText = "display:flex;align-items:flex-end;gap:7px;margin:4px 0;" + (isGerencia ? "flex-direction:row;" : "flex-direction:row-reverse;");
+
+        const av = document.createElement("div");
+        av.style.cssText = "width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex-shrink:0;" +
+          (isGerencia
+            ? "background:#16a34a;color:#fff;border:1.5px solid #86efac;"
+            : "background:#1e293b;color:#38bdf8;border:1.5px solid rgba(56,189,248,0.5);");
+        av.textContent = isGerencia ? "🐰" : "🏪";
+
+        bubble.style.margin = "0";
+        bubble.parentNode.insertBefore(row, bubble);
+        row.appendChild(av);
+        row.appendChild(bubble);
+      });
+    });
+  }
+
+  setInterval(applyStoreAvatars, 450);
+})();
+</script>

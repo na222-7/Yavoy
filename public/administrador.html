@@ -1317,13 +1317,7 @@
       }
     }
 
-    let pedidos = [
-      { id: '4028', tienda: 'Burger Express', barrio: 'Centro', tarifa: 5000, km: '2.4 km', pago: 'Efectivo', estado: 'pending', repartidor: null, codigo: '814' },
-      { id: '4029', tienda: 'Pizzería Napoli', barrio: 'Pinares', tarifa: 5500, km: '3.1 km', pago: 'Llave', estado: 'pending', repartidor: null, codigo: '392' },
-      { id: '4024', tienda: 'Pollos El Rey', barrio: 'Turín', tarifa: 4500, km: '1.8 km', pago: 'Efectivo', estado: 'pickup', repartidor: 'Juan P.', codigo: '507' },
-      { id: '4018', tienda: 'Shawarma Ya', barrio: '30 de Agosto', tarifa: 6000, km: '2.9 km', pago: 'Llave', estado: 'route', repartidor: 'Mateo G.', codigo: '910' },
-      { id: '4005', tienda: 'Tacos & Grill', barrio: 'Cuba', tarifa: 5000, km: '2.2 km', pago: 'Efectivo', estado: 'done', repartidor: 'Andrés R.', codigo: '124' }
-    ];
+    let pedidos = [];
 
     const domiciliarios = [
       { nombre: 'Andrés R.', zona: 'Disponible · Centro', estado: 'Libre', clase: 'badge-green', entregas: 6, efectivo: 30000 },
@@ -1333,32 +1327,13 @@
     ];
 
     var tiendasSoporte = window.tiendasSoporte = [
-      { nombre: 'Burger Express', zona: 'Centro · Soporte Despacho', telefono: '3001112233' },
-      { nombre: 'Pizzería Napoli', zona: 'Pinares · Soporte Despacho', telefono: '3004445566' },
-      { nombre: 'Pollos El Rey', zona: 'Turín · Soporte Despacho', telefono: '3005556677' },
-      { nombre: 'Shawarma Ya', zona: '30 de Agosto · Soporte Despacho', telefono: '3006667788' },
-      { nombre: 'Tacos & Grill', zona: 'Cuba · Soporte Despacho', telefono: '3008889900' }
+      { nombre: 'Tienda Ferre', zona: 'Comercio Aliado · Soporte Directo', telefono: '' }
     ];
 
     var tiendaChatActiva = window.tiendaChatActiva = tiendasSoporte[0].nombre; if (typeof window.forzarSyncChat === "function") window.forzarSyncChat();
 
     var historialSoporte = window.historialSoporte = {
-      'Burger Express': [
-        { sender: 'store', text: 'Pedido #4028 listo para recoger en punto.', time: '01:32 a. m.' },
-        { sender: 'owner', text: 'Asignamos domiciliario enseguida.', time: '01:33 a. m.' }
-      ],
-      'Pizzería Napoli': [
-        { sender: 'store', text: '¿Confirmamos código del pedido #4029?', time: '01:35 a. m.' }
-      ],
-      'Pollos El Rey': [
-        { sender: 'store', text: 'Juan P. ya recogió #4024.', time: '01:38 a. m.' }
-      ],
-      'Shawarma Ya': [
-        { sender: 'store', text: 'Sin novedades en 30 de Agosto.', time: '01:40 a. m.' }
-      ],
-      'Tacos & Grill': [
-        { sender: 'store', text: 'Pedido #4005 entregado.', time: '01:42 a. m.' }
-      ]
+      'Tienda Ferre': []
     };
 
     function asegurarTiendaEnChat(nombreTienda) {

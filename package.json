@@ -5,9 +5,12 @@
         "cors": "^2.8.6",
         "dotenv": "^18.0.10",
         "express": "^5.3.0",
+        "mongoose": "^9.13.4",
+        "node-telegram-bot-api": "^2.5.0",
         "pdfkit": "^0.21.0",
         "pino": "^10.4.0",
         "qrcode-terminal": "^0.12.0",
+        "socket.io": "^4.8.4",
         "telegraf": "^4.16.3"
     },
     "name": "yavoy",
@@ -21,5 +24,13 @@
     "keywords": [],
     "author": "",
     "license": "ISC",
-    "type": "module"
+    "type": "module",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/na222-7/Yavoy.git"
+    },
+    "bugs": {
+        "url": "https://github.com/na222-7/Yavoy/issues"
+    },
+    "homepage": "https://github.com/na222-7/Yavoy#readme"
 }

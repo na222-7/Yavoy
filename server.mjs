@@ -1,4 +1,4 @@
-import express from 'express';
+﻿import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -1458,3 +1458,35 @@ app.delete("/api/orders/:id", (req, res) => {
   return res.json({ ok: true, deletedId: id });
 });
 // --- FIN LIMPIEZA REAL DE ORDENES ---
+
+
+// --- CHAT SOPORTE SINCRONIZADO TIENDA <-> GERENCIA ---
+globalThis.supportChatMessages = globalThis.supportChatMessages || [];
+
+app.get("/api/support-chat", (req, res) => {
+  const store = String(req.query.store || "").trim();
+  const list = store
+    ? globalThis.supportChatMessages.filter((m) => m.store.toLowerCase() === store.toLowerCase())
+    : globalThis.supportChatMessages;
+  return res.json({ ok: true, messages: list });
+});
+
+app.post("/api/support-chat", (req, res) => {
+  const { store, sender, role, text } = req.body || {};
+  const cleanText = String(text || "").trim();
+  const cleanStore = String(store || "Tienda General").trim();
+  if (!cleanText) return res.status(400).json({ ok: false, error: "Mensaje vacío" });
+
+  const msg = {
+    id: Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+    store: cleanStore,
+    sender: String(sender || cleanStore).trim(),
+    role: String(role || "tienda").trim(),
+    text: cleanText,
+    time: new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })
+  };
+  globalThis.supportChatMessages.push(msg);
+  if (globalThis.supportChatMessages.length > 300) globalThis.supportChatMessages.shift();
+  return res.json({ ok: true, message: msg });
+});
+// --- FIN CHAT SOPORTE ---

@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
@@ -14,7 +14,7 @@
       --bg-glass: rgba(22, 28, 40, 0.78);
       --border-subtle: rgba(255, 255, 255, 0.08);
       --border-gold: rgba(212, 175, 55, 0.35);
-      --text-primary: #f8fafc;
+      --text-primary: #111827;
       --text-secondary: #94a3b8;
       --text-muted: #64748b;
       --emerald: #10b981;
@@ -412,7 +412,7 @@
     }
 
     .btn:hover {
-      background: #1f2737;
+      background: #ffffff;
       border-color: rgba(255, 255, 255, 0.2);
     }
 
@@ -627,7 +627,7 @@
         linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
         linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
       background-size: 100% 100%, 24px 24px, 24px 24px;
-      background-color: #080b12;
+      background-color: #ffffff;
       position: relative;
       overflow: hidden;
       border: 1px solid var(--border-subtle);
@@ -642,7 +642,7 @@
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
     }
 
-    .pin-store { background: #1e293b; color: #f8fafc; border: 1px solid rgba(255,255,255,0.15); top: 28%; left: 16%; }
+    .pin-store { background: #ffffff; color: #f8fafc; border: 1px solid rgba(255,255,255,0.15); top: 28%; left: 16%; }
     .pin-rider { background: var(--emerald); color: #03150e; top: 56%; left: 50%; }
     .pin-client { background: var(--gold); color: #090d16; top: 18%; right: 12%; }
 
@@ -1338,5 +1338,83 @@
     cargarPedidos();
     setInterval(updateClock, 30000);
   </script>
+<script>
+(function () {
+  if (window.__yavoyChatBridgeLoaded) return;
+  window.__yavoyChatBridgeLoaded = true;
+
+  const isAdmin = location.pathname.includes("admin");
+
+  function getActiveStoreName() {
+    if (!isAdmin) {
+      const el = document.getElementById("storeHeading") || document.getElementById("storeInfoName");
+      return (el && el.textContent.trim()) || "Tienda Ferre";
+    }
+    const activeCard = document.querySelector(".active, [aria-selected='true']");
+    if (activeCard) {
+      const strong = activeCard.querySelector("strong, h4, .store-name") || activeCard;
+      const line = strong.textContent.trim().split("\n")[0].trim();
+      if (line) return line;
+    }
+    return "Tienda Ferre";
+  }
+
+  async function syncSupportChat() {
+    try {
+      const store = getActiveStoreName();
+      const res = await fetch("/api/support-chat?store=" + encodeURIComponent(store));
+      const data = await res.json();
+      if (!data.ok || !Array.isArray(data.messages)) return;
+
+      const box = isAdmin
+        ? document.querySelector("#adminChatMessages, .chat-messages, [data-chat-box]")
+        : document.querySelector("#storeChatMessages, .chat-body, [data-store-chat]");
+
+      if (!box) return;
+      box.innerHTML = data.messages.map((m) => {
+        const mine = (isAdmin && m.role === "gerencia") || (!isAdmin && m.role === "tienda");
+        return '<div style="margin:6px 0;padding:8px 12px;border-radius:12px;max-width:82%;' +
+          (mine
+            ? 'margin-left:auto;background:#ffffff;color:#07090f;font-weight:600;'
+            : 'margin-right:auto;background:#1e293b;color:#ffffff;border:1px solid rgba(255,255,255,0.2);') +
+          '"><div style="font-size:10px;opacity:0.75;margin-bottom:2px;">' + m.sender + ' · ' + m.time + '</div>' +
+          '<div>' + m.text.replace(/</g, "&lt;") + '</div></div>';
+      }).join("");
+      box.scrollTop = box.scrollHeight;
+    } catch (e) {}
+  }
+
+  document.addEventListener("submit", async (e) => {
+    const form = e.target;
+    const input = form.querySelector("input[placeholder*='Gerencia'], input[placeholder*='mensaje'], input[placeholder*='Escribe'], input[type='text']");
+    if (!input) return;
+    const isChatInput = /gerencia|soporte|escribe|hola/i.test(input.placeholder || "") || form.closest("[class*='chat'], [id*='chat']");
+    if (!isChatInput) return;
+
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = "";
+
+    const store = getActiveStoreName();
+    await fetch("/api/support-chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        store,
+        sender: isAdmin ? "Gerencia" : store,
+        role: isAdmin ? "gerencia" : "tienda",
+        text
+      })
+    });
+    syncSupportChat();
+  }, true);
+
+  setInterval(syncSupportChat, 2000);
+  window.addEventListener("DOMContentLoaded", syncSupportChat);
+})();
+</script>
 </body>
 </html>
+
+

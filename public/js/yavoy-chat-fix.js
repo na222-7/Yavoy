@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   if (location.pathname.includes("administrador")) return;
 
   let actId = "";
@@ -17,8 +17,7 @@
       "#yvChatResetPos { display:none; width:30px; height:30px; border-radius:50%; background:#1e293b; color:#94a3b8; border:1.5px solid rgba(148,163,184,0.45); font-size:14px; font-weight:700; cursor:pointer; align-items:center; justify-content:center; }",
       "#yvChatToggleBtn { background:#111827; color:#fff; border:2px solid #76c800; border-radius:999px; padding:10px 16px; font-weight:700; font-size:13px; cursor:grab; user-select:none; box-shadow:0 6px 18px rgba(0,0,0,0.35); display:inline-flex; align-items:center; gap:7px; }",
       "#yvChatUnreadDot { width:9px; height:9px; border-radius:50%; background:#ef4444; display:none; }"
-    ].join("
-");
+    ].join("\n");
     document.head.appendChild(st);
   }
 
@@ -30,19 +29,14 @@
   }
 
   function getActiveRoleSession() {
-    // Ocultar en splashScreen o loginWrap
     if (isShown("splashScreen") || isShown("loginWrap")) return null;
 
-    // 1. Rol Domiciliario (#domiWrap visible)
     if (isShown("domiWrap")) {
       const ccTxt = (document.getElementById("domiCedulaDisplay")?.textContent || localStorage.getItem("yavoy_domi_cc") || "").replace(/[^0-9]/g, "");
       const nameTxt = (document.getElementById("domiNameDisplay")?.textContent || "").trim();
-      const dId = "domi-" + (ccTxt || "activo");
-      const dName = nameTxt ? "Domi · " + nameTxt : (ccTxt ? "Domi " + ccTxt : "Domiciliario");
-      return { id: dId, name: dName, role: "domi", icon: "🛵", label: "Soporte Domi" };
+      return { id: "domi-" + (ccTxt || "activo"), name: nameTxt ? "Domi · " + nameTxt : (ccTxt ? "Domi " + ccTxt : "Domiciliario"), role: "domi", icon: "🛵", label: "Soporte Domi" };
     }
 
-    // 2. Rol Cliente (#clienteWrap visible)
     if (isShown("clienteWrap")) {
       let cid = localStorage.getItem("yavoy_client_chat_id");
       if (!cid) {
@@ -52,11 +46,10 @@
       return { id: cid, name: cid.replace("cliente-", "Cliente #"), role: "client", icon: "🙋", label: "Soporte Cliente" };
     }
 
-    // 3. Rol Tienda (sesion activa y login oculto)
     try {
       const s = JSON.parse(localStorage.getItem("yavoy_store") || "null");
       if (s && (s.id || s.name)) {
-        const slug = String(s.name || s.id).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+        const slug = String(s.name || s.id).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
         return { id: slug || String(s.id), name: s.name || "Tienda", role: "store", icon: "🏪", label: "Soporte Tienda" };
       }
     } catch (_) {}
@@ -203,68 +196,86 @@
 
       btnRow.appendChild(resetBtn);
       btnRow.appendChild(toggleBtn);
-Usa el código con precaución.
-wrap.appendChild(chatBox);
-wrap.appendChild(btnRow);
-document.body.appendChild(wrap);
-enableDrag(wrap, toggleBtn, resetBtn);
-closeBtn.onclick = (e) => { e.stopPropagation(); setChatOpen(false); };
-frm.onsubmit = async (e) => {
-e.preventDefault();
-if (!inp.value.trim()) return;
-const txt = inp.value.trim();
-inp.value = "";
-await fetch("/api/chat/" + encodeURIComponent(actId), {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ sender: session.role, senderName: name, text: txt })
-});
-run();
-};
-}
-const lblEl = document.getElementById("yvChatBtnLabel");
-if (lblEl) lblEl.textContent = icon + " " + label;
-wrap.style.display = "flex";
-const msgs = await fetch("/api/chat/" + encodeURIComponent(id), { cache: "no-store" }).then(x => x.json()).catch(() => []);
-const listEl = document.getElementById("yvMList");
-if (listEl && Array.isArray(msgs)) {
-if (!isOpen && msgs.length > lastCount && lastCount > 0) {
-const dot = document.getElementById("yvChatUnreadDot");
-if (dot) dot.style.display = "inline-block";
-}
-lastCount = msgs.length;
-const sig = id + ":" + JSON.stringify(msgs);
-if (listEl.dataset.sig !== sig) {
-listEl.dataset.sig = sig;
-if (!msgs.length) {
-listEl.innerHTML = 'Sin mensajes activos. Escribe para iniciar soporte.';
-return;
-}
-listEl.innerHTML = msgs.map(m => {
-const txt = String(m.text || "");
-if (txt.includes("Chat finalizado")) {
-return '' + txt + '';
-}
-const s = String(m.sender || m.senderName || "").toLowerCase();
-const isGer = s.includes("gerencia") || s.includes("admin") || s === "owner" || m.role === "gerencia";
-const av = isGer
-? '🐰'
-: '' + icon + '';
-return '' +
-av +
-'' +
-'' + (m.senderName || (isGer ? 'Gerencia' : name)) + ': ' + txt +
-'' +
-'';
-}).join("");
-listEl.scrollTop = listEl.scrollHeight;
-}
-}
-}
-setInterval(run, 2000);
-if (document.readyState === "loading") {
-window.addEventListener("DOMContentLoaded", run);
-} else {
-run();
-}
+      wrap.appendChild(chatBox);
+      wrap.appendChild(btnRow);
+      document.body.appendChild(wrap);
+
+      enableDrag(wrap, toggleBtn, resetBtn);
+      closeBtn.onclick = (e) => { e.stopPropagation(); setChatOpen(false); };
+      frm.onsubmit = async (e) => {
+        e.preventDefault();
+        if (!inp.value.trim()) return;
+        const txt = inp.value.trim();
+        inp.value = "";
+        await fetch("/api/chat/" + encodeURIComponent(actId), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sender: session.role, senderName: name, text: txt })
+        });
+        run();
+      };
+    }
+
+    const lblEl = document.getElementById("yvChatBtnLabel");
+    if (lblEl) lblEl.textContent = icon + " " + label;
+    wrap.style.display = "flex";
+
+    const msgs = await fetch("/api/chat/" + encodeURIComponent(id), { cache: "no-store" }).then(x => x.json()).catch(() => []);
+    const listEl = document.getElementById("yvMList");
+    if (listEl && Array.isArray(msgs)) {
+      if (!isOpen && msgs.length > lastCount && lastCount > 0) {
+        const dot = document.getElementById("yvChatUnreadDot");
+        if (dot) dot.style.display = "inline-block";
+      }
+      lastCount = msgs.length;
+
+      const sig = id + ":" + JSON.stringify(msgs);
+      if (listEl.dataset.sig !== sig) {
+        listEl.dataset.sig = sig;
+        listEl.innerHTML = "";
+        if (!msgs.length) {
+          const empty = document.createElement("div");
+          empty.style.cssText = "color:#64748b;text-align:center;margin-top:55px;font-size:11.5px;";
+          empty.textContent = "Sin mensajes activos. Escribe para iniciar soporte.";
+          listEl.appendChild(empty);
+          return;
+        }
+        msgs.forEach(m => {
+          const txt = String(m.text || "");
+          if (txt.includes("Chat finalizado")) {
+            const sys = document.createElement("div");
+            sys.style.cssText = "text-align:center;margin:8px auto;padding:4px 12px;border-radius:999px;background:rgba(239,68,68,0.2);border:1px solid rgba(248,113,113,0.45);color:#fca5a5;font-weight:700;font-size:11px;width:fit-content;";
+            sys.textContent = txt;
+            listEl.appendChild(sys);
+            return;
+          }
+          const s = String(m.sender || m.senderName || "").toLowerCase();
+          const isGer = s.includes("gerencia") || s.includes("admin") || s === "owner" || m.role === "gerencia";
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex;align-items:flex-end;gap:6px;margin-bottom:6px;flex-direction:" + (isGer ? "row" : "row-reverse") + ";";
+          const av = document.createElement("div");
+          av.style.cssText = "width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;" + (isGer ? "font-size:13px;background:#16a34a;color:#fff;border:1.5px solid #86efac;" : "font-size:12px;background:#1e293b;color:#38bdf8;border:1.5px solid rgba(56,189,248,0.5);");
+          av.textContent = isGer ? "🐰" : icon;
+          const bub = document.createElement("div");
+          bub.style.cssText = "padding:5px 8px;border-radius:8px;max-width:78%;color:#fff;line-height:1.3;background:" + (isGer ? "#1e293b" : "#14532d") + ";";
+          const auth = document.createElement("b");
+          auth.style.cssText = "font-size:10px;opacity:0.85;";
+          auth.textContent = (m.senderName || (isGer ? "Gerencia" : name)) + ": ";
+          bub.appendChild(auth);
+          bub.appendChild(document.createTextNode(txt));
+          row.appendChild(av);
+          row.appendChild(bub);
+          listEl.appendChild(row);
+        });
+        listEl.scrollTop = listEl.scrollHeight;
+      }
+    }
+  }
+
+  setInterval(run, 2000);
+  if (document.readyState === "loading") {
+    window.addEventListener("DOMContentLoaded", run);
+  } else {
+    run();
+  }
 })();

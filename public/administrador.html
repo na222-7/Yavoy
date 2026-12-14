@@ -1,11 +1,11 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
-    <!-- Icono de la pestaña del navegador (Favicon) -->
+    <!-- Icono de la pestaÃ±a del navegador (Favicon) -->
 <link rel="icon" type="image/png" href="public/img/web.png" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>¡Ya voy! — Panel Gerencial de Operaciones</title>
+  <title>Â¡Ya voy! â€” Panel Gerencial de Operaciones</title>
   <style>
     :root {
       --bg-root: #07090f;
@@ -332,7 +332,7 @@
       box-shadow: var(--shadow-white);
     }
 
-    /* ================= NAVEGACIÓN ================= */
+    /* ================= NAVEGACIÃ“N ================= */
     .subnav {
       background: var(--bg-glass);
       backdrop-filter: blur(10px);
@@ -435,7 +435,7 @@
     .kpi-value.alert { color: var(--amber); }
     .kpi-value.money { color: var(--text-main); font-size: 1.04rem; }
 
-    /* ================= BOTONES CON ANIMACIÓN BLANCA ================= */
+    /* ================= BOTONES CON ANIMACIÃ“N BLANCA ================= */
     .btn {
       padding: 5px 10px;
       border-radius: 7px;
@@ -957,10 +957,10 @@
       <img
         src="/img/owner.jpg"
         onerror="this.onerror=null; this.src='/img/web.png';"
-        alt="Gerencia ¡Ya voy!"
+        alt="Gerencia Â¡Ya voy!"
         class="owner-login-avatar"
       />
-      <div><span class="owner-badge">Panel Gerencial · ¡Ya voy!</span></div>
+      <div><span class="owner-badge">Panel Gerencial Â· Â¡Ya voy!</span></div>
       <h2 class="login-title">Control Ejecutivo de Despacho</h2>
       <p class="login-sub">Ingresa tu clave de acceso para operar el panel</p>
 
@@ -968,7 +968,7 @@
         type="password"
         id="secretWordInput"
         class="secret-input"
-        placeholder="••••••••"
+        placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
         autocomplete="off"
         required
       />
@@ -981,22 +981,22 @@
   <!-- ================= ENCABEZADO ================= -->
   <header class="topbar">
     <div class="brand">
-      <img src="/img/web.png" alt="¡Ya voy!" class="brand-logo" onerror="this.style.display='none'" />
+      <img src="/img/web.png" alt="Â¡Ya voy!" class="brand-logo" onerror="this.style.display='none'" />
       <div class="brand-title">
-        <span>¡Ya voy!</span>
+        <span>Â¡Ya voy!</span>
         <span class="owner-tag">Gerencia</span>
       </div>
     </div>
 
     <div class="status-pill">
       <span class="dot-live"></span>
-      <span id="statusSummary">Operación Activa</span>
+      <span id="statusSummary">OperaciÃ³n Activa</span>
     </div>
 
     <div class="top-actions">
       <span id="clock" style="font-size:0.76rem; color:var(--text-muted); font-weight:700;">--:--</span>
 
-      <div class="owner-chip" title="Sesión gerencial activa">
+      <div class="owner-chip" title="SesiÃ³n gerencial activa">
         <img
           src="/img/owner.jpg"
           onerror="this.onerror=null; this.src='/img/web.png';"
@@ -1005,7 +1005,7 @@
         />
         <div class="owner-chip-info">
           <span class="owner-chip-name">Gerencia</span>
-          <span class="owner-chip-role">Dirección Operativa</span>
+          <span class="owner-chip-role">DirecciÃ³n Operativa</span>
         </div>
       </div>
 
@@ -1014,20 +1014,20 @@
     </div>
   </header>
 
-  <!-- ================= PESTAÑAS ================= -->
+  <!-- ================= PESTAÃ‘AS ================= -->
   <nav class="subnav">
     <button class="nav-tab active" onclick="switchTab('radar', this)">Despacho en Vivo</button>
     <button class="nav-tab" onclick="switchTab('soporte', this)">Chat Soporte Tiendas</button>
     <button class="nav-tab" onclick="switchTab('tiendas', this)">Tiendas Aliadas</button>
     <button class="nav-tab" onclick="switchTab('flota', this)">Domiciliarios</button>
-    <button class="nav-tab" onclick="switchTab('liquidacion', this)">Liquidación</button>
+    <button class="nav-tab" onclick="switchTab('liquidacion', this)">LiquidaciÃ³n</button>
   </nav>
 
   <!-- ================= CONTENIDO PRINCIPAL ================= -->
   <main class="layout">
     <aside class="kpi-sidebar">
       <div class="kpi-card highlight">
-        <div class="kpi-label">Comisión Gerencia (20%)</div>
+        <div class="kpi-label">ComisiÃ³n Gerencia (20%)</div>
         <div class="kpi-value" id="kpiOwnerCut">$0 COP</div>
       </div>
       <div class="kpi-card">
@@ -1052,7 +1052,7 @@
       <!-- VISTA 1: MESA DE DESPACHO LIMPIA -->
       <div id="tab-radar" class="tab-view active">
         <div class="board-header">
-          <h1 class="board-title">Mesa de Despacho · Tienda a Barrio</h1>
+          <h1 class="board-title">Mesa de Despacho Â· Tienda a Barrio</h1>
           <div class="board-controls">
             <button class="btn" onclick="simularNuevoPedido()">Simular Orden</button>
             <button class="btn" onclick="abrirSoporteRapido()">Soporte Tienda</button>
@@ -1071,7 +1071,7 @@
               <input type="text" id="inpBarrio" class="field-input" placeholder="Ej. Centro / Pinares" required />
             </div>
             <div class="field-box">
-              <label for="inpTarifa">Tarifa Envío (COP)</label>
+              <label for="inpTarifa">Tarifa EnvÃ­o (COP)</label>
               <input type="number" id="inpTarifa" class="field-input" value="5000" min="1000" step="500" required />
             </div>
             <div class="field-box">
@@ -1088,7 +1088,7 @@
 
           <div class="console-actions">
             <span style="font-size:0.74rem; color:var(--text-muted); font-weight:700;">
-              Órdenes activas en operación
+              Ã“rdenes activas en operaciÃ³n
             </span>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <span class="badge badge-amber">Pendientes: <strong id="count-pending">0</strong></span>
@@ -1105,10 +1105,10 @@
       <!-- VISTA 2: CHAT GENERAL DE SOPORTE CON TIENDAS -->
       <div id="tab-soporte" class="tab-view">
         <div class="board-header">
-          <h1 class="board-title">Chat General de Soporte · Tiendas Aliadas</h1>
+          <h1 class="board-title">Chat General de Soporte Â· Tiendas Aliadas</h1>
           <div class="board-controls">
-            <button class="btn" onclick="enviarPlantillaSoporte('¿Cómo va la preparación del pedido? Ya tenemos domiciliario disponible.')">Pedir Estado</button>
-            <button class="btn btn-primary" onclick="enviarPlantillaSoporte('Soporte ¡Ya voy!: ruta confirmada hacia el barrio del cliente.')">Confirmar Ruta</button>
+            <button class="btn" onclick="enviarPlantillaSoporte('Â¿CÃ³mo va la preparaciÃ³n del pedido? Ya tenemos domiciliario disponible.')">Pedir Estado</button>
+            <button class="btn btn-primary" onclick="enviarPlantillaSoporte('Soporte Â¡Ya voy!: ruta confirmada hacia el barrio del cliente.')">Confirmar Ruta</button>
             <button type="button" class="btn" style="color:#fca5a5;border-color:rgba(252,165,165,0.4);" onclick="cerrarChatSoporte()">Cerrar Chat</button>
           </div>
         </div>
@@ -1123,7 +1123,7 @@
             <div class="chat-thread-top">
               <div>
                 <strong id="activeStoreChatName" style="font-size:0.86rem;">Burger Express</strong>
-                <div id="activeStoreChatMeta" style="font-size:0.7rem; color:var(--text-soft);">Soporte operativo · Línea activa</div>
+                <div id="activeStoreChatMeta" style="font-size:0.7rem; color:var(--text-soft);">Soporte operativo Â· LÃ­nea activa</div>
               </div>
               <span class="badge badge-green" id="chatBridgeBadge">Canal Listo</span>
             </div>
@@ -1158,7 +1158,7 @@
                 <th>Tienda Aliada</th>
                 <th>Zona</th>
                 <th>Pedidos</th>
-                <th>Facturación</th>
+                <th>FacturaciÃ³n</th>
                 <th>Estado</th>
                 <th>Soporte</th>
               </tr>
@@ -1182,7 +1182,7 @@
                 <th>Estado / Zona</th>
                 <th>Entregas</th>
                 <th>Recaudo</th>
-                <th>Acción</th>
+                <th>AcciÃ³n</th>
               </tr>
             </thead>
             <tbody id="flotaTableBody"></tbody>
@@ -1190,10 +1190,10 @@
         </div>
       </div>
 
-      <!-- VISTA 5: LIQUIDACIÓN -->
+      <!-- VISTA 5: LIQUIDACIÃ“N -->
       <div id="tab-liquidacion" class="tab-view">
         <div class="board-header">
-          <h1 class="board-title">Liquidación de Servicios (20%)</h1>
+          <h1 class="board-title">LiquidaciÃ³n de Servicios (20%)</h1>
           <button class="btn btn-primary" onclick="exportarCorteCSV()">Exportar CSV</button>
         </div>
         <div class="table-card" style="margin-top: 10px;">
@@ -1205,7 +1205,7 @@
                 <th>Barrio</th>
                 <th>Domiciliario</th>
                 <th>Tarifa</th>
-                <th>Comisión (20%)</th>
+                <th>ComisiÃ³n (20%)</th>
               </tr>
             </thead>
             <tbody id="liquidacionTableBody"></tbody>
@@ -1236,7 +1236,7 @@
       </div>
 
       <div class="alert-banner" id="delayAlert">
-        <span>Revisa órdenes pendientes en horas pico.</span>
+        <span>Revisa Ã³rdenes pendientes en horas pico.</span>
         <button class="btn-ghost" style="padding:2px 6px;" onclick="this.parentElement.style.display='none'">x</button>
       </div>
     </aside>
@@ -1245,7 +1245,7 @@
   <script>
      (function () {
     const img = new Image();
-    img.src = "img/web.png"; // En Render/Express, la carpeta 'public' suele ser la raíz (sin escribir 'public/')
+    img.src = "img/web.png"; // En Render/Express, la carpeta 'public' suele ser la raÃ­z (sin escribir 'public/')
     img.onload = function () {
       const size = 128;
       const canvas = document.createElement("canvas");
@@ -1260,7 +1260,7 @@
       ctx.clip();
       ctx.drawImage(img, 0, 0, size, size);
 
-      // CORRECCIÓN: Si no existe la etiqueta del ícono, la crea automáticamente
+      // CORRECCIÃ“N: Si no existe la etiqueta del Ã­cono, la crea automÃ¡ticamente
       let link = document.querySelector("link[rel*='icon']");
       if (!link) {
         link = document.createElement("link");
@@ -1321,14 +1321,14 @@
     let pedidos = [];
 
     const domiciliarios = [
-      { nombre: 'Andrés R.', zona: 'Disponible · Centro', estado: 'Libre', clase: 'badge-green', entregas: 6, efectivo: 30000 },
+      { nombre: 'AndrÃ©s R.', zona: 'Disponible Â· Centro', estado: 'Libre', clase: 'badge-green', entregas: 6, efectivo: 30000 },
       { nombre: 'Juan P.', zona: 'Recogiendo en tienda', estado: 'En Tienda', clase: 'badge-blue', entregas: 4, efectivo: 19500 },
       { nombre: 'Mateo G.', zona: 'En ruta al barrio', estado: 'En Ruta', clase: 'badge-green', entregas: 7, efectivo: 36000 },
       { nombre: 'Carlos M.', zona: 'Pausa de turno', estado: 'Ocupado', clase: 'badge-amber', entregas: 3, efectivo: 14000 }
     ];
 
     var tiendasSoporte = window.tiendasSoporte = [
-      { nombre: 'Tienda Ferre', zona: 'Comercio Aliado · Soporte Directo', telefono: '' }
+      { nombre: 'Tienda Ferre', zona: 'Comercio Aliado Â· Soporte Directo', telefono: '' }
     ];
 
     var tiendaChatActiva = window.tiendaChatActiva = tiendasSoporte[0].nombre; if (typeof window.forzarSyncChat === "function") window.forzarSyncChat();
@@ -1343,7 +1343,7 @@
       if (!existe) {
         tiendasSoporte.push({
           nombre: nombreTienda,
-          zona: 'Comercio Aliado · Soporte Directo',
+          zona: 'Comercio Aliado Â· Soporte Directo',
           telefono: ''
         });
       }
@@ -1387,14 +1387,14 @@
         return `
           <button type="button" class="store-chat-item ${activeClass}" onclick="seleccionarTiendaChat('${t.nombre.replace(/'/g, "\\'")}')">
             <span class="store-chat-name">${t.nombre}</span>
-            <span class="store-chat-sub">${lastMsg.slice(0, 32)}${lastMsg.length > 32 ? '…' : ''}</span>
+            <span class="store-chat-sub">${lastMsg.slice(0, 32)}${lastMsg.length > 32 ? 'â€¦' : ''}</span>
           </button>
         `;
       }).join('');
 
       const infoTienda = tiendasSoporte.find(t => t.nombre === tiendaChatActiva) || {
         nombre: tiendaChatActiva,
-        zona: 'Comercio Aliado · Soporte Directo'
+        zona: 'Comercio Aliado Â· Soporte Directo'
       };
 
       titleEl.textContent = infoTienda.nombre;
@@ -1407,7 +1407,7 @@
         return `
           <div class="msg-bubble ${cls}">
             <div>${m.text}</div>
-            <div class="msg-meta">${author} · ${m.time}</div>
+            <div class="msg-meta">${author} Â· ${m.time}</div>
           </div>
         `;
       }).join('');
@@ -1506,9 +1506,9 @@
             };
           });
         }
-        document.getElementById('statusSummary').textContent = 'Operación Activa · Sincronizado';
+        document.getElementById('statusSummary').textContent = 'OperaciÃ³n Activa Â· Sincronizado';
       } catch (_) {
-        document.getElementById('statusSummary').textContent = 'Operación Activa · Local';
+        document.getElementById('statusSummary').textContent = 'OperaciÃ³n Activa Â· Local';
       } finally {
         clearTimeout(timer);
         renderAll();
@@ -1521,7 +1521,7 @@
 
       if (p.estado === 'pending') {
         p.estado = 'pickup';
-        p.repartidor = p.repartidor || 'Andrés R.';
+        p.repartidor = p.repartidor || 'AndrÃ©s R.';
       } else if (p.estado === 'pickup') {
         p.estado = 'route';
       } else if (p.estado === 'route') {
@@ -1564,8 +1564,8 @@
     }
 
     function simularNuevoPedido() {
-      const tiendas = ['Burger Express', 'Pizzería Napoli', 'Pollos El Rey', 'Shawarma Ya'];
-      const barrios = ['Centro', 'Pinares', 'Turín', '30 de Agosto', 'Cuba'];
+      const tiendas = ['Burger Express', 'PizzerÃ­a Napoli', 'Pollos El Rey', 'Shawarma Ya'];
+      const barrios = ['Centro', 'Pinares', 'TurÃ­n', '30 de Agosto', 'Cuba'];
       const pagos = ['Efectivo', 'Llave'];
 
       pedidos.unshift({
@@ -1613,7 +1613,7 @@
               <strong>#${p.id}</strong>
               <span class="badge ${meta.badge}">${meta.label}</span>
               <strong>${p.tienda}</strong>
-              <span style="color:var(--text-muted);">→ ${p.barrio} (${p.km || 'N/A'})</span>
+              <span style="color:var(--text-muted);">â†’ ${p.barrio} (${p.km || 'N/A'})</span>
               <span style="color:var(--text-soft);">${p.repartidor || p.pago}</span>
               <span class="price-tag">$${Number(p.tarifa || 0).toLocaleString('es-CO')} COP</span>
             </div>
@@ -1646,7 +1646,7 @@
         return `
           <tr>
             <td><strong>${t}</strong></td>
-            <td>Operación Local</td>
+            <td>OperaciÃ³n Local</td>
             <td>${lista.length}</td>
             <td>$${suma.toLocaleString('es-CO')} COP</td>
             <td><span class="badge badge-green">Activa</span></td>
@@ -1763,7 +1763,7 @@
       let added = false;
 
       for (const ch of channels) {
-        if (ch.role === "courier" || ch.type === "courier") continue;
+        // todos los roles
         const nombre = String(ch.name || ch.storeName || ch.title || "").trim();
         if (!nombre) continue;
 
@@ -1877,7 +1877,7 @@ window.cerrarChatSoporte = async function () {
     if (res.ok) {
       const hora = new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
       if (window.historialSoporte) {
-        window.historialSoporte[storeName] = [{ sender: "owner", text: "🔒 Chat finalizado", time: hora }];
+        window.historialSoporte[storeName] = [{ sender: "owner", text: "ðŸ”’ Chat finalizado", time: hora }];
       }
       if (typeof renderSupportChat === "function") renderSupportChat();
       setTimeout(async () => {
@@ -1956,7 +1956,7 @@ window.cerrarChatSoporte = async function () {
       av.style.width = "34px";
       av.style.height = "34px";
       av.style.fontSize = "16px";
-      av.textContent = "🏪";
+      av.textContent = "ðŸª";
       wrap.parentNode.insertBefore(outer, wrap);
       outer.appendChild(av);
       outer.appendChild(wrap);
@@ -1983,7 +1983,7 @@ window.cerrarChatSoporte = async function () {
       row.className = "yv-msg-row " + (isOwner ? "owner" : "store");
       const av = document.createElement("div");
       av.className = "yv-avatar " + (isOwner ? "yv-avatar-owner" : "yv-avatar-store");
-      av.textContent = isOwner ? "🐰" : initial;
+      av.textContent = isOwner ? "ðŸ°" : initial;
 
       bubble.parentNode.insertBefore(row, bubble);
       row.appendChild(av);
@@ -2014,3 +2014,4 @@ window.cerrarChatSoporte = async function () {
   setTimeout(hookRender, 300);
 })();
 </script>
+

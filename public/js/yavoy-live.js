@@ -34,7 +34,7 @@ window.tiendaChatActiva = window.tiendaChatActiva || "";
           canalesChatReales.forEach(c => window.tiendasSoporte.push(c));
         }
         const activoActual = (window.tiendaChatActiva || '').trim().toLowerCase();
-        const existeActivo = canalesChatReales.some(c => (c.nombre || '').trim().toLowerCase() === activoActual);
+        const existeActivo = canalesChatReales.some(c => ((c.nombre || c.name) || '').trim().toLowerCase() === activoActual);
         if ((!activoActual || !existeActivo) && canalesChatReales.length > 0) {
           window.tiendaChatActiva = canalesChatReales[0].nombre;
           if (typeof tiendaChatActiva !== 'undefined') tiendaChatActiva = window.tiendaChatActiva;
@@ -44,7 +44,7 @@ window.tiendaChatActiva = window.tiendaChatActiva || "";
 
       // 3. Cargar mensajes del canal activo y redibujar SOLO si cambiaron
       const activoNombre = (window.tiendaChatActiva || '').trim().toLowerCase();
-      const canalObj = canalesChatReales.find(c => (c.nombre || '').trim().toLowerCase() === activoNombre);
+      const canalObj = canalesChatReales.find(c => ((c.nombre || c.name) || '').trim().toLowerCase() === activoNombre);
       if (canalObj) {
         const resMsgs = await fetch('/api/chat/' + encodeURIComponent(canalObj.id));
         if (resMsgs.ok) {
@@ -81,7 +81,7 @@ window.tiendaChatActiva = window.tiendaChatActiva || "";
     if (!input || !input.value.trim()) return;
 
     const nombreActivo = (typeof tiendaChatActiva !== 'undefined' && tiendaChatActiva ? tiendaChatActiva : (document.querySelector('.chat-item.active, .store-item.active, [data-chat].active')?.textContent || '')).trim().toLowerCase();
-    let canalObj = (canalesChatReales || []).find(c => (c.nombre || '').trim().toLowerCase() === nombreActivo || nombreActivo.includes((c.nombre || '').trim().toLowerCase()));
+    let canalObj = (canalesChatReales || []).find(c => ((c.nombre || c.name) || '').trim().toLowerCase() === nombreActivo || nombreActivo.includes(((c.nombre || c.name) || '').trim().toLowerCase()));
     if (!canalObj && nombreActivo) {
       canalObj = { id: nombreActivo.replace(/\s+/g, '-'), nombre: tiendaChatActiva || nombreActivo };
     }

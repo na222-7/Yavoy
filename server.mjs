@@ -1512,6 +1512,8 @@ app.get("/api/chat/channels", (req, res) => {
       list.push({
         id: chId,
         name: (st && (st.name || st.storeName)) || chId,
+        nombre: (st && (st.name || st.storeName)) || chId,
+        zona: "Comercio Aliado · Soporte Directo",
         role: "tienda",
         lastMessage: last ? String(last.text || "") : "Canal activo",
         lastTime: last ? String(last.time || "") : ""
@@ -1528,6 +1530,8 @@ app.get("/api/chat/channels", (req, res) => {
         id: chId,
         name: (c && c.name) || "Domiciliario",
         role: "domiciliario",
+        nombre: (c && (c.nombre || c.name)) || chId,
+        zona: "Domiciliario · En Turno",
         lastMessage: last ? String(last.text || "") : "En turno",
         lastTime: last ? String(last.time || "") : ""
       });

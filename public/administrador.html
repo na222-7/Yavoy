@@ -1880,6 +1880,11 @@ window.cerrarChatSoporte = async function () {
         window.historialSoporte[storeName] = [{ sender: "owner", text: "🔒 Chat finalizado", time: hora }];
       }
       if (typeof renderSupportChat === "function") renderSupportChat();
+      setTimeout(async () => {
+        await fetch("/api/chat/" + encodeURIComponent(slug), { method: "DELETE" }).catch(() => {});
+        if (window.historialSoporte) window.historialSoporte[storeName] = [];
+        if (typeof renderSupportChat === "function") renderSupportChat();
+      }, 3000);
     }
   } catch (_) {}
 };

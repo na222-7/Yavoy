@@ -40,6 +40,10 @@
         const sig = JSON.stringify(msgs);
         if (listEl.dataset.sig !== sig) {
           listEl.dataset.sig = sig;
+          if (!msgs.length) {
+            listEl.innerHTML = '<div style="color:#64748b;text-align:center;margin-top:48px;font-size:11.5px;">Sin mensajes activos. Escribe para iniciar soporte.</div>';
+            return;
+          }
           listEl.innerHTML = msgs.map(m => {
             const txt = String(m.text || '');
             if (txt.includes('Chat finalizado')) {

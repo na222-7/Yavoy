@@ -1718,8 +1718,59 @@ window.addEventListener("DOMContentLoaded", () => {
   });
 })();
 </script>
+<style>
+  [class*="chat"] [class*="body"],
+  [class*="chat"] [class*="messages"],
+  [class*="chat"] [class*="thread"],
+  [id*="chat"] [id*="messages"],
+  #chatMessages, #adminChatMessages, #storeChatMessages {
+    background-color: #0b101b !important;
+    color: #ffffff !important;
+    min-height: 220px;
+  }
+</style>
+<script>
+(function () {
+  if (window.__yavoyAntiBlankChat) return;
+  window.__yavoyAntiBlankChat = true;
+
+  function getChatArea() {
+    const explicit = document.querySelector("#chatMessages, #adminChatMessages, #storeChatMessages, .chat-messages, .messages-box");
+    if (explicit) return explicit;
+    const inputs = Array.from(document.querySelectorAll("input[type='text'], textarea"));
+    const chatInput = inputs.find((el) => {
+      const r = el.getBoundingClientRect();
+      const ph = (el.placeholder || "").toLowerCase();
+      return r.width > 40 && r.height > 20 && !ph.includes("buscar") && !ph.includes("cédula") && !ph.includes("pin");
+    });
+    if (chatInput && chatInput.parentElement && chatInput.parentElement.parentElement) {
+      const box = chatInput.parentElement.parentElement;
+      const sib = Array.from(box.children).find((el) => el !== chatInput.parentElement && el.clientHeight > 80);
+      if (sib) return sib;
+    }
+    return null;
+  }
+
+  function restoreIfBlank() {
+    const area = getChatArea();
+    if (!area) return;
+    if (area.style.backgroundColor === "white" || area.style.backgroundColor === "rgb(255, 255, 255)") {
+      area.style.backgroundColor = "#0b101b";
+      area.style.color = "#ffffff";
+    }
+  }
+
+  const observer = new MutationObserver(restoreIfBlank);
+  document.addEventListener("DOMContentLoaded", () => {
+    const area = getChatArea();
+    if (area) observer.observe(area, { attributes: true, attributeFilter: ["style", "class"] });
+    restoreIfBlank();
+  });
+})();
+</script>
 </body>
 </html>
+
 
 
 

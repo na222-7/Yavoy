@@ -287,15 +287,21 @@
 })();
 
 
+
+
 ;(function(){
   if (window.__yavoyOneClickChat) return;
   window.__yavoyOneClickChat = true;
-  let downX = 0, downY = 0, downTime = 0;
+  let downX = 0, downY = 0, downTime = 0, blockNextClick = false;
+
   document.addEventListener("pointerdown", function(e){
     const btn = e.target.closest("#yvChatToggleBtn");
     if (!btn) return;
-    downX = e.clientX; downY = e.clientY; downTime = Date.now();
+    downX = e.clientX;
+    downY = e.clientY;
+    downTime = Date.now();
   }, true);
+
   document.addEventListener("pointerup", function(e){
     const btn = e.target.closest("#yvChatToggleBtn");
     if (!btn) return;
@@ -304,11 +310,27 @@
     if (dist < 12 && elapsed < 450) {
       const box = document.getElementById("yvMiniChat");
       if (box) {
+        blockNextClick = true;
+        e.preventDefault();
         e.stopImmediatePropagation();
-        box.classList.toggle("yv-open");
+        const willOpen = !box.classList.contains("yv-open");
+        box.classList.toggle("yv-open", willOpen);
+        box.style.opacity = willOpen ? "1" : "";
+        box.style.visibility = willOpen ? "visible" : "";
+        box.style.pointerEvents = willOpen ? "auto" : "";
         const dot = document.getElementById("yvChatUnreadDot");
-        if (dot && box.classList.contains("yv-open")) dot.style.display = "none";
+        if (dot && willOpen) dot.style.display = "none";
       }
+    }
+  }, true);
+
+  document.addEventListener("click", function(e){
+    if (!blockNextClick) return;
+    const btn = e.target.closest("#yvChatToggleBtn");
+    if (btn) {
+      blockNextClick = false;
+      e.preventDefault();
+      e.stopImmediatePropagation();
     }
   }, true);
 })();

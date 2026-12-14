@@ -108,33 +108,48 @@
     document.head.appendChild(st);
   }
 
-  function getActiveRoleSession() {
-    const loginVisible = document.querySelector("#loginScreen, #landingScreen, .auth-overlay");
-    if (loginVisible && loginVisible.offsetParent !== null && getComputedStyle(loginVisible).display !== "none") {
-      return null;
-    }
+  function isVisible(el) {
+    return el && el.offsetParent !== null && getComputedStyle(el).display !== "none" && getComputedStyle(el).visibility !== "hidden";
+  }
 
-    let id = "", name = "";
+  function getActiveRoleSession() {
+    const landing = document.querySelector("#landingScreen, #roleSelector, #welcomeScreen, .role-select-screen");
+    if (isVisible(landing)) return null;
+
     try {
       const s = JSON.parse(localStorage.getItem("yavoy_store") || "null");
       if (s && (s.id || s.name)) {
-        id = String(s.id || s.name);
-        name = s.name || "Tienda";
+        const slug = String(s.name || s.id).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+        return { id: slug || String(s.id), name: s.name || "Tienda", role: "store", icon: "🏪", label: "Soporte Tienda" };
       }
     } catch (_) {}
 
-    const cc = localStorage.getItem("yavoy_domi_cc");
-    if (!id && cc) {
-      id = "domi-" + cc;
-      name = "Domi " + cc;
+    const domiCc = localStorage.getItem("yavoy_domi_cc") || localStorage.getItem("domi_cc") || sessionStorage.getItem("yavoy_domi_cc");
+    let domiObj = null;
+    try { domiObj = JSON.parse(localStorage.getItem("yavoy_domi") || localStorage.getItem("yavoy_courier") || "null"); } catch (_) {}
+    const domiView = Array.from(document.querySelectorAll("[id*='domi'], [id*='courier'], [id*='repartidor']")).find(el => isVisible(el) && el.clientHeight > 150);
+
+    if (domiCc || domiObj || domiView) {
+      const dName = (domiObj && (domiObj.name || domiObj.nombre)) || (domiCc ? "Domi " + domiCc : "Domiciliario");
+      const dId = "domi-" + String((domiObj && (domiObj.cc || domiObj.id)) || domiCc || "activo").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      return { id: dId, name: "Domi · " + dName, role: "domi", icon: "🛵", label: "Soporte Domi" };
     }
 
-    const roleViewVisible = Array.from(document.querySelectorAll("[id*='store'], [id*='tienda'], [id*='domi'], [class*='dashboard'], [class*='panel']")).some(el => {
-      return el.offsetParent !== null && el.clientHeight > 120;
-    });
+    let clientObj = null;
+    try { clientObj = JSON.parse(localStorage.getItem("yavoy_client") || localStorage.getItem("yavoy_user") || "null"); } catch (_) {}
+    const clientView = Array.from(document.querySelectorAll("[id*='client'], [id*='cliente'], [id*='customer'], [id*='catalog'], [id*='orderClient']")).find(el => isVisible(el) && el.clientHeight > 150);
 
-    if (!id || !roleViewVisible) return null;
-    return { id, name };
+    if (clientObj || clientView) {
+      let cid = localStorage.getItem("yavoy_client_chat_id");
+      if (!cid) {
+        cid = "cliente-" + Math.floor(1000 + Math.random() * 9000);
+        localStorage.setItem("yavoy_client_chat_id", cid);
+      }
+      const cName = (clientObj && (clientObj.name || clientObj.nombre)) || cid.replace("cliente-", "Cliente #");
+      return { id: cid, name: "Cliente · " + cName, role: "client", icon: "🙋", label: "Soporte Cliente" };
+    }
+
+    return null;
   }
 
   function setChatOpen(state) {
@@ -145,7 +160,6 @@
     if (!box || !wrap) return;
 
     if (isOpen) {
-      // Ajustar direccion de despliegue segun en que mitad de la pantalla este el boton
       const rect = wrap.getBoundingClientRect();
       const openDown = rect.top < 240;
       const alignLeft = rect.left < 160;
@@ -173,93 +187,52 @@
   }
 
   function enableDrag(wrap, handleBtn, resetBtn) {
-    let dragging = false;
-    let moved = false;
-    let startX = 0, startY = 0;
-    let origLeft = 0, origTop = 0;
+    let dragging = false, moved = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
 
     function onStart(clientX, clientY) {
-      dragging = true;
-      moved = false;
-      startX = clientX;
-      startY = clientY;
+      dragging = true; moved = false; startX = clientX; startY = clientY;
       const rect = wrap.getBoundingClientRect();
-      origLeft = rect.left;
-      origTop = rect.top;
+      origLeft = rect.left; origTop = rect.top;
       wrap.classList.remove("yv-returning");
     }
 
     function onMove(clientX, clientY) {
       if (!dragging) return;
-      const dx = clientX - startX;
-      const dy = clientY - startY;
-      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
-        moved = true;
-      }
+      const dx = clientX - startX, dy = clientY - startY;
+      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
       if (!moved) return;
 
       const maxLeft = window.innerWidth - wrap.offsetWidth - 8;
       const maxTop = window.innerHeight - wrap.offsetHeight - 8;
-      const nextLeft = Math.max(8, Math.min(maxLeft, origLeft + dx));
-      const nextTop = Math.max(8, Math.min(maxTop, origTop + dy));
-
       wrap.style.right = "auto";
       wrap.style.bottom = "auto";
-      wrap.style.left = nextLeft + "px";
-      wrap.style.top = nextTop + "px";
-
+      wrap.style.left = Math.max(8, Math.min(maxLeft, origLeft + dx)) + "px";
+      wrap.style.top = Math.max(8, Math.min(maxTop, origTop + dy)) + "px";
       if (resetBtn) resetBtn.style.display = "inline-flex";
     }
 
     function onEnd() {
       if (!dragging) return;
       dragging = false;
-      if (!moved) {
-        setChatOpen(!isOpen);
-      }
+      if (!moved) setChatOpen(!isOpen);
     }
 
-    // Mouse
-    handleBtn.addEventListener("mousedown", (e) => {
-      if (e.button !== 0) return;
-      e.preventDefault();
-      onStart(e.clientX, e.clientY);
-    });
+    handleBtn.addEventListener("mousedown", (e) => { if (e.button === 0) { e.preventDefault(); onStart(e.clientX, e.clientY); } });
     window.addEventListener("mousemove", (e) => onMove(e.clientX, e.clientY));
     window.addEventListener("mouseup", onEnd);
 
-    // Touch (celular)
-    handleBtn.addEventListener("touchstart", (e) => {
-      if (!e.touches[0]) return;
-      onStart(e.touches[0].clientX, e.touches[0].clientY);
-    }, { passive: true });
-    window.addEventListener("touchmove", (e) => {
-      if (!dragging || !e.touches[0]) return;
-      onMove(e.touches[0].clientX, e.touches[0].clientY);
-    }, { passive: true });
+    handleBtn.addEventListener("touchstart", (e) => { if (e.touches[0]) onStart(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+    window.addEventListener("touchmove", (e) => { if (dragging && e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
     window.addEventListener("touchend", onEnd);
 
-    // Doble clic devuelve al origen
-    handleBtn.addEventListener("dblclick", (e) => {
-      e.stopPropagation();
-      resetToOrigin(wrap, resetBtn);
-    });
-
-    if (resetBtn) {
-      resetBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        resetToOrigin(wrap, resetBtn);
-      });
-    }
+    handleBtn.addEventListener("dblclick", (e) => { e.stopPropagation(); resetToOrigin(wrap, resetBtn); });
+    if (resetBtn) resetBtn.addEventListener("click", (e) => { e.stopPropagation(); resetToOrigin(wrap, resetBtn); });
   }
 
-  // Cerrar al hacer clic fuera
   document.addEventListener("click", (e) => {
     if (!isOpen) return;
     const wrap = document.getElementById("yvFloatingWrap");
-    if (wrap && !wrap.contains(e.target)) {
-      setChatOpen(false);
-    }
+    if (wrap && !wrap.contains(e.target)) setChatOpen(false);
   });
 
   async function run() {
@@ -272,42 +245,36 @@
       return;
     }
 
-    const { id, name } = session;
+    const { id, name, icon, label } = session;
     actId = id;
 
     if (!wrap) {
       wrap = document.createElement("div");
       wrap.id = "yvFloatingWrap";
-      wrap.innerHTML = `
-        <div id="yvMiniChat">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <span style="font-weight:700;color:#76c800;display:flex;align-items:center;gap:5px;">🐰 Soporte ¡Ya voy!</span>
-            <button id="yvMClose" type="button" style="background:none;border:none;color:#94a3b8;font-size:18px;line-height:1;cursor:pointer;padding:0 4px;">×</button>
-          </div>
-          <div id="yvMList" style="height:175px;overflow-y:auto;background:#0f172a;padding:8px;border-radius:10px;margin-bottom:8px;"></div>
-          <form id="yvMFrm" style="display:flex;gap:5px;">
-            <input id="yvMIn" placeholder="Escribe..." style="flex:1;padding:7px 9px;border-radius:8px;border:none;color:#000;font-size:12px;" />
-            <button type="submit" style="background:#76c800;color:#fff;border:none;border-radius:8px;padding:0 12px;font-weight:700;cursor:pointer;">></button>
-          </form>
-        </div>
-        <div id="yvBtnRow">
-          <button id="yvChatResetPos" type="button" title="Volver al punto de inicio">↺</button>
-          <button id="yvChatToggleBtn" type="button" title="Toca para abrir o arrastra para mover">
-            <span>💬 Soporte</span>
-            <span id="yvChatUnreadDot"></span>
-          </button>
-        </div>
-      `;
-      document.body.appendChild(wrap);
-
-      const toggleBtn = document.getElementById("yvChatToggleBtn");
+      wrap.innerHTML = [
+        '<div id="yvMiniChat">',
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">',
+            '<span style="font-weight:700;color:#76c800;display:flex;align-items:center;gap:5px;">🐰 Soporte ¡Ya voy!</span>',
 Usa el código con precaución.
-const resetBtn = document.getElementById("yvChatResetPos");
-enableDrag(wrap, toggleBtn, resetBtn);
-document.getElementById("yvMClose").onclick = (e) => {
-e.stopPropagation();
-setChatOpen(false);
-};
+'×',
+'',
+'',
+'',
+'',
+'>',
+'',
+'',
+'',
+'↺',
+'',
+'💬 Soporte',
+'',
+'',
+''
+].join("");
+document.body.appendChild(wrap);
+enableDrag(wrap, document.getElementById("yvChatToggleBtn"), document.getElementById("yvChatResetPos"));
+document.getElementById("yvMClose").onclick = (e) => { e.stopPropagation(); setChatOpen(false); };
 document.getElementById("yvMFrm").onsubmit = async (e) => {
 e.preventDefault();
 const inp = document.getElementById("yvMIn");
@@ -317,11 +284,13 @@ inp.value = "";
 await fetch("/api/chat/" + encodeURIComponent(actId), {
 method: "POST",
 headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ sender: "aliado", senderName: name, text: txt })
+body: JSON.stringify({ sender: session.role, senderName: name, text: txt })
 });
 run();
 };
 }
+const lblEl = document.getElementById("yvChatBtnLabel");
+if (lblEl) lblEl.textContent = icon + " " + label;
 wrap.style.display = "flex";
 const msgs = await fetch("/api/chat/" + encodeURIComponent(id), { cache: "no-store" }).then(x => x.json()).catch(() => []);
 const listEl = document.getElementById("yvMList");
@@ -331,7 +300,7 @@ const dot = document.getElementById("yvChatUnreadDot");
 if (dot) dot.style.display = "inline-block";
 }
 lastCount = msgs.length;
-const sig = JSON.stringify(msgs);
+const sig = id + ":" + JSON.stringify(msgs);
 if (listEl.dataset.sig !== sig) {
 listEl.dataset.sig = sig;
 if (!msgs.length) {
@@ -345,10 +314,9 @@ return '' + txt + '';
 }
 const s = String(m.sender || m.senderName || "").toLowerCase();
 const isGer = s.includes("gerencia") || s.includes("admin") || s === "owner" || m.role === "gerencia";
-const roleIcon = id.startsWith("domi-") ? "🛵" : "🏪";
 const av = isGer
 ? '🐰'
-: '' + roleIcon + '';
+: '' + icon + '';
 return '' +
 av +
 '' +

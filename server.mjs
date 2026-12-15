@@ -1355,7 +1355,7 @@ async function openDirectStoreChat(chatId, slug) {
 async function handleAdminWebBridge(chatId, text) {
   const clean = String(text || '').trim();
   const lower = clean.toLowerCase();
-  if (['/chats', 'chats', '/notificaciones', 'notificaciones'].includes(lower)) {
+  if (['/chats', 'chats', '/chat', 'chat', '/abrirchat', 'abrir chat', '/notificaciones', 'notificaciones'].includes(lower)) {
     await showChatsInbox(chatId);
     return null;
   }

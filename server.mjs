@@ -1169,7 +1169,7 @@ DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efe
     return cleanText || null;
   };
   if (yavoyAi) {
-    const modelos = [process.env.GEMINI_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-pro'].filter(Boolean);
+    const modelos = [process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'];
     for (const modelName of [...new Set(modelos)]) {
       try {
         const resp = await yavoyAi.models.generateContent({ model: modelName, contents: `${systemPrompt}\n\nResponde al cliente:` });

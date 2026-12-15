@@ -63,10 +63,11 @@
     activeList.forEach((order, idx) => {
       const angle = (idx * 1.7) + 0.5;
       const offset = 0.0025 * ((idx % 4) + 1);
-      const coords = [DOSQUEBRADAS_POS[0] + Math.cos(angle) * offset, DOSQUEBRADAS_POS[1] + Math.sin(angle) * offset];
-      const marker = new maplibregl.Marker({ color: "#0f172a" })
+      const hasRealGps = typeof order.courierLng === 'number' && typeof order.courierLat === 'number';
+      const coords = hasRealGps ? [order.courierLng, order.courierLat] : [DOSQUEBRADAS_POS[0] + Math.cos(angle) * offset, DOSQUEBRADAS_POS[1] + Math.sin(angle) * offset];
+      const marker = new maplibregl.Marker({ color: hasRealGps ? "#ea580c" : "#0f172a" })
         .setLngLat(coords)
-        .setPopup(new maplibregl.Popup().setHTML(`<strong>${order.orderId}</strong><br>${order.neighborhood}<br>${order.dispatchStatus}`))
+        .setPopup(new maplibregl.Popup().setHTML(`<strong>${order.orderId}</strong><br>${order.neighborhood}<br>${order.dispatchStatus}${hasRealGps ? " · 📡 GPS EN VIVO" : " · 📍 Zona aprox."}`))
         .addTo(liveMap);
       mapMarkers.push(marker);
     });
@@ -107,7 +108,8 @@
       const domisData = await resDomis.json().catch(() => []);
       const sumData = await resSum.json().catch(() => ({}));
       const rawList = (Array.isArray(sumData.deliveries) && sumData.deliveries.length) ? sumData.deliveries : (Array.isArray(domisData) ? domisData : []);
-      allDeliveries = rawList.filter(d => !d.cancelled);
+      const sidLower = String(sid).toLowerCase();
+      allDeliveries = rawList.filter(d => !d.cancelled && (!d.storeId || String(d.storeId).toLowerCase() === sidLower));
 
       const activeOnes = allDeliveries.filter(d => !String(d.dispatchStatus || "").toLowerCase().includes("entregado"));
       const deliveredOnes = allDeliveries.filter(d => String(d.dispatchStatus || "").toLowerCase().includes("entregado"));
@@ -212,5 +214,31 @@
       }
     }, 4000);
   });
-})();
 
+  // Rastreo GPS automático para el Panel Domiciliario
+  let domiGpsWatcher = null;
+  function startDomiGpsTracking() {
+    const domiPanel = document.getElementById("domiWrap");
+    if (!domiPanel || domiPanel.style.display === "none") return;
+    const ccText = document.getElementById("domiCedulaDisplay")?.textContent || "";
+    const cedula = ccText.replace(/\D/g, "");
+    if (!cedula || !navigator.geolocation || domiGpsWatcher !== null) return;
+
+    domiGpsWatcher = navigator.geolocation.watchPosition(
+      (pos) => {
+        fetch("/api/domi/presence", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            cedula,
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude
+          })
+        }).catch(() => {});
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+    );
+  }
+  setInterval(startDomiGpsTracking, 4000);
+})();

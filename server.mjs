@@ -1,5 +1,5 @@
-import mongoose from 'mongoose';
-﻿import { GoogleGenAI } from '@google/genai';
+﻿import mongoose from 'mongoose';
+ï»¿import { GoogleGenAI } from '@google/genai';
 import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
@@ -70,8 +70,8 @@ async function dispatchChannelCode({ email, phone, message, code }) {
       await transporter.sendMail({
         from: process.env.SMTP_FROM || process.env.SMTP_USER,
         to: email,
-        subject: '¡Ya voy! — Código de confirmación',
-        text: `${message}. Código: ${code}`,
+        subject: 'Â¡Ya voy! â€” CÃ³digo de confirmaciÃ³n',
+        text: `${message}. CÃ³digo: ${code}`,
       });
       deliveries.push({ channel: 'email', to: email, sent: true });
     } catch (err) {
@@ -94,7 +94,7 @@ async function dispatchChannelCode({ email, phone, message, code }) {
     }
   }
 
-  const tgSent = await enviarTelegram(`🔐 ${message}\nMedio: ${email || ''} ${normalizePhone(phone || '')}\nCódigo: ${code}`);
+  const tgSent = await enviarTelegram(`ðŸ” ${message}\nMedio: ${email || ''} ${normalizePhone(phone || '')}\nCÃ³digo: ${code}`);
   deliveries.push({ channel: 'telegram', to: TELEGRAM_CHAT_ID, sent: tgSent });
 
   console.log(`[YAVOY CODE] ${message} -> ${code}`, deliveries);
@@ -118,10 +118,10 @@ function defaultDb() {
     clients: [
       {
         id: 'CLI-01',
-        name: 'Laura Gómez',
+        name: 'Laura GÃ³mez',
         email: 'cliente@yavoy.co',
         phone: '3005551122',
-        addr: 'Cra 80 # 13A-40 · Pinares',
+        addr: 'Cra 80 # 13A-40 Â· Pinares',
         passHash: hashSecret('123456'),
         verified: true,
       },
@@ -232,10 +232,10 @@ app.use((req, res, next) => {
 function buildSummaryText(store, shift, eventType = 'RESUMEN') {
   const deliveries = shift?.deliveries || [];
   const lines = [
-    `¡Ya voy! — ${eventType} (${store.name})`,
+    `Â¡Ya voy! â€” ${eventType} (${store.name})`,
     `Fecha: ${shift?.date || new Date().toISOString().slice(0, 10)}`,
     `Estado tienda: ${String(store.status || 'closed').toUpperCase()}`,
-    `Total domicilios del día: ${deliveries.length}`,
+    `Total domicilios del dÃ­a: ${deliveries.length}`,
     '',
     'Detalle uno por uno:',
   ];
@@ -245,7 +245,7 @@ function buildSummaryText(store, shift, eventType = 'RESUMEN') {
   } else {
     deliveries.forEach((d, idx) => {
       lines.push(
-        `${idx + 1}. Pedido ${d.orderId} · ${d.assignedAt} · Barrio: ${d.neighborhood} · Domiciliario: ${d.courierName} · Pedido: ${formatCOP(d.orderTotal)} · Domicilio: ${formatCOP(d.deliveryFee)} · Estado: ${d.dispatchStatus}`
+        `${idx + 1}. Pedido ${d.orderId} Â· ${d.assignedAt} Â· Barrio: ${d.neighborhood} Â· Domiciliario: ${d.courierName} Â· Pedido: ${formatCOP(d.orderTotal)} Â· Domicilio: ${formatCOP(d.deliveryFee)} Â· Estado: ${d.dispatchStatus}`
       );
     });
   }
@@ -300,15 +300,15 @@ app.post('/api/auth/request-otp', async (req, res) => {
   const identifier = cleanEmail || cleanPhone;
 
   if (!identifier) {
-    return res.status(400).json({ ok: false, error: 'Indica correo o celular para enviar el código.' });
+    return res.status(400).json({ ok: false, error: 'Indica correo o celular para enviar el cÃ³digo.' });
   }
 
   if (purpose === 'register') {
     if (role === 'cliente' && db.clients.some((c) => c.email.toLowerCase() === cleanEmail || (cleanPhone && normalizePhone(c.phone) === cleanPhone))) {
-      return res.status(409).json({ ok: false, error: 'Ese correo o celular ya está registrado. Usa otros datos.' });
+      return res.status(409).json({ ok: false, error: 'Ese correo o celular ya estÃ¡ registrado. Usa otros datos.' });
     }
     if (role === 'domiciliario' && cleanPhone && db.couriers.some((d) => normalizePhone(d.phone) === cleanPhone)) {
-      return res.status(409).json({ ok: false, error: 'Ese celular ya está registrado en otro domiciliario.' });
+      return res.status(409).json({ ok: false, error: 'Ese celular ya estÃ¡ registrado en otro domiciliario.' });
     }
   }
 
@@ -320,7 +320,7 @@ app.post('/api/auth/request-otp', async (req, res) => {
   const deliveries = await dispatchChannelCode({
     email: cleanEmail,
     phone: cleanPhone,
-    message: `Código de confirmación (${role} - ${purpose})`,
+    message: `CÃ³digo de confirmaciÃ³n (${role} - ${purpose})`,
     code,
   });
 
@@ -330,8 +330,8 @@ app.post('/api/auth/request-otp', async (req, res) => {
     deliveries,
     devCode: externalSent ? undefined : code,
     message: externalSent
-      ? 'Código enviado a tu medio de contacto.'
-      : `Código generado: ${code} (también enviado a Telegram/consola).`,
+      ? 'CÃ³digo enviado a tu medio de contacto.'
+      : `CÃ³digo generado: ${code} (tambiÃ©n enviado a Telegram/consola).`,
   });
 });
 
@@ -341,20 +341,20 @@ app.post('/api/cliente/register', (req, res) => {
   const cleanPhone = normalizePhone(phone);
 
   if (!name || !cleanEmail || !password) {
-    return res.status(400).json({ ok: false, error: 'Nombre, correo y contraseña son obligatorios.' });
+    return res.status(400).json({ ok: false, error: 'Nombre, correo y contraseÃ±a son obligatorios.' });
   }
 
   if (db.clients.some((c) => c.email.toLowerCase() === cleanEmail)) {
-    return res.status(409).json({ ok: false, error: 'Ese correo ya está registrado. Usa otro correo.' });
+    return res.status(409).json({ ok: false, error: 'Ese correo ya estÃ¡ registrado. Usa otro correo.' });
   }
   if (cleanPhone && db.clients.some((c) => normalizePhone(c.phone) === cleanPhone)) {
-    return res.status(409).json({ ok: false, error: 'Ese celular ya está registrado. Usa otro número.' });
+    return res.status(409).json({ ok: false, error: 'Ese celular ya estÃ¡ registrado. Usa otro nÃºmero.' });
   }
 
   const otpKey = `cliente:register:${cleanEmail}`;
   const rec = db.otps[otpKey];
   if (!rec || rec.code !== String(otp || '').trim() || Date.now() > rec.expiresAt) {
-    return res.status(400).json({ ok: false, error: 'Código de confirmación inválido o vencido.' });
+    return res.status(400).json({ ok: false, error: 'CÃ³digo de confirmaciÃ³n invÃ¡lido o vencido.' });
   }
 
   const client = {
@@ -382,7 +382,7 @@ app.post('/api/cliente/login', (req, res) => {
   const cleanEmail = String(email || '').trim().toLowerCase();
   const client = db.clients.find((c) => c.email.toLowerCase() === cleanEmail);
   if (!client || client.passHash !== hashSecret(password || '')) {
-    return res.status(401).json({ ok: false, error: 'Correo o contraseña incorrectos.' });
+    return res.status(401).json({ ok: false, error: 'Correo o contraseÃ±a incorrectos.' });
   }
   return res.json({
     ok: true,
@@ -394,12 +394,12 @@ app.post('/api/cliente/reset-password', (req, res) => {
   const { email, otp, newPassword } = req.body || {};
   const cleanEmail = String(email || '').trim().toLowerCase();
   if (!cleanEmail || !newPassword || String(newPassword).length < 4) {
-    return res.status(400).json({ ok: false, error: 'Ingresa correo y nueva contraseña (mín. 4 caracteres).' });
+    return res.status(400).json({ ok: false, error: 'Ingresa correo y nueva contraseÃ±a (mÃ­n. 4 caracteres).' });
   }
   const otpKey = `cliente:recover:${cleanEmail}`;
   const rec = db.otps[otpKey];
   if (!rec || rec.code !== String(otp || '').trim() || Date.now() > rec.expiresAt) {
-    return res.status(400).json({ ok: false, error: 'Código OTP inválido o vencido.' });
+    return res.status(400).json({ ok: false, error: 'CÃ³digo OTP invÃ¡lido o vencido.' });
   }
   const client = db.clients.find((c) => c.email.toLowerCase() === cleanEmail);
   if (!client) {
@@ -408,7 +408,7 @@ app.post('/api/cliente/reset-password', (req, res) => {
   client.passHash = hashSecret(newPassword);
   delete db.otps[otpKey];
   saveDb(db);
-  return res.json({ ok: true, message: 'Contraseña actualizada.' });
+  return res.json({ ok: true, message: 'ContraseÃ±a actualizada.' });
 });
 
 app.post('/api/store/register', (req, res) => {
@@ -418,7 +418,7 @@ app.post('/api/store/register', (req, res) => {
   const cleanPin = String(pin || '').trim();
 
   if (!cleanName || !/^\d{4,6}$/.test(cleanPin)) {
-    return res.status(400).json({ ok: false, error: 'Nombre de tienda y PIN numérico (4 a 6 dígitos) son obligatorios.' });
+    return res.status(400).json({ ok: false, error: 'Nombre de tienda y PIN numÃ©rico (4 a 6 dÃ­gitos) son obligatorios.' });
   }
 
   const allStores = Object.values(db.stores || {});
@@ -426,10 +426,10 @@ app.post('/api/store/register', (req, res) => {
     return res.status(409).json({ ok: false, error: 'Ya existe una tienda con ese nombre. Usa otro.' });
   }
   if (allStores.some((s) => String(s.pin || '').trim() === cleanPin)) {
-    return res.status(409).json({ ok: false, error: 'Ese PIN ya está en uso por otra tienda. Elige otro PIN.' });
+    return res.status(409).json({ ok: false, error: 'Ese PIN ya estÃ¡ en uso por otra tienda. Elige otro PIN.' });
   }
   if (cleanPhone && allStores.some((s) => normalizePhone(s.phone) === cleanPhone)) {
-    return res.status(409).json({ ok: false, error: 'Ese celular ya está registrado en otra tienda.' });
+    return res.status(409).json({ ok: false, error: 'Ese celular ya estÃ¡ registrado en otra tienda.' });
   }
 
   const storeId = createId('tienda');
@@ -454,11 +454,11 @@ app.post('/api/domi/login', (req, res) => {
   const { cedula } = req.body || {};
   const cleanCc = String(cedula || '').replace(/\D/g, '');
   if (!/^\d{5,12}$/.test(cleanCc)) {
-    return res.status(400).json({ ok: false, error: 'Ingresa una cédula válida.' });
+    return res.status(400).json({ ok: false, error: 'Ingresa una cÃ©dula vÃ¡lida.' });
   }
   const courier = db.couriers.find((d) => d.cedula === cleanCc);
   if (!courier) {
-    return res.status(404).json({ ok: false, error: 'Esa cédula no está registrada. Usa Registrarme como domi.' });
+    return res.status(404).json({ ok: false, error: 'Esa cÃ©dula no estÃ¡ registrada. Usa Registrarme como domi.' });
   }
   return res.json({ ok: true, courier });
 });
@@ -470,23 +470,23 @@ app.post('/api/domi/register', (req, res) => {
   const cleanPlate = String(plate || '').trim().toUpperCase();
 
   if (!name || !/^\d{5,12}$/.test(cleanCc)) {
-    return res.status(400).json({ ok: false, error: 'Nombre y cédula válida son obligatorios.' });
+    return res.status(400).json({ ok: false, error: 'Nombre y cÃ©dula vÃ¡lida son obligatorios.' });
   }
 
   if (db.couriers.some((d) => d.cedula === cleanCc)) {
-    return res.status(409).json({ ok: false, error: 'Esa cédula ya está registrada. Usa otra cédula.' });
+    return res.status(409).json({ ok: false, error: 'Esa cÃ©dula ya estÃ¡ registrada. Usa otra cÃ©dula.' });
   }
   if (cleanPhone && db.couriers.some((d) => normalizePhone(d.phone) === cleanPhone)) {
-    return res.status(409).json({ ok: false, error: 'Ese celular ya está registrado en otro domiciliario.' });
+    return res.status(409).json({ ok: false, error: 'Ese celular ya estÃ¡ registrado en otro domiciliario.' });
   }
   if (cleanPlate && db.couriers.some((d) => (d.plate || '').toUpperCase() === cleanPlate)) {
-    return res.status(409).json({ ok: false, error: 'Esa placa ya está registrada. Usa otra placa.' });
+    return res.status(409).json({ ok: false, error: 'Esa placa ya estÃ¡ registrada. Usa otra placa.' });
   }
 
   const otpKey = `domiciliario:register:${cleanPhone || cleanCc}`;
   const rec = db.otps[otpKey];
   if (!rec || rec.code !== String(otp || '').trim() || Date.now() > rec.expiresAt) {
-    return res.status(400).json({ ok: false, error: 'Código OTP inválido o vencido.' });
+    return res.status(400).json({ ok: false, error: 'CÃ³digo OTP invÃ¡lido o vencido.' });
   }
 
   const courier = {
@@ -639,7 +639,7 @@ app.get('/api/stores/:storeId/summary', (req, res) => {
       store,
       totalDeliveries: 0,
       deliveries: [],
-      summaryText: `¡Ya voy! — ${store.name}\nTotal domicilios del día: 0\nSin registros aún.`,
+      summaryText: `Â¡Ya voy! â€” ${store.name}\nTotal domicilios del dÃ­a: 0\nSin registros aÃºn.`,
     });
   }
 
@@ -672,12 +672,12 @@ app.get('/api/stores/:storeId/summary.pdf', (req, res) => {
   const doc = new PDFDocument({ margin: 40 });
   doc.pipe(res);
 
-  doc.fontSize(18).fillColor('#00A859').text('¡Ya voy! — Historial de Domicilios', { align: 'left' });
+  doc.fontSize(18).fillColor('#00A859').text('Â¡Ya voy! â€” Historial de Domicilios', { align: 'left' });
   doc.moveDown(0.5);
   doc.fontSize(11).fillColor('#111111').text(`Tienda: ${store.name} (${store.storeId})`);
   doc.text(`Fecha: ${shift?.date || new Date().toISOString().slice(0, 10)}`);
   doc.text(`Estado actual de tienda: ${String(store.status || 'closed').toUpperCase()}`);
-  doc.text(`Total domicilios del día: ${deliveries.length}`);
+  doc.text(`Total domicilios del dÃ­a: ${deliveries.length}`);
   doc.moveDown(1);
 
   if (deliveries.length === 0) {
@@ -739,14 +739,14 @@ function tryAutoAssignCourier(delivery, specificCourier = null) {
   if (!Array.isArray(delivery.auditLog)) delivery.auditLog = [];
   delivery.auditLog.push({
     time: nowStr,
-    role: 'Sistema Automático',
-    detail: 'Asignado automáticamente a ' + candidate.name + ' (CC: ' + candidate.cedula + ') · En ruta'
+    role: 'Sistema AutomÃ¡tico',
+    detail: 'Asignado automÃ¡ticamente a ' + candidate.name + ' (CC: ' + candidate.cedula + ') Â· En ruta'
   });
 
   if (delivery.telegramChatId && typeof sendTelegramMessage === 'function') {
     sendTelegramMessage(
       delivery.telegramChatId,
-      `🛵 *¡Tu pedido ${delivery.orderId} ya está asignado y en ruta!*\n\nRepartidor: *${candidate.name}*\nVehículo: *${candidate.vehicle || 'Moto'} ${candidate.plate ? '(' + candidate.plate + ')' : ''}*\nHora: *${nowStr}*\nPIN de entrega: *${delivery.deliveryPin}*`
+      `ðŸ›µ *Â¡Tu pedido ${delivery.orderId} ya estÃ¡ asignado y en ruta!*\n\nRepartidor: *${candidate.name}*\nVehÃ­culo: *${candidate.vehicle || 'Moto'} ${candidate.plate ? '(' + candidate.plate + ')' : ''}*\nHora: *${nowStr}*\nPIN de entrega: *${delivery.deliveryPin}*`
     ).catch(() => {});
   }
   return true;
@@ -779,7 +779,7 @@ function processOrderLifecycle() {
       if (elapsedSec < 300) {
         // 0 a 5 minutos: Preparacion con contador
         const remMin = Math.ceil((300 - elapsedSec) / 60);
-        nextStatus = `En preparación (${remMin} min)`;
+        nextStatus = `En preparaciÃ³n (${remMin} min)`;
       } else if (elapsedSec < 420) {
         // 5 a 7 minutos (2 min): Proceso de empaque
         nextStatus = 'En proceso de empaque';
@@ -792,7 +792,7 @@ function processOrderLifecycle() {
         }
       } else {
         // Mas de 9 minutos (+2 min buscando sin exito): En cola hasta encontrar domiciliario
-        nextStatus = 'Sé paciente, ya estás en cola';
+        nextStatus = 'SÃ© paciente, ya estÃ¡s en cola';
         if (tryAutoAssignCourier(d)) {
           changed = true;
           continue;
@@ -821,6 +821,7 @@ app.post('/api/domi/presence', (req, res) => {
   }
   courier.online = true;
   courier.lastSeen = getColombiaTimeStr();
+  if (typeof req.body?.lat === 'number' && typeof req.body?.lng === 'number') { courier.lat = req.body.lat; courier.lng = req.body.lng; }
 
   // Buscar pedidos esperando domiciliario (buscando RT o en cola) y asignar uno automaticamente
   let assignedOrder = null;
@@ -839,7 +840,9 @@ app.post('/api/domi/presence', (req, res) => {
   }
 
   saveDb(db);
-  return res.json({ ok: true, courier, assignedOrder, serverTime: getColombiaTimeStr() });
+  return res.json({ ok: true, courier, assignedOrder, serverTime: getColombiaTimeStr(),
+        courierLat: ((db.couriers || []).find(c => String(c.cedula) === String(d.courierId) || String(c.name || '').toLowerCase() === String(d.courierName || '').toLowerCase()) || {}).lat || null,
+        courierLng: ((db.couriers || []).find(c => String(c.cedula) === String(d.courierId) || String(c.name || '').toLowerCase() === String(d.courierName || '').toLowerCase()) || {}).lng || null });
 });
 
 // === YAVOY_CANCEL_HISTORIAL_START ===
@@ -905,7 +908,9 @@ app.get('/api/domicilios', (req, res) => {
         ...d,
         storeId: shift.storeId,
         storeName: store.name || shift.storeId || 'Tienda Yavoy',
-        serverTime: getColombiaTimeStr()
+        serverTime: getColombiaTimeStr(),
+        courierLat: ((db.couriers || []).find(c => String(c.cedula) === String(d.courierId) || String(c.name || '').toLowerCase() === String(d.courierName || '').toLowerCase()) || {}).lat || null,
+        courierLng: ((db.couriers || []).find(c => String(c.cedula) === String(d.courierId) || String(c.name || '').toLowerCase() === String(d.courierName || '').toLowerCase()) || {}).lng || null
       });
     }
   }
@@ -942,7 +947,7 @@ app.post('/api/store-login', (req, res) => {
     }
   }
 
-  return res.status(401).json({ ok: false, error: 'PIN inválido' });
+  return res.status(401).json({ ok: false, error: 'PIN invÃ¡lido' });
 });
 
 /* ==================== FASE 1: BOT CLIENTE + LLAVE / EFECTIVO + DESPACHO ==================== */
@@ -952,14 +957,14 @@ const clientSessions = new Map();
 function formatDraftSummary(session) {
   const d = session.draft;
   return [
-    '📋 *Antes de mandarlo a cocina, rectifiquemos:*',
+    'ðŸ“‹ *Antes de mandarlo a cocina, rectifiquemos:*',
     `- *Productos:* ${d.items || 'Por definir'}`,
-    `- *Dirección:* ${d.address || 'Por definir'}`,
-    `- *Método de pago:* ${d.paymentMethod || 'Por definir'}${d.paymentNotes ? ` (${d.paymentNotes})` : ''}`,
+    `- *DirecciÃ³n:* ${d.address || 'Por definir'}`,
+    `- *MÃ©todo de pago:* ${d.paymentMethod || 'Por definir'}${d.paymentNotes ? ` (${d.paymentNotes})` : ''}`,
     '',
-    `*Código provisional:* ${d.provisionalCode}`,
+    `*CÃ³digo provisional:* ${d.provisionalCode}`,
     '',
-    '¿Confirmamos este pedido para pasarlo a preparación y empaque? Responde *CONFIRMAR* si está todo listo, o escribe *VOLVER* / dime qué quieres cambiar.',
+    'Â¿Confirmamos este pedido para pasarlo a preparaciÃ³n y empaque? Responde *CONFIRMAR* si estÃ¡ todo listo, o escribe *VOLVER* / dime quÃ© quieres cambiar.',
   ].join('\n');
 }
 
@@ -1027,7 +1032,7 @@ function saveConfirmedOrderToSystem(session, tgUser, chatId = null) {
     paymentDisplay: paymentLabel,
     orderTotal: 0,
     deliveryFee: 0,
-    dispatchStatus: 'En preparación (5 min)',
+    dispatchStatus: 'En preparaciÃ³n (5 min)',
     deliveryPin,
   };
 
@@ -1047,10 +1052,10 @@ const adminChatIds = new Set(
 function estimateDeliveryFee(addressText) {
   const a = String(addressText || '').toLowerCase();
   if (!a) return 5000;
-  if (/(dosquebradas|santa monica|santa mónica|pradera|la pradera|valher|los naranjos|bosques de la acuarela|guaduales|milán|milan|playa rica|el progreso)/i.test(a)) return 4000;
-  if (/(frailes|japon|japón|campestre|bade|san diego|molinos|barro blanco|la capilla|santa isabel|boqueron|boquerón)/i.test(a)) return 5000;
-  if (/(pereira|centro|circunvalar|alamos|álamos|pinares|invico|kennedy|boston|providencia|maraya|jardín|jardin)/i.test(a)) return 6500;
-  if (/(cuba|san joaquin|san joaquín|villa verde|el poblado|samaritana|consota|cerritos|belmonte|galicia)/i.test(a)) return 8000;
+  if (/(dosquebradas|santa monica|santa mÃ³nica|pradera|la pradera|valher|los naranjos|bosques de la acuarela|guaduales|milÃ¡n|milan|playa rica|el progreso)/i.test(a)) return 4000;
+  if (/(frailes|japon|japÃ³n|campestre|bade|san diego|molinos|barro blanco|la capilla|santa isabel|boqueron|boquerÃ³n)/i.test(a)) return 5000;
+  if (/(pereira|centro|circunvalar|alamos|Ã¡lamos|pinares|invico|kennedy|boston|providencia|maraya|jardÃ­n|jardin)/i.test(a)) return 6500;
+  if (/(cuba|san joaquin|san joaquÃ­n|villa verde|el poblado|samaritana|consota|cerritos|belmonte|galicia)/i.test(a)) return 8000;
   return 5000;
 }
 
@@ -1074,9 +1079,9 @@ async function analyzePaymentReceiptPhoto(fileId) {
     const base64Data = buf.toString('base64');
 
     const prompt = `Analiza esta imagen enviada como comprobante de pago en Colombia (Nequi, Daviplata, Bancolombia, Llave Bre-B o transferencia).
-Extrae el valor en pesos colombianos (solo dígitos numéricos en amountNumber, ej: 20000), el destinatario/llave y el número de aprobación o referencia.
-Responde ÚNICAMENTE con un JSON válido (sin markdown):
-{"isReceipt":true,"amount":"$20.000","amountNumber":20000,"recipient":"nombre o llave","reference":"ref o aprobación","status":"Aprobada"}
+Extrae el valor en pesos colombianos (solo dÃ­gitos numÃ©ricos en amountNumber, ej: 20000), el destinatario/llave y el nÃºmero de aprobaciÃ³n o referencia.
+Responde ÃšNICAMENTE con un JSON vÃ¡lido (sin markdown):
+{"isReceipt":true,"amount":"$20.000","amountNumber":20000,"recipient":"nombre o llave","reference":"ref o aprobaciÃ³n","status":"Aprobada"}
 Si definitivamente NO es un comprobante de pago (ej. una selfie o paisaje), responde: {"isReceipt":false}`;
 
     // 1. Intentar con OpenAI Vision (gpt-4o-mini) primero por alta velocidad y estabilidad
@@ -1196,15 +1201,15 @@ async function showModMainPanel(chatId) {
     const row = [];
     for (let j = i; j < i + 2 && j < prods.length; j++) {
       const pr = prods[j];
-      const icon = pr.disponible ? '🟢' : '🔴';
+      const icon = pr.disponible ? 'ðŸŸ¢' : 'ðŸ”´';
       row.push({ text: `${icon} ${pr.nombre}`, callback_data: `mod_cat:${pr.id}` });
     }
     rows.push(row);
   }
-  rows.push([{ text: '👥 Ver Roles y Estado', callback_data: 'mod_roles' }]);
+  rows.push([{ text: 'ðŸ‘¥ Ver Roles y Estado', callback_data: 'mod_roles' }]);
   await sendTelegramKeyboard(
     chatId,
-    '🛠️ *PANEL DE CONTROL /MOD — ¡YA VOY!*\n\nToca una categoría para *encender/apagar*, ver sus *variantes* o ponerles *precio* en vivo (el bot de clientes se actualiza al instante):',
+    'ðŸ› ï¸ *PANEL DE CONTROL /MOD â€” Â¡YA VOY!*\n\nToca una categorÃ­a para *encender/apagar*, ver sus *variantes* o ponerles *precio* en vivo (el bot de clientes se actualiza al instante):',
     rows
   );
 }
@@ -1214,20 +1219,20 @@ async function showModCategoryPanel(chatId, prodId) {
   const pr = (menu.productos || []).find(x => x.id === prodId);
   if (!pr) return;
   const rows = [
-    [{ text: pr.disponible ? '🔴 Apagar Categoría completa' : '🟢 Encender Categoría completa', callback_data: `mod_tog_cat:${pr.id}` }]
+    [{ text: pr.disponible ? 'ðŸ”´ Apagar CategorÃ­a completa' : 'ðŸŸ¢ Encender CategorÃ­a completa', callback_data: `mod_tog_cat:${pr.id}` }]
   ];
   (pr.variantes || []).forEach((v, idx) => {
-    const icon = v.disponible ? '🟢' : '🔴';
+    const icon = v.disponible ? 'ðŸŸ¢' : 'ðŸ”´';
     const precioTxt = Number(v.precio || 0) > 0 ? ` ($${Number(v.precio).toLocaleString('es-CO')})` : ' (Sin precio)';
     rows.push([
       { text: `${icon} ${v.nombre}${precioTxt}`, callback_data: `mod_tog_var:${pr.id}:${idx}` },
-      { text: '💲 Precio', callback_data: `mod_price_var:${pr.id}:${idx}` }
+      { text: 'ðŸ’² Precio', callback_data: `mod_price_var:${pr.id}:${idx}` }
     ]);
   });
-  rows.push([{ text: '⬅️ Volver al menú /mod', callback_data: 'mod_home' }]);
+  rows.push([{ text: 'â¬…ï¸ Volver al menÃº /mod', callback_data: 'mod_home' }]);
   await sendTelegramKeyboard(
     chatId,
-    `📦 *Categoría: ${pr.nombre}* (${pr.disponible ? 'ACTIVA 🟢' : 'APAGADA 🔴'})\n\n• Toca una variante para activar/desactivar.\n• Toca *💲 Precio* para fijar su valor en pesos:`,
+    `ðŸ“¦ *CategorÃ­a: ${pr.nombre}* (${pr.disponible ? 'ACTIVA ðŸŸ¢' : 'APAGADA ðŸ”´'})\n\nâ€¢ Toca una variante para activar/desactivar.\nâ€¢ Toca *ðŸ’² Precio* para fijar su valor en pesos:`,
     rows
   );
 }
@@ -1261,14 +1266,14 @@ function getStrictAvailableMenu() {
 
 function formatMenuForChat(menuList) {
   if (!menuList || menuList.length === 0) {
-    return 'En este momento estamos actualizando nuestra carta en cocina, dime qué se te antoja y te confirmo al instante.';
+    return 'En este momento estamos actualizando nuestra carta en cocina, dime quÃ© se te antoja y te confirmo al instante.';
   }
   return menuList.map(item => {
     if (item.variantes && item.variantes.length > 0) {
       const vText = item.variantes.map(v => v.precio > 0 ? `${v.nombre} ($${v.precio.toLocaleString('es-CO')})` : v.nombre).join(', ');
-      return `• *${item.nombre}:* ${vText}`;
+      return `â€¢ *${item.nombre}:* ${vText}`;
     }
-    return item.precioBase > 0 ? `• *${item.nombre}* — $${item.precioBase.toLocaleString('es-CO')} COP` : `• *${item.nombre}*`;
+    return item.precioBase > 0 ? `â€¢ *${item.nombre}* â€” $${item.precioBase.toLocaleString('es-CO')} COP` : `â€¢ *${item.nombre}*`;
   }).join('\n');
 }
 
@@ -1312,24 +1317,24 @@ async function askGeminiAssistant(session, userText) {
   if (session.history.length > 8) session.history = session.history.slice(-8);
   const historyText = session.history.map(h => `${h.role}: ${h.text}`).join('\n');
 
-  const systemPrompt = `Eres el asesor de "¡Ya voy!" en Pereira y Dosquebradas (Colombia).
+  const systemPrompt = `Eres el asesor de "Â¡Ya voy!" en Pereira y Dosquebradas (Colombia).
 Tono y personalidad:
-- Hablas como un anfitrión paisa de Pereira/Dosquebradas: cálido, formal, respetuoso, ágil y natural ("con todo el gusto", "claro que sí", "qué más pues", "de una").
-- JAMÁS muestres rasgos de robot ni uses respuestas frías o mecánicas. Ten memoria y coherencia lógica en todo el chat.
+- Hablas como un anfitriÃ³n paisa de Pereira/Dosquebradas: cÃ¡lido, formal, respetuoso, Ã¡gil y natural ("con todo el gusto", "claro que sÃ­", "quÃ© mÃ¡s pues", "de una").
+- JAMÃS muestres rasgos de robot ni uses respuestas frÃ­as o mecÃ¡nicas. Ten memoria y coherencia lÃ³gica en todo el chat.
 
 REGLAS ESTRICTAS:
-1. SOLO ofrece lo que está en DISPONIBLES HOY. Si algo NO aparece aquí, está AGOTADO: jamás lo ofrezcas ni digas que tenemos de todo.
+1. SOLO ofrece lo que estÃ¡ en DISPONIBLES HOY. Si algo NO aparece aquÃ­, estÃ¡ AGOTADO: jamÃ¡s lo ofrezcas ni digas que tenemos de todo.
 DISPONIBLES HOY:
 ${menuDesc}
-2. Si pide algo agotado, discúlpate amablemente y ofrécele solo lo que SÍ está en DISPONIBLES HOY.
+2. Si pide algo agotado, discÃºlpate amablemente y ofrÃ©cele solo lo que SÃ estÃ¡ en DISPONIBLES HOY.
 3. Calcula SIEMPRE el subtotal de productos + domicilio (Dosquebradas: $4.000-$5.000; Pereira: $6.500-$8.000; actual: $${fee.toLocaleString('es-CO')}) y dale siempre el VALOR TOTAL A PAGAR (Productos + Domicilio = Total).
-4. Solicita con naturalidad: productos disponibles, dirección exacta y barrio en Pereira/Dosquebradas, y pago ("Llave" o "Efectivo" indicando billete para devuelta).
-5. Al tener todo completo y con el TOTAL calculado, presenta el resumen y pide confirmar ("sí", "listo", "confirmar", "de una").
+4. Solicita con naturalidad: productos disponibles, direcciÃ³n exacta y barrio en Pereira/Dosquebradas, y pago ("Llave" o "Efectivo" indicando billete para devuelta).
+5. Al tener todo completo y con el TOTAL calculado, presenta el resumen y pide confirmar ("sÃ­", "listo", "confirmar", "de una").
 
 Estado actual:
 - Productos: ${session.draft.items || 'Pendiente'}
 - Subtotal: $${Number(session.draft.subtotal || 0).toLocaleString('es-CO')}
-- Dirección: ${session.draft.address || 'Pendiente'}
+- DirecciÃ³n: ${session.draft.address || 'Pendiente'}
 - Domicilio: $${fee.toLocaleString('es-CO')}
 - Total: $${(Number(session.draft.subtotal || 0) + fee).toLocaleString('es-CO')}
 - Pago: ${session.draft.paymentMethod || 'Pendiente'} ${session.draft.paymentNotes ? '(' + session.draft.paymentNotes + ')' : ''}
@@ -1337,7 +1342,7 @@ Estado actual:
 Historial:
 ${historyText}
 
-Al final agrega SIEMPRE en una última línea oculta:
+Al final agrega SIEMPRE en una Ãºltima lÃ­nea oculta:
 DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efectivo|","paymentNotes":"...","readyToConfirm":false}`;
 
   const applyParsedJson = (rawReply) => {
@@ -1376,11 +1381,11 @@ DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efe
 async function showFlotaPanel(chatId) {
   const list = Array.isArray(db.couriers) ? db.couriers : [];
   const rows = list.map(r => [{
-    text: `${r.online !== false ? '🟢' : '🔴'} ${r.name} (${r.vehicle || 'Moto'})`,
+    text: `${r.online !== false ? 'ðŸŸ¢' : 'ðŸ”´'} ${r.name} (${r.vehicle || 'Moto'})`,
     callback_data: `flota_tog:${r.id}`
   }]);
-  rows.push([{ text: '⬅️ Volver a /mod', callback_data: 'mod_home' }]);
-  await sendTelegramKeyboard(chatId, '🛵 *CONTROL DE FLOTA (DOMICILIARIOS)*\n\nToca un repartidor para ponerlo en línea o desconectarlo en el panel web:', rows);
+  rows.push([{ text: 'â¬…ï¸ Volver a /mod', callback_data: 'mod_home' }]);
+  await sendTelegramKeyboard(chatId, 'ðŸ›µ *CONTROL DE FLOTA (DOMICILIARIOS)*\n\nToca un repartidor para ponerlo en lÃ­nea o desconectarlo en el panel web:', rows);
 }
 
 
@@ -1390,17 +1395,17 @@ async function showChatsInbox(chatId) {
   const chats = (db && db.chats) || {};
   const slugs = Object.keys(chats);
   if (!slugs.length) {
-    await sendTelegramMessage(chatId, '💬 *Buzón de Soporte Web*\n\nTodavía no hay mensajes de tiendas. Cuando una tienda escriba, te notificaré aquí al instante.');
+    await sendTelegramMessage(chatId, 'ðŸ’¬ *BuzÃ³n de Soporte Web*\n\nTodavÃ­a no hay mensajes de tiendas. Cuando una tienda escriba, te notificarÃ© aquÃ­ al instante.');
     return;
   }
   const rows = slugs.slice(0, 10).map(slug => {
     const msgs = Array.isArray(chats[slug]) ? chats[slug] : [];
     const last = msgs[msgs.length - 1];
     const preview = last ? String(last.text || '').slice(0, 22) : 'Sin mensajes';
-    return [{ text: '💬 ' + slug + ': ' + preview, callback_data: 'open_chat:' + slug }];
+    return [{ text: 'ðŸ’¬ ' + slug + ': ' + preview, callback_data: 'open_chat:' + slug }];
   });
-  rows.push([{ text: '⬅️ Volver a /mod', callback_data: 'mod_home' }]);
-  await sendTelegramKeyboard(chatId, '💬 *NOTIFICACIONES Y CHATS DE TIENDAS*\n\nToca una tienda para abrir la conversación directa:', rows);
+  rows.push([{ text: 'â¬…ï¸ Volver a /mod', callback_data: 'mod_home' }]);
+  await sendTelegramKeyboard(chatId, 'ðŸ’¬ *NOTIFICACIONES Y CHATS DE TIENDAS*\n\nToca una tienda para abrir la conversaciÃ³n directa:', rows);
 }
 
 async function openDirectStoreChat(chatId, slug) {
@@ -1408,14 +1413,14 @@ async function openDirectStoreChat(chatId, slug) {
   const msgs = (db && db.chats && Array.isArray(db.chats[slug])) ? db.chats[slug] : [];
   const recent = msgs.slice(-8);
   const formatted = recent.length > 0
-    ? recent.map(m => (String(m.sender || '').toLowerCase() === 'gerencia' ? '🟢 Gerencia: ' : '🏪 ' + (m.senderName || m.sender || slug) + ': ') + m.text + ' (_' + (m.time || '') + '_)').join('\n')
+    ? recent.map(m => (String(m.sender || '').toLowerCase() === 'gerencia' ? 'ðŸŸ¢ Gerencia: ' : 'ðŸª ' + (m.senderName || m.sender || slug) + ': ') + m.text + ' (_' + (m.time || '') + '_)').join('\n')
     : '_(no hay mensajes anteriores en este canal)_';
   await sendTelegramKeyboard(
     chatId,
-    '💬 *CHAT DIRECTO ACTIVO CON: ' + slug + '*\n\n' + formatted + '\n\n✍️ *Escribe tu mensaje normalmente aquí* (va directo a la web):',
+    'ðŸ’¬ *CHAT DIRECTO ACTIVO CON: ' + slug + '*\n\n' + formatted + '\n\nâœï¸ *Escribe tu mensaje normalmente aquÃ­* (va directo a la web):',
     [[
-      { text: '🔴 Salir sin cerrar', callback_data: 'close_direct_chat' },
-      { text: '🗑️ Finalizar y Limpiar Chat', callback_data: 'finalize_store_chat:' + slug }
+      { text: 'ðŸ”´ Salir sin cerrar', callback_data: 'close_direct_chat' },
+      { text: 'ðŸ—‘ï¸ Finalizar y Limpiar Chat', callback_data: 'finalize_store_chat:' + slug }
     ]]
   );
 }
@@ -1434,20 +1439,20 @@ async function handleAdminWebBridge(chatId, text) {
     await fetch('http://127.0.0.1:' + port + '/api/chat/' + encodeURIComponent(sl) + '/close', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }
     }).catch(() => {});
-    return '🗑️ *Chat finalizado y caché limpiado* para *' + sl + '*.';
+    return 'ðŸ—‘ï¸ *Chat finalizado y cachÃ© limpiado* para *' + sl + '*.';
   }
   if (lower === '/salirchat') {
     activeAdminChatChannel.delete(String(chatId));
-    return '🟢 Saliste del chat directo con la tienda.';
+    return 'ðŸŸ¢ Saliste del chat directo con la tienda.';
   }
   if (activeAdminChatChannel.has(String(chatId)) && !clean.startsWith('/')) {
     const slug = activeAdminChatChannel.get(String(chatId));
     const port = process.env.PORT || 3000;
     await fetch('http://127.0.0.1:' + port + '/api/chat/' + encodeURIComponent(slug), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sender: 'gerencia', senderName: 'Gerencia ¡Ya voy!', text: clean, role: 'gerencia' })
+      body: JSON.stringify({ sender: 'gerencia', senderName: 'Gerencia Â¡Ya voy!', text: clean, role: 'gerencia' })
     }).catch(() => {});
-    return '✅ Enviado a *' + slug + '* (_escribe otro mensaje, /finalizarchat o /salirchat_)';
+    return 'âœ… Enviado a *' + slug + '* (_escribe otro mensaje, /finalizarchat o /salirchat_)';
   }
 
   if (['/kpi', 'kpi', '/resumen', 'resumen'].includes(lower)) {
@@ -1464,7 +1469,7 @@ async function handleAdminWebBridge(chatId, text) {
         ownerCut += Math.round(fee * 0.2);
       }
     }
-    return `📊 *KPIs PANEL /ADMINISTRADOR*\n• Ganancia Dueño (20%): *$${ownerCut.toLocaleString('es-CO')} COP*\n• Dinero movido: *$${money.toLocaleString('es-CO')} COP*\n• Órdenes activas: *${total}*\n• En ruta: *${inRoute}* | Pendientes: *${pending}*`;
+    return `ðŸ“Š *KPIs PANEL /ADMINISTRADOR*\nâ€¢ Ganancia DueÃ±o (20%): *$${ownerCut.toLocaleString('es-CO')} COP*\nâ€¢ Dinero movido: *$${money.toLocaleString('es-CO')} COP*\nâ€¢ Ã“rdenes activas: *${total}*\nâ€¢ En ruta: *${inRoute}* | Pendientes: *${pending}*`;
   }
 
   if (['/flota', 'flota'].includes(lower)) {
@@ -1473,7 +1478,7 @@ async function handleAdminWebBridge(chatId, text) {
   }
   if (lower.startsWith('/despachar')) {
     const parts = clean.replace(/^\/despachar\s*/i, '').split('|').map(s => s.trim());
-    if (parts.length < 2 || !parts[0]) return '⚠️ Uso: `/despachar Tienda Ferre | La Pradera | 5000 | Efectivo`';
+    if (parts.length < 2 || !parts[0]) return 'âš ï¸ Uso: `/despachar Tienda Ferre | La Pradera | 5000 | Efectivo`';
     const [tienda, barrio, tarifaStr = '5000', pago = 'Efectivo'] = parts;
     const fee = Number(String(tarifaStr).replace(/[^\d]/g, '')) || 5000;
     const shiftKeys = Object.keys(db.shifts || {});
@@ -1484,15 +1489,15 @@ async function handleAdminWebBridge(chatId, text) {
     db.shifts[shiftId].deliveries.push({
       orderId, itemsSummary: `Despacho Directo - ${tienda}`, neighborhood: barrio,
       amount: fee, deliveryFee: fee, totalAmount: fee, paymentMethod: pago, paymentDisplay: pago,
-      deliveryPin: pin, dispatchStatus: 'En preparación (5 min)', createdAtMs: Date.now(), courierName: 'Por asignar'
+      deliveryPin: pin, dispatchStatus: 'En preparaciÃ³n (5 min)', createdAtMs: Date.now(), courierName: 'Por asignar'
     });
     saveDb(db);
-    return `✅ *Orden despachada al radar web*\n• Código: *${orderId}*\n• Tienda: *${tienda}*\n• Barrio: *${barrio}*\n• Tarifa: *$${fee.toLocaleString('es-CO')} COP*`;
+    return `âœ… *Orden despachada al radar web*\nâ€¢ CÃ³digo: *${orderId}*\nâ€¢ Tienda: *${tienda}*\nâ€¢ Barrio: *${barrio}*\nâ€¢ Tarifa: *$${fee.toLocaleString('es-CO')} COP*`;
   }
 
   if (lower.startsWith('/cancelar')) {
     const id = clean.replace(/^\/cancelar\s*/i, '').trim();
-    if (!id) return '⚠️ Uso: `/cancelar YVY-123456`';
+    if (!id) return 'âš ï¸ Uso: `/cancelar YVY-123456`';
     let found = null;
     for (const sh of Object.values(db.shifts || {})) {
       for (const d of (sh.deliveries || [])) {
@@ -1501,22 +1506,22 @@ async function handleAdminWebBridge(chatId, text) {
         }
       }
     }
-    if (!found) return `❌ No se encontró el pedido *${id}*.`;
+    if (!found) return `âŒ No se encontrÃ³ el pedido *${id}*.`;
     saveDb(db);
-    if (found.telegramChatId) await sendTelegramMessage(found.telegramChatId, `⚠️ Tu pedido *${found.orderId}* ha sido cancelado por la administración.`);
-    return `🗑️ *Pedido ${found.orderId} cancelado* y eliminado de todas las pantallas web.`;
+    if (found.telegramChatId) await sendTelegramMessage(found.telegramChatId, `âš ï¸ Tu pedido *${found.orderId}* ha sido cancelado por la administraciÃ³n.`);
+    return `ðŸ—‘ï¸ *Pedido ${found.orderId} cancelado* y eliminado de todas las pantallas web.`;
   }
 
   if (lower.startsWith('/soporte')) {
     const parts = clean.replace(/^\/soporte\s*/i, '').split('|').map(s => s.trim());
-    if (parts.length < 2) return '⚠️ Uso: `/soporte tienda-ferre | Ya va el domiciliario en camino`';
+    if (parts.length < 2) return 'âš ï¸ Uso: `/soporte tienda-ferre | Ya va el domiciliario en camino`';
     const [storeSlug, msgText] = parts;
     const port = process.env.PORT || 3000;
     await fetch(`http://127.0.0.1:${port}/api/chat/${encodeURIComponent(storeSlug)}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sender: 'gerencia', senderName: 'Gerencia ¡Ya voy!', text: msgText, role: 'gerencia' })
+      body: JSON.stringify({ sender: 'gerencia', senderName: 'Gerencia Â¡Ya voy!', text: msgText, role: 'gerencia' })
     }).catch(() => {});
-    return `💬 Mensaje enviado al Chat Soporte web de *${storeSlug}*.`;
+    return `ðŸ’¬ Mensaje enviado al Chat Soporte web de *${storeSlug}*.`;
   }
 
   return undefined;
@@ -1532,7 +1537,7 @@ async function handleAdminConversation(chatId, text, tgUser) {
     return null;
   }
 
-  if (lower === '/pedidos' || lower === 'pedidos' || lower === 'ordenes' || lower === 'órdenes') {
+  if (lower === '/pedidos' || lower === 'pedidos' || lower === 'ordenes' || lower === 'Ã³rdenes') {
     const active = [];
     for (const shift of Object.values(db.shifts || {})) {
       for (const d of (shift.deliveries || [])) {
@@ -1557,23 +1562,23 @@ async function handleAdminConversation(chatId, text, tgUser) {
         else totalEfectivo += val;
       }
     }
-    return `*RESUMEN DE CAJA Y OPERACION*\n• Pedidos validos: *${count}*\n• Total Efectivo: *$${totalEfectivo.toLocaleString('es-CO')} COP*\n• Total Llave: *$${totalLlave.toLocaleString('es-CO')} COP*\n• Pagos Llave por aprobar: *${pendingLlaveApprovals.size}*`;
+    return `*RESUMEN DE CAJA Y OPERACION*\nâ€¢ Pedidos validos: *${count}*\nâ€¢ Total Efectivo: *$${totalEfectivo.toLocaleString('es-CO')} COP*\nâ€¢ Total Llave: *$${totalLlave.toLocaleString('es-CO')} COP*\nâ€¢ Pagos Llave por aprobar: *${pendingLlaveApprovals.size}*`;
   }
 
   if (lower === '/repartidores' || lower === 'repartidores' || lower === 'domiciliarios') {
     const list = Array.isArray(db.couriers) ? db.couriers : [];
     if (list.length === 0) return 'No hay repartidores registrados en el sistema.';
-    const lines = list.map(c => `• *${c.name}* (${c.vehicle || 'Moto'}) — ${c.online !== false ? 'En linea' : 'Desconectado'}`);
+    const lines = list.map(c => `â€¢ *${c.name}* (${c.vehicle || 'Moto'}) â€” ${c.online !== false ? 'En linea' : 'Desconectado'}`);
     return `*REPARTIDORES (${list.length}):*\n\n${lines.join('\n')}`;
   }
 
   if (lower === '/variables' || lower === 'variables' || lower === '/estado' || lower === 'estado') {
     const strictMenu = getStrictAvailableMenu();
-    return `*VARIABLES Y ESTADO DEL SISTEMA*\n• Rol actual: *Administrador autorizado*\n• PIN de acceso (/mod): \`${MOD_ACCESS_PIN}\`\n• Motor Gemini: *${process.env.GEMINI_API_KEY ? 'Conectado' : 'Sin clave'}*\n• Motor OpenAI: *${process.env.OPENAI_KEY ? 'Conectado' : 'Sin clave'}*\n• Categorias activas: *${strictMenu.length}*\n• Admins conectados: *${adminChatIds.size}*`;
+    return `*VARIABLES Y ESTADO DEL SISTEMA*\nâ€¢ Rol actual: *Administrador autorizado*\nâ€¢ PIN de acceso (/mod): \`${MOD_ACCESS_PIN}\`\nâ€¢ Motor Gemini: *${process.env.GEMINI_API_KEY ? 'Conectado' : 'Sin clave'}*\nâ€¢ Motor OpenAI: *${process.env.OPENAI_KEY ? 'Conectado' : 'Sin clave'}*\nâ€¢ Categorias activas: *${strictMenu.length}*\nâ€¢ Admins conectados: *${adminChatIds.size}*`;
   }
 
   if (lower === 'comandos' || lower === '/comandos' || lower === '/ayuda' || lower === 'ayuda' || lower === 'hola' || lower === '/start') {
-    return `*PANEL ADMINISTRATIVO — COMANDOS DISPONIBLES*\n\n• \`/mod\` — Panel interactivo de menu, variantes y precios.\n• \`/pedidos\` — Ver ordenes activas en cocina, cola o ruta.\n• \`/cierre\` — Consultar resumen de caja (Efectivo vs. Llave).\n• \`/repartidores\` — Ver estado de los domiciliarios.\n• \`/variables\` — Ver estado de variables, motores IA y PIN.\n• \`/salirmod\` — Cerrar sesion de administrador (volver a modo cliente).\n• /kpi — KPIs del radar web\n• /despachar Tienda | Barrio | Tarifa | Pago — Despacho rapido\n• /cancelar YVY-XXXXXX — Cancelar orden en web\n• /soporte tienda-ferre | mensaje — Chat soporte web\n• /flota — Activar/desactivar domiciliarios`;
+    return `*PANEL ADMINISTRATIVO â€” COMANDOS DISPONIBLES*\n\nâ€¢ \`/mod\` â€” Panel interactivo de menu, variantes y precios.\nâ€¢ \`/pedidos\` â€” Ver ordenes activas en cocina, cola o ruta.\nâ€¢ \`/cierre\` â€” Consultar resumen de caja (Efectivo vs. Llave).\nâ€¢ \`/repartidores\` â€” Ver estado de los domiciliarios.\nâ€¢ \`/variables\` â€” Ver estado de variables, motores IA y PIN.\nâ€¢ \`/salirmod\` â€” Cerrar sesion de administrador (volver a modo cliente).\nâ€¢ /kpi â€” KPIs del radar web\nâ€¢ /despachar Tienda | Barrio | Tarifa | Pago â€” Despacho rapido\nâ€¢ /cancelar YVY-XXXXXX â€” Cancelar orden en web\nâ€¢ /soporte tienda-ferre | mensaje â€” Chat soporte web\nâ€¢ /flota â€” Activar/desactivar domiciliarios`;
   }
 
   return '*Modo Administrador activo.* Escribe `comandos` para ver las opciones de gestion, `/mod` para editar el menu o `/salirmod` para volver al modo cliente.';
@@ -1586,7 +1591,7 @@ async function handleClientConversation(chatId, text, tgUser) {
 
   const activeOrders = getActiveCustomerOrders(chatId);
 
-  if (['/start', 'start', 'hola', 'buenas', 'buenos dias', 'buenos días', 'buenas tardes', 'buenas noches', 'que mas', 'qué más', 'reiniciar', 'cancelar'].includes(lower)) {
+  if (['/start', 'start', 'hola', 'buenas', 'buenos dias', 'buenos dÃ­as', 'buenas tardes', 'buenas noches', 'que mas', 'quÃ© mÃ¡s', 'reiniciar', 'cancelar'].includes(lower)) {
     const fresh = createFreshSession();
     fresh.step = 'items';
     fresh.history = [];
@@ -1594,9 +1599,9 @@ async function handleClientConversation(chatId, text, tgUser) {
     const menuText = formatMenuForChat(getStrictAvailableMenu());
     const nombre = tgUser?.first_name ? ` ${tgUser.first_name}` : '';
     const activeNotice = activeOrders.length > 0
-      ? `\n\n🛵 *Para que lo tengas en cuenta:* Veo que aún tienes activo tu pedido *${activeOrders[0].orderId}* (${activeOrders[0].dispatchStatus || 'En proceso'}). Si deseas hacer otra orden nueva claro que te la despachamos, solo ten presente que iría en otro envío y tendría diferencia en el tiempo de llegada.`
+      ? `\n\nðŸ›µ *Para que lo tengas en cuenta:* Veo que aÃºn tienes activo tu pedido *${activeOrders[0].orderId}* (${activeOrders[0].dispatchStatus || 'En proceso'}). Si deseas hacer otra orden nueva claro que te la despachamos, solo ten presente que irÃ­a en otro envÃ­o y tendrÃ­a diferencia en el tiempo de llegada.`
       : '';
-    const welcomeMsg = `¡Hola${nombre}! Qué más pues, qué gusto saludarte. Bienvenido a *¡Ya voy!* 🤝✨\n\nHoy tenemos recién salido y disponible en nuestra carta:\n${menuText}${activeNotice}\n\nCuéntame, ¿qué se te antoja pedir hoy o a qué barrio de Pereira o Dosquebradas te lo llevamos?`;
+    const welcomeMsg = `Â¡Hola${nombre}! QuÃ© mÃ¡s pues, quÃ© gusto saludarte. Bienvenido a *Â¡Ya voy!* ðŸ¤âœ¨\n\nHoy tenemos reciÃ©n salido y disponible en nuestra carta:\n${menuText}${activeNotice}\n\nCuÃ©ntame, Â¿quÃ© se te antoja pedir hoy o a quÃ© barrio de Pereira o Dosquebradas te lo llevamos?`;
     fresh.history.push({ role: 'Asesor', text: welcomeMsg });
     return welcomeMsg;
   }
@@ -1604,10 +1609,10 @@ async function handleClientConversation(chatId, text, tgUser) {
   if (!session.warnedActiveOrder && activeOrders.length > 0 && !session.draft.items) {
     session.warnedActiveOrder = true;
     const ord = activeOrders[0];
-    const aiCtx = await askGeminiAssistant(session, `${clean} [Nota interna: el cliente tiene activo el pedido ${ord.orderId} en "${ord.dispatchStatus}". Avísale con calidez que aún tiene esa orden pendiente/en ruta y que si desea realizar otro pedido claro que se puede, pero saldría aparte con diferencia en el tiempo de llegada]`);
+    const aiCtx = await askGeminiAssistant(session, `${clean} [Nota interna: el cliente tiene activo el pedido ${ord.orderId} en "${ord.dispatchStatus}". AvÃ­sale con calidez que aÃºn tiene esa orden pendiente/en ruta y que si desea realizar otro pedido claro que se puede, pero saldrÃ­a aparte con diferencia en el tiempo de llegada]`);
     if (aiCtx) return aiCtx;
   }
-  const isConfirmWord = ['confirmar', 'confirmo', 'si', 'sí', 'dale', 'listo', 'ok', 'vale', 'perfecto', 'de una', 'hagale', 'hágale'].includes(lower);
+  const isConfirmWord = ['confirmar', 'confirmo', 'si', 'sÃ­', 'dale', 'listo', 'ok', 'vale', 'perfecto', 'de una', 'hagale', 'hÃ¡gale'].includes(lower);
   if (session.step === 'confirm' && isConfirmWord) {
     const fee = Number(session.draft.deliveryFee || estimateDeliveryFee(session.draft.address));
     const sub = Number(session.draft.subtotal || 0);
@@ -1619,24 +1624,24 @@ async function handleClientConversation(chatId, text, tgUser) {
       session.step = 'awaiting_receipt';
       session.pendingPaymentCode = tempCode;
       pendingLlaveApprovals.set(tempCode, { tempCode, chatId, tgUser, draft: { ...session.draft, deliveryFee: fee, totalAmount: total }, createdAt: getColombiaTimeStr() });
-      await notifyAdminsTelegram(`⏳ *PEDIDO ESPERANDO PAGO LLAVE (${tempCode})*\nCliente: *${tgUser?.first_name || 'Cliente'}*\nPedido: *${session.draft.items}*\nDirección: *${session.draft.address}*\nTotal: *$${total.toLocaleString('es-CO')} COP*\n*(Aún NO pasa a cocina hasta aprobar comprobante)*.`);
-      return `¡De una! Ya tengo tu pedido listo (*${tempCode}*), pero antes de pasarlo a cocina necesitamos confirmar tu transferencia por *Llave / Bre-B*. 📲\n\n• *Pedido:* ${session.draft.items}\n• *Dirección:* ${session.draft.address}\n${sub > 0 ? `• *Subtotal:* $${sub.toLocaleString('es-CO')} COP\n` : ''}• *Domicilio:* $${fee.toLocaleString('es-CO')} COP\n• *Total a transferir:* *$${total.toLocaleString('es-CO')} COP*\n\nPor favor realiza la transferencia y *envíame por aquí mismo la foto del comprobante*. Apenas verifiquemos el ingreso en el banco, pasa directo a cocina. 👨‍🍳🔥`;
+      await notifyAdminsTelegram(`â³ *PEDIDO ESPERANDO PAGO LLAVE (${tempCode})*\nCliente: *${tgUser?.first_name || 'Cliente'}*\nPedido: *${session.draft.items}*\nDirecciÃ³n: *${session.draft.address}*\nTotal: *$${total.toLocaleString('es-CO')} COP*\n*(AÃºn NO pasa a cocina hasta aprobar comprobante)*.`);
+      return `Â¡De una! Ya tengo tu pedido listo (*${tempCode}*), pero antes de pasarlo a cocina necesitamos confirmar tu transferencia por *Llave / Bre-B*. ðŸ“²\n\nâ€¢ *Pedido:* ${session.draft.items}\nâ€¢ *DirecciÃ³n:* ${session.draft.address}\n${sub > 0 ? `â€¢ *Subtotal:* $${sub.toLocaleString('es-CO')} COP\n` : ''}â€¢ *Domicilio:* $${fee.toLocaleString('es-CO')} COP\nâ€¢ *Total a transferir:* *$${total.toLocaleString('es-CO')} COP*\n\nPor favor realiza la transferencia y *envÃ­ame por aquÃ­ mismo la foto del comprobante*. Apenas verifiquemos el ingreso en el banco, pasa directo a cocina. ðŸ‘¨â€ðŸ³ðŸ”¥`;
     }
     const saved = saveConfirmedOrderToSystem(session, tgUser, chatId);
     clientSessions.delete(chatId);
-    if (!saved) return '⚠️ Tuvimos un inconveniente técnico registrando tu orden. Regálame un segundito e intenta confirmar de nuevo.';
-    await notifyAdminsTelegram(`🚨 *NUEVO PEDIDO EN COCINA (EFECTIVO)*\nCódigo: *${saved.orderId}*\nCliente: *${tgUser?.first_name || 'Cliente TG'}*\nPedido: *${saved.itemsSummary}*\nDirección: *${saved.neighborhood}*\nTotal: *$${total.toLocaleString('es-CO')} COP*\nPago: *${saved.paymentDisplay}*\nPIN: *${saved.deliveryPin}*`);
-    return `✅ *¡Listo pues! Tu pedido ya quedó confirmado y pasó directo a cocina (5 min).* 🔥\n\n• *Código:* ${saved.orderId}\n• *Pedido:* ${saved.itemsSummary}\n• *Dirección:* ${saved.neighborhood}\n${sub > 0 ? `• *Subtotal:* $${sub.toLocaleString('es-CO')} COP\n` : ''}• *Domicilio:* $${fee.toLocaleString('es-CO')} COP\n• *Total a pagar en efectivo:* *$${total.toLocaleString('es-CO')} COP*\n• *Pago:* ${saved.paymentDisplay}\n• *PIN de entrega:* ${saved.deliveryPin}\n\nYa mismo empezamos a prepararlo y te aviso por aquí cuando salga el domiciliario. 🛵`;
+    if (!saved) return 'âš ï¸ Tuvimos un inconveniente tÃ©cnico registrando tu orden. RegÃ¡lame un segundito e intenta confirmar de nuevo.';
+    await notifyAdminsTelegram(`ðŸš¨ *NUEVO PEDIDO EN COCINA (EFECTIVO)*\nCÃ³digo: *${saved.orderId}*\nCliente: *${tgUser?.first_name || 'Cliente TG'}*\nPedido: *${saved.itemsSummary}*\nDirecciÃ³n: *${saved.neighborhood}*\nTotal: *$${total.toLocaleString('es-CO')} COP*\nPago: *${saved.paymentDisplay}*\nPIN: *${saved.deliveryPin}*`);
+    return `âœ… *Â¡Listo pues! Tu pedido ya quedÃ³ confirmado y pasÃ³ directo a cocina (5 min).* ðŸ”¥\n\nâ€¢ *CÃ³digo:* ${saved.orderId}\nâ€¢ *Pedido:* ${saved.itemsSummary}\nâ€¢ *DirecciÃ³n:* ${saved.neighborhood}\n${sub > 0 ? `â€¢ *Subtotal:* $${sub.toLocaleString('es-CO')} COP\n` : ''}â€¢ *Domicilio:* $${fee.toLocaleString('es-CO')} COP\nâ€¢ *Total a pagar en efectivo:* *$${total.toLocaleString('es-CO')} COP*\nâ€¢ *Pago:* ${saved.paymentDisplay}\nâ€¢ *PIN de entrega:* ${saved.deliveryPin}\n\nYa mismo empezamos a prepararlo y te aviso por aquÃ­ cuando salga el domiciliario. ðŸ›µ`;
   }
 
   if (session.step === 'awaiting_receipt') {
-    return 'Estoy pendiente de la *foto o captura de tu comprobante de Llave* para confirmar el ingreso con el banco y mandar tu pedido a cocina de una vez. 📲';
+    return 'Estoy pendiente de la *foto o captura de tu comprobante de Llave* para confirmar el ingreso con el banco y mandar tu pedido a cocina de una vez. ðŸ“²';
   }
 
   const aiReply = await askGeminiAssistant(session, clean);
   if (aiReply) return aiReply;
 
-  return `¡Con todo el gusto! Hoy tenemos disponible:\n\n${formatMenuForChat(getStrictAvailableMenu())}\n\nCuéntame qué deseas pedir y a qué dirección de Pereira o Dosquebradas te lo enviamos. 😊`;
+  return `Â¡Con todo el gusto! Hoy tenemos disponible:\n\n${formatMenuForChat(getStrictAvailableMenu())}\n\nCuÃ©ntame quÃ© deseas pedir y a quÃ© direcciÃ³n de Pereira o Dosquebradas te lo enviamos. ðŸ˜Š`;
 }
 
 let telegramOffset = 0;
@@ -1720,7 +1725,7 @@ async function startTelegramPolling() {
           }
           if (cbData === 'close_direct_chat') {
             activeAdminChatChannel.delete(String(adminId));
-            await sendTelegramMessage(adminId, '🟢 Saliste del chat directo. Ya puedes usar tus comandos normales.');
+            await sendTelegramMessage(adminId, 'ðŸŸ¢ Saliste del chat directo. Ya puedes usar tus comandos normales.');
             continue;
           }
           if (cbData.startsWith('finalize_store_chat:')) {
@@ -1730,7 +1735,7 @@ async function startTelegramPolling() {
             await fetch('http://127.0.0.1:' + port + '/api/chat/' + encodeURIComponent(sl) + '/close', {
               method: 'POST', headers: { 'Content-Type': 'application/json' }
             }).catch(() => {});
-            await sendTelegramMessage(adminId, '🗑️ *Chat finalizado y caché limpiado* para *' + sl + '* (sincronizado con la web).');
+            await sendTelegramMessage(adminId, 'ðŸ—‘ï¸ *Chat finalizado y cachÃ© limpiado* para *' + sl + '* (sincronizado con la web).');
             continue;
           }
           if (cbData === 'mod_home') {
@@ -1768,7 +1773,7 @@ async function startTelegramPolling() {
             const pr = (menu.productos || []).find(x => x.id === pid);
             if (pr && pr.variantes && pr.variantes[idx]) {
               modPendingPriceEdit.set(String(adminId), { prodId: pid, varIdx: idx });
-              await sendTelegramMessage(adminId, `💲 Escribe ahora el nuevo precio en pesos para *${pr.nombre} - ${pr.variantes[idx].nombre}* (ej: \`16000\`):`);
+              await sendTelegramMessage(adminId, `ðŸ’² Escribe ahora el nuevo precio en pesos para *${pr.nombre} - ${pr.variantes[idx].nombre}* (ej: \`16000\`):`);
             }
             continue;
           }
@@ -1776,36 +1781,36 @@ async function startTelegramPolling() {
             const st = loadRolesState();
             const activeCount = getActiveCustomerOrders('').length;
             const summary = [
-              '👥 *ESTADO DE ROLES Y OPERACIÓN*',
-              `• Chats con rol asignado: *${(st.rolPorChat || []).length}*`,
-              `• Perfiles registrados: *${(st.perfilesAcceso || []).length}*`,
-              `• Solicitudes pendientes: *${(st.solicitudesPendientes || []).length}*`,
-              `• Cambios registrados: *${(st.historialCambios || []).length}*`,
-              `• Admins recibiendo alertas: *${adminChatIds.size}*`
+              'ðŸ‘¥ *ESTADO DE ROLES Y OPERACIÃ“N*',
+              `â€¢ Chats con rol asignado: *${(st.rolPorChat || []).length}*`,
+              `â€¢ Perfiles registrados: *${(st.perfilesAcceso || []).length}*`,
+              `â€¢ Solicitudes pendientes: *${(st.solicitudesPendientes || []).length}*`,
+              `â€¢ Cambios registrados: *${(st.historialCambios || []).length}*`,
+              `â€¢ Admins recibiendo alertas: *${adminChatIds.size}*`
             ].join('\n');
-            await sendTelegramKeyboard(adminId, summary, [[{ text: '⬅️ Volver al menú /mod', callback_data: 'mod_home' }]]);
+            await sendTelegramKeyboard(adminId, summary, [[{ text: 'â¬…ï¸ Volver al menÃº /mod', callback_data: 'mod_home' }]]);
             continue;
           }
           if (cbData.startsWith('approve_pay:')) {
             const code = cbData.split(':')[1];
             const pending = pendingLlaveApprovals.get(code);
-            if (!pending) { await sendTelegramMessage(adminId, `ℹ️ La orden *${code}* ya fue procesada.`); continue; }
+            if (!pending) { await sendTelegramMessage(adminId, `â„¹ï¸ La orden *${code}* ya fue procesada.`); continue; }
             pendingLlaveApprovals.delete(code);
             const tempSess = createFreshSession();
             tempSess.draft = pending.draft;
             const saved = saveConfirmedOrderToSystem(tempSess, pending.tgUser, pending.chatId);
             clientSessions.delete(pending.chatId);
             if (saved) {
-              await sendTelegramMessage(adminId, `✅ *Pago aprobado.* El pedido *${saved.orderId}* ya entró a cocina y a tu pantalla web.`);
-              await sendTelegramMessage(pending.chatId, `✅ *¡Transferencia confirmada en caja! Tu pedido ya pasó a cocina (5 min).* 👨‍🍳🔥\n\n• *Código:* ${saved.orderId}\n• *Pedido:* ${saved.itemsSummary}\n• *Dirección:* ${saved.neighborhood}\n• *Total pagado:* $${Number(pending.draft.totalAmount || 0).toLocaleString('es-CO')} COP (Llave)\n• *PIN de entrega:* ${saved.deliveryPin}\n\n¡Muchas gracias por tu paciencia! Te aviso por aquí apenas salga el domiciliario. 🛵`);
+              await sendTelegramMessage(adminId, `âœ… *Pago aprobado.* El pedido *${saved.orderId}* ya entrÃ³ a cocina y a tu pantalla web.`);
+              await sendTelegramMessage(pending.chatId, `âœ… *Â¡Transferencia confirmada en caja! Tu pedido ya pasÃ³ a cocina (5 min).* ðŸ‘¨â€ðŸ³ðŸ”¥\n\nâ€¢ *CÃ³digo:* ${saved.orderId}\nâ€¢ *Pedido:* ${saved.itemsSummary}\nâ€¢ *DirecciÃ³n:* ${saved.neighborhood}\nâ€¢ *Total pagado:* $${Number(pending.draft.totalAmount || 0).toLocaleString('es-CO')} COP (Llave)\nâ€¢ *PIN de entrega:* ${saved.deliveryPin}\n\nÂ¡Muchas gracias por tu paciencia! Te aviso por aquÃ­ apenas salga el domiciliario. ðŸ›µ`);
             }
           } else if (cbData.startsWith('reject_pay:')) {
             const code = cbData.split(':')[1];
             const pending = pendingLlaveApprovals.get(code);
             if (pending) {
               pendingLlaveApprovals.delete(code);
-              await sendTelegramMessage(adminId, `❌ Comprobante rechazado para *${code}*.`);
-              await sendTelegramMessage(pending.chatId, '⚠️ *No pudimos confirmar el ingreso de la transferencia en nuestra cuenta bancaria.* Por favor verifica el comprobante o envíanos una captura legible para pasar tu pedido a cocina.');
+              await sendTelegramMessage(adminId, `âŒ Comprobante rechazado para *${code}*.`);
+              await sendTelegramMessage(pending.chatId, 'âš ï¸ *No pudimos confirmar el ingreso de la transferencia en nuestra cuenta bancaria.* Por favor verifica el comprobante o envÃ­anos una captura legible para pasar tu pedido a cocina.');
             }
           }
           continue;
@@ -1816,7 +1821,7 @@ async function startTelegramPolling() {
 
         if (Array.isArray(msg.photo) && msg.photo.length > 0) {
           const bestPhoto = msg.photo[msg.photo.length - 1];
-          await sendTelegramMessage(chatId, '🔍 ¡Recibido! Ya mismo estoy revisando tu comprobante y validando el ingreso con caja para pasarlo a cocina...');
+          await sendTelegramMessage(chatId, 'ðŸ” Â¡Recibido! Ya mismo estoy revisando tu comprobante y validando el ingreso con caja para pasarlo a cocina...');
           const receipt = await analyzePaymentReceiptPhoto(bestPhoto.file_id);
           const sess = clientSessions.get(chatId);
           const payCode = sess?.pendingPaymentCode || ('PAY-' + Math.floor(1000 + Math.random() * 9000));
@@ -1826,17 +1831,17 @@ async function startTelegramPolling() {
           }
 
           if (receipt && receipt.isReceipt) {
-            const captionAdmin = `💳 *VALIDAR INGRESO BANCARIO LLAVE (${payCode})*\nCliente: *${msg.from?.first_name || chatId}*\nPedido: *${sess?.draft?.items || 'Ver chat'}*\nTotal esperado: *$${Number(sess?.draft?.totalAmount || 0).toLocaleString('es-CO')} COP*\nValor leído en foto: *${receipt.amount || 'No visible'}*\nDestino: *${receipt.recipient || 'Llave'}*\nRef: *${receipt.reference || 'N/A'}*\n\n👇 *Revisa tu app del banco y toca un botón:*`;
+            const captionAdmin = `ðŸ’³ *VALIDAR INGRESO BANCARIO LLAVE (${payCode})*\nCliente: *${msg.from?.first_name || chatId}*\nPedido: *${sess?.draft?.items || 'Ver chat'}*\nTotal esperado: *$${Number(sess?.draft?.totalAmount || 0).toLocaleString('es-CO')} COP*\nValor leÃ­do en foto: *${receipt.amount || 'No visible'}*\nDestino: *${receipt.recipient || 'Llave'}*\nRef: *${receipt.reference || 'N/A'}*\n\nðŸ‘‡ *Revisa tu app del banco y toca un botÃ³n:*`;
             const buttons = [[
-              { text: '✅ Confirmar ingreso y mandar a Cocina', callback_data: `approve_pay:${payCode}` },
-              { text: '❌ No llegó / Rechazar', callback_data: `reject_pay:${payCode}` }
+              { text: 'âœ… Confirmar ingreso y mandar a Cocina', callback_data: `approve_pay:${payCode}` },
+              { text: 'âŒ No llegÃ³ / Rechazar', callback_data: `reject_pay:${payCode}` }
             ]];
             for (const aId of adminChatIds) {
               await sendTelegramPhotoWithButtons(aId, bestPhoto.file_id, captionAdmin, buttons);
             }
-            const expected = Number(sess?.draft?.totalAmount || 0); const paidNum = Number(receipt.amountNumber || 0); const diffNote = (expected > 0 && paidNum > 0 && paidNum !== expected) ? `\n⚠️ *Nota:* El valor leído en el comprobante es *${receipt.amount}* y el total de tu orden es *$${expected.toLocaleString('es-CO')}*. Ya lo envié a caja para que lo revisen de inmediato.` : ''; await sendTelegramMessage(chatId, `⏳ *Comprobante recibido ().* En un momentico confirmamos el ingreso en el banco y tu orden entra directo a cocina.¡No te preocupes que estamos agilizando!${diffNote}`);
+            const expected = Number(sess?.draft?.totalAmount || 0); const paidNum = Number(receipt.amountNumber || 0); const diffNote = (expected > 0 && paidNum > 0 && paidNum !== expected) ? `\nâš ï¸ *Nota:* El valor leÃ­do en el comprobante es *${receipt.amount}* y el total de tu orden es *$${expected.toLocaleString('es-CO')}*. Ya lo enviÃ© a caja para que lo revisen de inmediato.` : ''; await sendTelegramMessage(chatId, `â³ *Comprobante recibido ().* En un momentico confirmamos el ingreso en el banco y tu orden entra directo a cocina.Â¡No te preocupes que estamos agilizando!${diffNote}`);
           } else {
-            await sendTelegramMessage(chatId, '⚠️ No alcancé a ver un comprobante de transferencia claro en esa imagen. Por favor envíame una captura donde se vea el valor y el número de aprobación de tu *Llave / Bre-B*.');
+            await sendTelegramMessage(chatId, 'âš ï¸ No alcancÃ© a ver un comprobante de transferencia claro en esa imagen. Por favor envÃ­ame una captura donde se vea el valor y el nÃºmero de aprobaciÃ³n de tu *Llave / Bre-B*.');
           }
           continue;
         }
@@ -1891,12 +1896,12 @@ async function startTelegramPolling() {
             if (pr && pr.variantes && pr.variantes[editTarget.varIdx]) {
               pr.variantes[editTarget.varIdx].precio = numPrice;
               saveRawMenu(menu);
-              await sendTelegramMessage(chatId, `✅ Precio actualizado: *${pr.nombre} (${pr.variantes[editTarget.varIdx].nombre})* = *$${numPrice.toLocaleString('es-CO')} COP*`);
+              await sendTelegramMessage(chatId, `âœ… Precio actualizado: *${pr.nombre} (${pr.variantes[editTarget.varIdx].nombre})* = *$${numPrice.toLocaleString('es-CO')} COP*`);
               await showModCategoryPanel(chatId, pr.id);
               continue;
             }
           }
-          await sendTelegramMessage(chatId, '⚠️ Precio inválido. Escribe un número en pesos, por ejemplo `15000`.');
+          await sendTelegramMessage(chatId, 'âš ï¸ Precio invÃ¡lido. Escribe un nÃºmero en pesos, por ejemplo `15000`.');
           continue;
         }
 if (lower === 'orejas') {
@@ -2015,7 +2020,7 @@ app.post('/api/orders/assign', (req, res) => {
         }
 
         const roleLabel = actorRole || 'Administrador / Gerencia';
-        const reasonText = (note && String(note).trim()) ? String(note).trim() : changes.join(' · ');
+        const reasonText = (note && String(note).trim()) ? String(note).trim() : changes.join(' Â· ');
         if (reasonText) {
           found.modifiedByHighRole = true;
           found.auditNote = '[' + nowStr + '] ' + roleLabel + ': ' + reasonText;
@@ -2039,7 +2044,7 @@ app.post('/api/orders/assign', (req, res) => {
 app.delete('/api/orders/:orderId', (req, res) => {
   try {
     const targetId = String(req.params.orderId);
-    const reason = (req.body && req.body.reason) ? String(req.body.reason).trim() : 'Cancelado y retirado de operación por Gerencia';
+    const reason = (req.body && req.body.reason) ? String(req.body.reason).trim() : 'Cancelado y retirado de operaciÃ³n por Gerencia';
     const actorRole = (req.body && req.body.actorRole) ? String(req.body.actorRole).trim() : 'Administrador';
     const nowStr = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
     let cancelledOrder = null;
@@ -2081,7 +2086,7 @@ app.get('/api/domis', (req, res) => {
       vehiculo: d.vehicle || 'Moto',
       placa: d.plate || '',
       online: d.online !== false,
-      zona: (d.online !== false ? 'En línea' : 'Desconectado') + (d.vehicle ? ' · ' + d.vehicle : '') + (d.plate ? ' (' + d.plate + ')' : ''),
+      zona: (d.online !== false ? 'En lÃ­nea' : 'Desconectado') + (d.vehicle ? ' Â· ' + d.vehicle : '') + (d.plate ? ' (' + d.plate + ')' : ''),
       estado: d.online !== false ? 'Libre' : 'Ocupado',
       clase: d.online !== false ? 'badge-green' : 'badge-amber',
       entregas: Number(d.deliveredToday || 0),
@@ -2098,8 +2103,8 @@ app.post('/api/admin/domis', (req, res) => {
     if (!Array.isArray(db.couriers)) db.couriers = [];
     const { name, cedula, phone, vehicle, plate } = req.body || {};
     const cleanCc = String(cedula || '').replace(/\D/g, '');
-    if (!name || !cleanCc) return res.status(400).json({ ok: false, error: 'Nombre y cédula son obligatorios' });
-    if (db.couriers.some(d => d.cedula === cleanCc)) return res.status(409).json({ ok: false, error: 'Ya existe un domiciliario con esa cédula' });
+    if (!name || !cleanCc) return res.status(400).json({ ok: false, error: 'Nombre y cÃ©dula son obligatorios' });
+    if (db.couriers.some(d => d.cedula === cleanCc)) return res.status(409).json({ ok: false, error: 'Ya existe un domiciliario con esa cÃ©dula' });
 
     const nuevo = {
       id: createId('DOM'),
@@ -2173,7 +2178,7 @@ app.get('/api/chat/channels-legacy', (req, res) => {
         id,
         nombre: st.name || id,
         tipo: 'Tienda',
-        zona: '🏪 Tienda Aliada · Canal Directo',
+        zona: 'ðŸª Tienda Aliada Â· Canal Directo',
         telefono: st.phone || ''
       });
     }
@@ -2189,7 +2194,7 @@ app.get('/api/chat/channels-legacy', (req, res) => {
           id,
           nombre: st.name || id,
           tipo: 'Tienda',
-          zona: '🏪 Tienda Aliada · Canal Directo',
+          zona: 'ðŸª Tienda Aliada Â· Canal Directo',
           telefono: st.phone || ''
         });
       }
@@ -2203,7 +2208,7 @@ app.get('/api/chat/channels-legacy', (req, res) => {
         id,
         nombre: `${d.name} (Domi)`,
         tipo: 'Domiciliario',
-        zona: `🛵 Domiciliario · CC ${d.cedula || ''} (${d.online !== false ? 'En línea' : 'Pausado'})`,
+        zona: `ðŸ›µ Domiciliario Â· CC ${d.cedula || ''} (${d.online !== false ? 'En lÃ­nea' : 'Pausado'})`,
         telefono: d.phone || ''
       });
     }
@@ -2333,7 +2338,7 @@ app.post("/api/chat/:channelId", (req, res) => {
     const ch = normChatSlug(rawCh) || rawCh.toLowerCase();
     const { sender, senderName, text } = req.body || {};
     if (!text || !String(text).trim()) {
-      return res.status(400).json({ ok: false, error: 'Mensaje vacío' });
+      return res.status(400).json({ ok: false, error: 'Mensaje vacÃ­o' });
     }
     if (!Array.isArray(db.chats[ch])) db.chats[ch] = [];
 
@@ -2347,7 +2352,7 @@ app.post("/api/chat/:channelId", (req, res) => {
     const msg = {
       id: Date.now(),
       sender: sender || 'owner',
-      senderName: senderName || (sender === 'owner' ? 'Gerencia ¡Ya voy!' : 'Aliado'),
+      senderName: senderName || (sender === 'owner' ? 'Gerencia Â¡Ya voy!' : 'Aliado'),
       text: String(text).trim(),
       time: nowTime
     };
@@ -2363,7 +2368,7 @@ app.listen(PORT, '0.0.0.0', () => {
   saveDb(db);
   initMongoSync();
   startTelegramPolling();
-  console.log(`Orejeas volando 🐇 en http://0.0.0.0:${PORT}`);
+  console.log(`Orejeas volando ðŸ‡ en http://0.0.0.0:${PORT}`);
 });
 
 
@@ -2411,11 +2416,11 @@ app.post("/api/support-chat", (req, res) => {
     if (cleanText && !['gerencia', 'admin', 'administrador', 'system'].includes(String(sender || '').toLowerCase())) {
       const lbl = senderName || sender || ch;
       for (const aId of adminChatIds) {
-        sendTelegramKeyboard(aId, '💬 *NUEVO MENSAJE DE TIENDA*\n🏪 *' + lbl + ':* ' + cleanText, [[{ text: '💬 Abrir Chat y Responder', callback_data: 'open_chat:' + ch }]]).catch(() => {});
+        sendTelegramKeyboard(aId, 'ðŸ’¬ *NUEVO MENSAJE DE TIENDA*\nðŸª *' + lbl + ':* ' + cleanText, [[{ text: 'ðŸ’¬ Abrir Chat y Responder', callback_data: 'open_chat:' + ch }]]).catch(() => {});
       }
     }
   const cleanStore = String(store || "Tienda General").trim();
-  if (!cleanText) return res.status(400).json({ ok: false, error: "Mensaje vacío" });
+  if (!cleanText) return res.status(400).json({ ok: false, error: "Mensaje vacÃ­o" });
 
   const msg = {
     id: Date.now() + "-" + Math.random().toString(36).slice(2, 6),
@@ -2455,7 +2460,7 @@ app.get("/api/chat/channels", (req, res) => {
         id: chId,
         name: (st && (st.name || st.storeName)) || chId,
         nombre: (st && (st.name || st.storeName)) || chId,
-        zona: "Comercio Aliado · Soporte Directo",
+        zona: "Comercio Aliado Â· Soporte Directo",
         role: "tienda",
         lastMessage: last ? String(last.text || "") : "Canal activo",
         lastTime: last ? String(last.time || "") : ""
@@ -2473,7 +2478,7 @@ app.get("/api/chat/channels", (req, res) => {
         name: (c && c.name) || "Domiciliario",
         role: "domiciliario",
         nombre: (c && (c.nombre || c.name)) || chId,
-        zona: "Domiciliario · En Turno",
+        zona: "Domiciliario Â· En Turno",
         lastMessage: last ? String(last.text || "") : "En turno",
         lastTime: last ? String(last.time || "") : ""
       });
@@ -2517,7 +2522,7 @@ app.post("/api/chat/:channelId", (req, res) => {
     const ch = String(req.params.channelId || "tienda-ferre");
     const { sender, senderName, text } = req.body || {};
     const cleanText = String(text || "").trim();
-    if (!cleanText) return res.status(400).json({ ok: false, error: "Mensaje vacío" });
+    if (!cleanText) return res.status(400).json({ ok: false, error: "Mensaje vacÃ­o" });
     if (!Array.isArray(db.chats[ch])) db.chats[ch] = [];
 
     const msg = {
@@ -2537,6 +2542,7 @@ app.post("/api/chat/:channelId", (req, res) => {
   }
 });
 // --- FIN BLINDAJE CHAT ---
+
 
 
 

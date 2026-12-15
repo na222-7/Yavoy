@@ -74,8 +74,19 @@
       el.style.left = "";
       if (el.parentElement !== slot) slot.appendChild(el);
     } else {
-      el.style.cssText = "position:fixed;top:10px;left:14px;z-index:9990;";
-      if (el.parentElement !== document.body) document.body.appendChild(el);
+      const isMobile = window.innerWidth <= 640;
+      const heroSub = isMobile
+        ? Array.from(document.querySelectorAll("#loginWrap p, #loginWrap h1, #loginWrap h2")).pop()
+        : null;
+      if (isMobile && heroSub && heroSub.parentElement) {
+        el.style.cssText = "position:relative;display:flex;margin:8px auto 4px auto;";
+        if (heroSub.nextSibling !== el) {
+          heroSub.parentElement.insertBefore(el, heroSub.nextSibling);
+        }
+      } else {
+        el.style.cssText = "position:fixed;top:10px;left:14px;z-index:9990;";
+        if (el.parentElement !== document.body) document.body.appendChild(el);
+      }
     }
     return el;
   }

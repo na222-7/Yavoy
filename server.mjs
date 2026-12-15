@@ -1304,6 +1304,61 @@ DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efe
   }
 }
 
+async function handleAdminConversation(chatId, text, tgUser) {
+  const clean = String(text || '').trim();
+  const lower = clean.toLowerCase();
+
+  if (lower === '/mod' || lower === 'mod' || lower === 'menu' || lower === 'carta' || lower === 'productos') {
+    await showModMainPanel(chatId);
+    return null;
+  }
+
+  if (lower === '/pedidos' || lower === 'pedidos' || lower === 'ordenes' || lower === 'órdenes') {
+    const active = [];
+    for (const shift of Object.values(db.shifts || {})) {
+      for (const d of (shift.deliveries || [])) {
+        if (!d.cancelled && !['done', 'entregado', 'completado', 'cancelled'].includes(String(d.dispatchStatus || '').toLowerCase())) {
+          active.push(d);
+        }
+      }
+    }
+    if (active.length === 0) return 'Ordenes activas: No hay pedidos pendientes ni en ruta en este momento.';
+    const lines = active.slice(-15).map(d => `*${d.orderId}* | ${d.itemsSummary}\nDir: ${d.neighborhood} | Pago: ${d.paymentDisplay || d.paymentMethod}\nEstado: *${d.dispatchStatus}* (${d.courierName || 'Sin RT'})`);
+    return `*ORDENES ACTIVAS (${active.length}):*\n\n${lines.join('\n\n')}`;
+  }
+
+  if (lower === '/cierre' || lower === 'cierre' || lower === '/caja' || lower === 'caja') {
+    let count = 0, totalEfectivo = 0, totalLlave = 0;
+    for (const shift of Object.values(db.shifts || {})) {
+      for (const d of (shift.deliveries || [])) {
+        if (d.cancelled) continue;
+        count++;
+        const val = Number(d.totalAmount || d.amount || 0);
+        if (String(d.paymentMethod || '').toLowerCase().includes('llave')) totalLlave += val;
+        else totalEfectivo += val;
+      }
+    }
+    return `*RESUMEN DE CAJA Y OPERACION*\n• Pedidos validos: *${count}*\n• Total Efectivo: *$${totalEfectivo.toLocaleString('es-CO')} COP*\n• Total Llave: *$${totalLlave.toLocaleString('es-CO')} COP*\n• Pagos Llave por aprobar: *${pendingLlaveApprovals.size}*`;
+  }
+
+  if (lower === '/repartidores' || lower === 'repartidores' || lower === 'domiciliarios') {
+    const list = Array.isArray(db.couriers) ? db.couriers : [];
+    if (list.length === 0) return 'No hay repartidores registrados en el sistema.';
+    const lines = list.map(c => `• *${c.name}* (${c.vehicle || 'Moto'}) — ${c.online !== false ? 'En linea' : 'Desconectado'}`);
+    return `*REPARTIDORES (${list.length}):*\n\n${lines.join('\n')}`;
+  }
+
+  if (lower === '/variables' || lower === 'variables' || lower === '/estado' || lower === 'estado') {
+    const strictMenu = getStrictAvailableMenu();
+    return `*VARIABLES Y ESTADO DEL SISTEMA*\n• Rol actual: *Administrador autorizado*\n• PIN de acceso (/mod): \`${MOD_ACCESS_PIN}\`\n• Motor Gemini: *${process.env.GEMINI_API_KEY ? 'Conectado' : 'Sin clave'}*\n• Motor OpenAI: *${process.env.OPENAI_KEY ? 'Conectado' : 'Sin clave'}*\n• Categorias activas: *${strictMenu.length}*\n• Admins conectados: *${adminChatIds.size}*`;
+  }
+
+  if (lower === 'comandos' || lower === '/comandos' || lower === '/ayuda' || lower === 'ayuda' || lower === 'hola' || lower === '/start') {
+    return `*PANEL ADMINISTRATIVO — COMANDOS DISPONIBLES*\n\n• \`/mod\` — Panel interactivo de menu, variantes y precios.\n• \`/pedidos\` — Ver ordenes activas en cocina, cola o ruta.\n• \`/cierre\` — Consultar resumen de caja (Efectivo vs. Llave).\n• \`/repartidores\` — Ver estado de los domiciliarios.\n• \`/variables\` — Ver estado de variables, motores IA y PIN.\n• \`/salirmod\` — Cerrar sesion de administrador (volver a modo cliente).`;
+  }
+
+  return '*Modo Administrador activo.* Escribe `comandos` para ver las opciones de gestion, `/mod` para editar el menu o `/salirmod` para volver al modo cliente.';
+}
 async function handleClientConversation(chatId, text, tgUser) {
   const clean = String(text || '').trim();
   const lower = clean.toLowerCase();
@@ -1589,6 +1644,27 @@ if (lower === 'orejas') {
           telegramModeActive = true;
           clientSessions.set(chatId, createFreshSession());
           await sendTelegramMessage(chatId, 'MOD_SYSTEM_V2_ACTIVO');
+          continue;
+        }
+
+        if (isChatAuthorizedMod(chatId)) {
+          const adminReply = await handleAdminConversation(chatId, text, msg.from);
+          if (adminReply) await sendTelegramMessage(chatId, adminReply);
+          console.log(`[TG-ADMIN] Chat ${chatId} -> ${text}`);
+          continue;
+        }
+
+        if (isChatAuthorizedMod(chatId)) {
+          const adminReply = await handleAdminConversation(chatId, text, msg.from);
+          if (adminReply) await sendTelegramMessage(chatId, adminReply);
+          console.log(`[TG-ADMIN] Chat ${chatId} -> ${text}`);
+          continue;
+        }
+
+        if (isChatAuthorizedMod(chatId)) {
+          const adminReply = await handleAdminConversation(chatId, text, msg.from);
+          if (adminReply) await sendTelegramMessage(chatId, adminReply);
+          console.log(`[TG-ADMIN] Chat ${chatId} -> ${text}`);
           continue;
         }
 

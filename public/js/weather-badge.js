@@ -44,6 +44,7 @@
     @keyframes yvFall{0%{transform:translate(0,0);opacity:1}100%{transform:translate(-5px,18px);opacity:0}}
     @keyframes yvBolt{0%,80%,100%{opacity:0}84%,88%{opacity:1}}
     @media (prefers-reduced-motion:reduce){.yv-wx-scene *{animation:none !important}}
+    @media (max-width:640px){.yv-wx-scene{width:76px;gap:1px;margin-left:4px}.yv-wx-scene.on-dark{top:6px !important;left:6px !important;transform:scale(.76);transform-origin:top left}}
   `;
   document.head.appendChild(css);
 

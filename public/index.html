@@ -1502,12 +1502,13 @@ window.addEventListener("load", () => {
   let lastRenderedSignature = "";
 
   function getChatInput() {
-    const inputs = Array.from(document.querySelectorAll("input[type='text'], textarea"));
-    return inputs.find((el) => {
-      const r = el.getBoundingClientRect();
-      const ph = (el.placeholder || "").toLowerCase();
-      return r.width > 40 && r.height > 20 && !ph.includes("buscar") && !ph.includes("cédula") && !ph.includes("pin");
-    }) || null;
+    const box = document.querySelector('#chatMessages, #adminChatMessages, #storeChatMessages, .chat-messages, .messages-box');
+    const scope = box ? box.parentElement : null;
+    if (!scope) return null;
+    const el = scope.querySelector("input[type='text']:not([type='password']), textarea");
+    if (!el || el.type === 'password' || el.closest('#loginWrap, #loginForm, #clienteLoginForm, #domiLoginForm, #authModal')) return null;
+    const r = el.getBoundingClientRect();
+    return r.width > 40 && r.height > 20 ? el : null;
   }
 
   function getSendButton(input) {
@@ -1570,6 +1571,7 @@ window.addEventListener("load", () => {
   async function sendCurrentMessage(btn) {
     const input = getChatInput();
     if (!input) return;
+    if (!input || input.type === "password" || input.closest("#loginWrap, #loginForm, #clienteLoginForm, #domiLoginForm, #authModal")) return;
     const text = (input.value || "").trim();
     if (!text) return;
 

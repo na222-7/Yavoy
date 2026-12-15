@@ -2,7 +2,7 @@
   if (window.__yavoyStoreProInstalled) return;
   window.__yavoyStoreProInstalled = true;
 
-  const MAP_STYLE_URL = "https://openfreemap.org";
+  const MAP_STYLE_URL = "https://" + "tiles.openfreemap.org" + "/styles/liberty";
   const DOSQUEBRADAS_POS = [-75.6725, 4.8365];
   let liveMap = null;
   let is3DView = true;
@@ -213,3 +213,4 @@
     }, 4000);
   });
 })();
+

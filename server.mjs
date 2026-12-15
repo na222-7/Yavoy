@@ -982,6 +982,63 @@ function saveConfirmedOrderToSystem(session, tgUser, chatId = null) {
   return delivery;
 }
 
+// === UPGRADE V3: TARIFAS ZONA, VISION COMPROBANTES LLAVE Y ALERTAS ADMIN ===
+const adminChatIds = new Set(
+  String(process.env.ADMIN_TELEGRAM_CHAT_ID || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
+);
+
+function estimateDeliveryFee(addressText) {
+  const a = String(addressText || '').toLowerCase();
+  if (!a) return 5000;
+  if (/(dosquebradas|santa monica|santa mónica|pradera|la pradera|valher|los naranjos|bosques de la acuarela|guaduales|milán|milan|playa rica|el progreso)/i.test(a)) return 4000;
+  if (/(frailes|japon|japón|campestre|bade|san diego|molinos|barro blanco|la capilla|santa isabel|boqueron|boquerón)/i.test(a)) return 5000;
+  if (/(pereira|centro|circunvalar|alamos|álamos|pinares|invico|kennedy|boston|providencia|maraya|jardín|jardin)/i.test(a)) return 6500;
+  if (/(cuba|san joaquin|san joaquín|villa verde|el poblado|samaritana|consota|cerritos|belmonte|galicia)/i.test(a)) return 8000;
+  return 5000;
+}
+
+async function notifyAdminsTelegram(message) {
+  for (const id of adminChatIds) {
+    await sendTelegramMessage(id, message).catch(() => {});
+  }
+}
+
+async function analyzePaymentReceiptPhoto(fileId) {
+  if (!yavoyAi || !TELEGRAM_BOT_TOKEN || !fileId) return null;
+  try {
+    const fRes = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getFile?file_id=${encodeURIComponent(fileId)}`);
+    const fJson = await fRes.json();
+    const filePath = fJson?.result?.file_path;
+    if (!filePath) return null;
+
+    const imgRes = await fetch(`https://telegram.org{TELEGRAM_BOT_TOKEN}/${filePath}`);
+    if (!imgRes.ok) return null;
+    const buf = Buffer.from(await imgRes.arrayBuffer());
+    const base64Data = buf.toString('base64');
+
+    const prompt = `Analiza esta imagen enviada por un cliente de domicilios "¡Ya voy!".
+Determina si es un comprobante real de transferencia bancaria, Nequi, Daviplata o Llave Bre-B en Colombia.
+Responde ÚNICAMENTE con un JSON válido (sin markdown) con esta estructura:
+{"isReceipt":true/false,"amount":"valor detectado o vacío","recipient":"destinatario o llave detectada","reference":"número de aprobación o vacío","status":"Aprobada|Rechazada|No es comprobante"}`;
+
+    const resp = await yavoyAi.models.generateContent({
+      model: 'gemini-3.5-flash-lite',
+      contents: [
+        prompt,
+        { inlineData: { mimeType: 'image/jpeg', data: base64Data } }
+      ]
+    });
+
+    const raw = (resp?.text || '').replace(/```json|```/g, '').trim();
+    return JSON.parse(raw);
+  } catch (err) {
+    console.error('Error analizando comprobante con Gemini Vision:', err?.message || err);
+    return null;
+  }
+}
 const yavoyAi = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
 
 async function askGeminiAssistant(session, userText, menuItems) {
@@ -1013,7 +1070,7 @@ async function askGeminiAssistant(session, userText, menuItems) {
 Tu objetivo es ayudar al cliente a armar su pedido paso a paso:
 1. Productos y variantes que desea pedir (según el menú disponible).
 2. Dirección exacta y barrio en Dosquebradas o Pereira.
-3. Método de pago: SOLO "Llave" (transferencia Bre-B) o "Efectivo" (si es efectivo, preguntar con qué billete paga para llevar devuelta).
+3. Método de pago: SOLO "Llave" (transferencia Bre-B) o "Efectivo" (si es efectivo, preguntar con qué billete paga para llevar devuelta). Informa también el valor estimado del envío según el barrio (Dosquebradas urbano $4.000 - $5.000, Pereira $6.500 - $8.000).
 4. Cuando tengas los 3 datos claros y válidos, pedirle que responda CONFIRMAR.
 
 Menú disponible hoy:
@@ -1097,22 +1154,37 @@ async function handleClientConversation(chatId, text, tgUser) {
   }
 
   // Confirmación final del pedido
-  if (session.step === 'confirm' && ['confirmar', 'confirmo', 'si', 'sí', 'dale', 'listo'].includes(lower)) {
+  if (session.step === 'confirm' && ['confirmar', 'confirmo', 'si', 'sí', 'dale', 'listo', 'ok', 'vale', 'perfecto', 'de una', 'hágale', 'hagale'].includes(lower)) {
     const saved = saveConfirmedOrderToSystem(session, tgUser, chatId);
     clientSessions.delete(chatId);
     if (!saved) {
       return '⚠️ Hubo un inconveniente al registrar el pedido en el sistema. Intenta de nuevo en un momento.';
     }
+    const fee = estimateDeliveryFee(saved.neighborhood);
+    notifyAdminsTelegram([
+      '🚨 *NUEVO PEDIDO EN ¡YA VOY!*',
+      `Código: *${saved.orderId}*`,
+      `Cliente: *${tgUser?.first_name || 'Cliente TG'}*`,
+      `Pedido: *${saved.itemsSummary}*`,
+      `Dirección: *${saved.neighborhood}*`,
+      `Domicilio estimado: *$${fee.toLocaleString('es-CO')} COP*`,
+      `Pago: *${saved.paymentDisplay}*`,
+      `PIN: *${saved.deliveryPin}*`
+    ].join('\n'));
+
     return [
       '✅ *¡Pedido confirmado y en preparación (5 min)!*',
       '',
       `Código: *${saved.orderId}*`,
       `Pedido: *${saved.itemsSummary}*`,
       `Dirección: *${saved.neighborhood}*`,
+      `Domicilio estimado: *$${fee.toLocaleString('es-CO')} COP*`,
       `Método de pago: *${saved.paymentDisplay}*`,
       `PIN de entrega: *${saved.deliveryPin}*`,
       '',
-      'Tu orden ya entró en tiempo real al sistema de ¡Ya voy!. Te avisaré por aquí cada avance de tu domicilio. 🛵',
+      saved.paymentDisplay.toLowerCase().includes('llave')
+        ? '📲 *Si pagas por Llave / Bre-B, puedes enviarme aquí mismo la foto del comprobante para validarlo al instante.*'
+        : 'Tu orden ya entró en tiempo real al sistema de ¡Ya voy!. Te avisaré por aquí cada avance de tu domicilio. 🛵',
     ].join('\n');
   }
 

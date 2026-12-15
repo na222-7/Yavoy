@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 ﻿import { GoogleGenAI } from '@google/genai';
 import express from 'express';
 import cors from 'cors';
@@ -150,9 +151,54 @@ function loadDb() {
   }
 }
 
+let MongoStateModel = null;
+let mongoSaveTimer = null;
+
 function saveDb(data) {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2));
+  if (MongoStateModel) {
+    clearTimeout(mongoSaveTimer);
+    mongoSaveTimer = setTimeout(() => {
+      MongoStateModel.findByIdAndUpdate(
+        'yavoy_main_state',
+        { payload: data, updatedAt: new Date() },
+        { upsert: true }
+      ).catch(err => console.error('Error guardando en MongoDB:', err.message));
+    }, 300);
+  }
+}
+
+async function initMongoSync() {
+  const uri = String(process.env.MONGODB_URI || '').trim();
+  if (!uri) {
+    console.log('MONGODB_URI no configurada: operando solo con disco local.');
+    return;
+  }
+  try {
+    await mongoose.connect(uri, { serverSelectionTimeoutMS: 8000 });
+    const stateSchema = new mongoose.Schema({
+      _id: String,
+      payload: mongoose.Schema.Types.Mixed,
+      updatedAt: Date
+    }, { minimize: false });
+    MongoStateModel = mongoose.models.YavoyState || mongoose.model('YavoyState', stateSchema);
+    const doc = await MongoStateModel.findById('yavoy_main_state').lean();
+    if (doc && doc.payload && typeof doc.payload === 'object') {
+      Object.assign(db, defaultDb(), doc.payload);
+      fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+      console.log('MongoDB Atlas conectado: datos restaurados desde la nube.');
+    } else {
+      await MongoStateModel.findByIdAndUpdate(
+        'yavoy_main_state',
+        { payload: db, updatedAt: new Date() },
+        { upsert: true }
+      );
+      console.log('MongoDB Atlas conectado: estado inicial subido a la nube.');
+    }
+  } catch (err) {
+    console.error('Fallo conexion MongoDB Atlas:', err.message);
+  }
 }
 
 function syncStoresJson(data) {
@@ -2315,6 +2361,7 @@ app.post("/api/chat/:channelId", (req, res) => {
 });
 app.listen(PORT, '0.0.0.0', () => {
   saveDb(db);
+  initMongoSync();
   startTelegramPolling();
   console.log(`Orejeas volando 🐇 en http://0.0.0.0:${PORT}`);
 });

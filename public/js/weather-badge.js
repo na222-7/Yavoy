@@ -5,7 +5,7 @@
   const css = document.createElement("style");
   css.id = "yvWxStyle";
   css.textContent = `
-    .yv-wx-scene{position:relative;display:inline-flex;align-items:center;gap:8px;width:168px;height:44px;background:transparent;border:none;box-shadow:none;padding:0 4px;margin-left:12px;vertical-align:middle;cursor:default;user-select:none;overflow:visible}
+    .yv-wx-scene{position:relative;display:inline-flex !important;flex-direction:column !important;align-items:center !important;justify-content:center !important;gap:2px;width:96px;height:auto;background:transparent;border:none;box-shadow:none;padding:0;margin:0;vertical-align:middle;cursor:default;user-select:none;overflow:visible}
     .yv-wx-stage{position:relative;width:96px;height:44px;flex:none;overflow:hidden}
     .yv-wx-label{display:flex;flex-direction:column;line-height:1.15;text-align:left;font-size:11px;font-weight:800;color:#0f172a;white-space:nowrap}
     .yv-wx-sub{font-size:10px;font-weight:600;color:#475569}
@@ -74,18 +74,9 @@
       el.style.left = "";
       if (el.parentElement !== slot) slot.appendChild(el);
     } else {
-      const isMobile = window.innerWidth <= 640;
-      const heroSub = isMobile
-        ? Array.from(document.querySelectorAll("#loginWrap p, #loginWrap h1, #loginWrap h2")).pop()
-        : null;
-      if (isMobile && heroSub && heroSub.parentElement) {
-        el.style.cssText = "position:relative;display:flex;margin:8px auto 4px auto;";
-        if (heroSub.nextSibling !== el) {
-          heroSub.parentElement.insertBefore(el, heroSub.nextSibling);
-        }
-      } else {
-        el.style.cssText = "position:fixed;top:10px;left:14px;z-index:9990;";
-        if (el.parentElement !== document.body) document.body.appendChild(el);
+      if (el.parentElement !== document.body) document.body.appendChild(el);
+      if (el.dataset.bounceActive !== "1") {
+        el.style.cssText = "position:fixed;top:10px;left:10px;z-index:9990;display:flex;flex-direction:column;align-items:center;";
       }
     }
     return el;
@@ -184,16 +175,16 @@
     const b = getBounds(activeEl);
     x += vx;
     y += vy;
-    vx *= 0.93;
-    vy *= 0.93;
+    vx *= 0.88;
+    vy *= 0.88;
 
-    if (x <= b.minX) { x = b.minX; vx = Math.abs(vx) * 0.62; }
-    if (x >= b.maxX) { x = b.maxX; vx = -Math.abs(vx) * 0.62; }
-    if (y <= b.minY) { y = b.minY; vy = Math.abs(vy) * 0.62; }
-    if (y >= b.maxY) { y = b.maxY; vy = -Math.abs(vy) * 0.62; }
+    if (x <= b.minX) { x = b.minX; vx = Math.abs(vx) * 0.38; }
+    if (x >= b.maxX) { x = b.maxX; vx = -Math.abs(vx) * 0.38; }
+    if (y <= b.minY) { y = b.minY; vy = Math.abs(vy) * 0.38; }
+    if (y >= b.maxY) { y = b.maxY; vy = -Math.abs(vy) * 0.38; }
 
     applyPos(activeEl);
-    if (Math.hypot(vx, vy) > 0.18) {
+    if (Math.hypot(vx, vy) > 0.08) {
       rafId = requestAnimationFrame(step);
     } else {
       vx = 0;
@@ -247,8 +238,8 @@
       const b = getBounds(el);
       x = Math.min(b.maxX, Math.max(b.minX, x + dx));
       y = Math.min(b.maxY, Math.max(b.minY, y + dy));
-      vx = Math.max(-18, Math.min(18, (dx / dt) * 16));
-      vy = Math.max(-18, Math.min(18, (dy / dt) * 16));
+      vx = Math.max(-7.5, Math.min(7.5, (dx / dt) * 7.5));
+      vy = Math.max(-7.5, Math.min(7.5, (dy / dt) * 7.5));
       lastX = e.clientX;
       lastY = e.clientY;
       lastT = now;
@@ -258,7 +249,7 @@
     const release = () => {
       if (!dragging) return;
       dragging = false;
-      if (!rafId && Math.hypot(vx, vy) > 0.2) {
+      if (!rafId && Math.hypot(vx, vy) > 0.08) {
         rafId = requestAnimationFrame(step);
       }
     };

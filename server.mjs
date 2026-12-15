@@ -2655,35 +2655,32 @@ app.get('/api/admin/liquidacion.pdf', (req, res) => {
   const pageW = doc.page.width;
   const contentW = pageW - 72;
 
-  // Encabezado corporativo oscuro con franja verde Yavoy
   doc.rect(0, 0, pageW, 96).fill('#0f172a');
   doc.rect(0, 96, pageW, 5).fill('#00A859');
 
   const mascotPath = path.join(__dirname, 'public', 'mascot.png');
   if (fs.existsSync(mascotPath)) {
     try {
-      doc.image(mascotPath, 34, 10, { fit:, align: 'center', valign: 'center' });
+      doc.image(mascotPath, 34, 12, { height: 74 });
     } catch (_) {}
   }
 
   doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(15)
     .text('¡Ya voy! — Soluciones Logísticas y Domicilios', 118, 22, { width: pageW - 154 });
   doc.fillColor('#cbd5e1').font('Helvetica').fontSize(9.5)
-    .text(`Operado por: ${operatorName} | NIT: ${nit} | ${cityLabel}`, 118, 46, { width: pageW - 154 });
+    .text('Operado por: ' + operatorName + ' | NIT: ' + nit + ' | ' + cityLabel, 118, 46, { width: pageW - 154 });
   doc.fillColor('#86efac').font('Helvetica-Bold').fontSize(8.8)
-    .text(`REPORTE DE LIQUIDACIÓN  ·  Emitido: ${nowStr} (Hora Colombia)`, 118, 69, { width: pageW - 154 });
+    .text('REPORTE DE LIQUIDACIÓN  ·  Emitido: ' + nowStr + ' (Hora Colombia)', 118, 69, { width: pageW - 154 });
 
-  // Banda de regla de comisión
   let y = 114;
   doc.roundedRect(36, y, contentW, 28, 6).fill('#f0fdf4').stroke('#bbf7d0');
-  doc.fillColor('#166534').font('Helvetica-Bold').fontSize(9.2).text(
+  doc.fillColor('#166534').font('Helvetica-Bold').fontSize(9).text(
     cfg.enabled
-      ? `Regla activa: ${formatCOP(cfg.feePerDelivery)} fijos por domicilio (el % equivalente se calcula sobre cada tarifa; las propinas van 100% al domiciliario)`
+      ? 'Regla activa: ' + formatCOP(cfg.feePerDelivery) + ' fijos por domicilio (% equiv. sobre tarifa; propinas 100% al domiciliario)'
       : 'Regla activa: Comisión desactivada ($0 por domicilio)',
     46, y + 9, { width: contentW - 20 }
   );
 
-  // Encabezado de tabla
   y += 40;
   const cols = [
     { label: 'ID', x: 36, w: 68 },
@@ -2695,13 +2692,13 @@ app.get('/api/admin/liquidacion.pdf', (req, res) => {
     { label: 'NETO / PROP.', x: 498, w: 78 }
   ];
 
-  const drawTableHeader = (posY) => {
+  const drawHeader = (posY) => {
     doc.rect(36, posY, contentW, 22).fill('#0f172a');
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(7.6);
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(7.5);
     cols.forEach((c) => doc.text(c.label, c.x + 4, posY + 7, { width: c.w - 6, lineBreak: false }));
   };
 
-  drawTableHeader(y);
+  drawHeader(y);
   y += 22;
 
   let sumGross = 0;
@@ -2715,45 +2712,32 @@ app.get('/api/admin/liquidacion.pdf', (req, res) => {
     y += 34;
   } else {
     orders.forEach((d, idx) => {
-      if (y > 650) {
-        doc.addPage();
-        y = 40;
-        drawTableHeader(y);
-        y += 22;
-      }
+      if (y > 650) { doc.addPage(); y = 40; drawHeader(y); y += 22; }
       const calc = computePlatformFee(d.deliveryFee, cfg.feePerDelivery, cfg.enabled);
       const tip = Math.max(0, Number(d.tip || 0));
       sumGross += calc.grossFee;
       sumComm += calc.platformFee;
       sumTips += tip;
-
       doc.rect(36, y, contentW, 22).fill(idx % 2 === 0 ? '#ffffff' : '#f8fafc');
       doc.strokeColor('#e2e8f0').moveTo(36, y + 22).lineTo(36 + contentW, y + 22).stroke();
-
       doc.fillColor('#0f172a').font('Helvetica').fontSize(7.5);
       doc.text(String(d.orderId || '-'), cols[0].x + 4, y + 7, { width: cols[0].w - 6, lineBreak: false });
       doc.text(String(d.storeName || '-'), cols[1].x + 4, y + 7, { width: cols[1].w - 6, lineBreak: false });
       doc.text(String(d.neighborhood || '-'), cols[2].x + 4, y + 7, { width: cols[2].w - 6, lineBreak: false });
       doc.text(String(d.courierName || 'Por asignar'), cols[3].x + 4, y + 7, { width: cols[3].w - 6, lineBreak: false });
       doc.text(formatCOP(calc.grossFee), cols[4].x + 4, y + 7, { width: cols[4].w - 6, lineBreak: false });
-      doc.text(`${formatCOP(calc.platformFee)} (${calc.platformPct}%)`, cols[5].x + 4, y + 7, { width: cols[5].w - 6, lineBreak: false });
-      doc.text(`${formatCOP(calc.courierNetFee)} / ${formatCOP(tip)}`, cols[6].x + 4, y + 7, { width: cols[6].w - 6, lineBreak: false });
+      doc.text(formatCOP(calc.platformFee) + ' (' + calc.platformPct + '%)', cols[5].x + 4, y + 7, { width: cols[5].w - 6, lineBreak: false });
+      doc.text(formatCOP(calc.courierNetFee) + ' / ' + formatCOP(tip), cols[6].x + 4, y + 7, { width: cols[6].w - 6, lineBreak: false });
       y += 22;
     });
   }
 
-  // Tarjetas de resumen final
-  if (y > 650) {
-    doc.addPage();
-    y = 44;
-  } else {
-    y += 16;
-  }
+  if (y > 650) { doc.addPage(); y = 44; } else { y += 16; }
   const avgPct = sumGross > 0 ? ((sumComm / sumGross) * 100).toFixed(2) : '0.00';
   const cards = [
     { t: 'DOMICILIOS', v: String(orders.length), bg: '#f8fafc' },
     { t: 'TOTAL TARIFAS', v: formatCOP(sumGross), bg: '#f8fafc' },
-    { t: `COMISIÓN (${avgPct}%)`, v: formatCOP(sumComm), bg: '#f0fdf4' },
+    { t: 'COMISIÓN (' + avgPct + '%)', v: formatCOP(sumComm), bg: '#f0fdf4' },
     { t: 'NETO DOMI + PROPINAS', v: formatCOP((sumGross - sumComm) + sumTips), bg: '#eff6ff' }
   ];
   const cardW = (contentW - 24) / 4;
@@ -2765,7 +2749,7 @@ app.get('/api/admin/liquidacion.pdf', (req, res) => {
   });
 
   doc.fillColor('#64748b').font('Helvetica').fontSize(8).text(
-    `¡Ya voy! — Soluciones Logísticas y Domicilios · ${operatorName} · NIT: ${nit} · ${cityLabel}`,
+    '¡Ya voy! — Soluciones Logísticas y Domicilios · ' + operatorName + ' · NIT: ' + nit + ' · ' + cityLabel,
     36, doc.page.height - 34, { width: contentW, align: 'center' }
   );
 

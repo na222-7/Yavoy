@@ -1081,85 +1081,160 @@ Responde ÚNICAMENTE con un JSON válido (sin markdown) con esta estructura:
     return null;
   }
 }
-const yavoyAi = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
+// === UPGRADE V4: INVENTARIO ESTRICTO, TOTAL REAL, MEMORIA Y APROBACION LLAVE ===
+const pendingLlaveApprovals = new Map();
 
-async function askGeminiAssistant(session, userText, menuItems) {
-  if (!yavoyAi) return null;
-
-  // Leer tambien el menu real completo desde factura-bot/menu_rapido.json
-  let fullMenuText = '';
+function getStrictAvailableMenu() {
   try {
     const fbMenu = path.join(__dirname, 'menu_rapido.json');
-    if (fs.existsSync(fbMenu)) {
-      const parsedMenu = JSON.parse(fs.readFileSync(fbMenu, 'utf8'));
-      const prods = Array.isArray(parsedMenu.productos) ? parsedMenu.productos : [];
-      const lines = [];
-      for (const prod of prods) {
-        const vars = Array.isArray(prod.variantes) ? prod.variantes.filter(v => v.disponible !== false).map(v => v.nombre) : [];
-        if (prod.disponible !== false || vars.length > 0) {
-          lines.push(`- ${prod.nombre}${vars.length ? ' (' + vars.join(', ') + ')' : ''}`);
+    if (!fs.existsSync(fbMenu)) return [];
+    const parsedMenu = JSON.parse(fs.readFileSync(fbMenu, 'utf8'));
+    const prods = Array.isArray(parsedMenu.productos) ? parsedMenu.productos : [];
+    const available = [];
+    for (const prod of prods) {
+      if (prod.disponible === false) continue;
+      const vars = Array.isArray(prod.variantes) ? prod.variantes : [];
+      if (vars.length > 0) {
+        const activeVars = vars.filter(v => v.disponible === true).map(v => ({
+          nombre: v.nombre,
+          precio: Number(v.precio || prod.precio || 0)
+        }));
+        if (activeVars.length > 0) {
+          available.push({ id: prod.id, nombre: prod.nombre, precioBase: Number(prod.precio || 0), variantes: activeVars });
         }
+      } else {
+        available.push({ id: prod.id, nombre: prod.nombre, precioBase: Number(prod.precio || 0), variantes: [] });
       }
-      if (lines.length > 0) fullMenuText = lines.join('\n');
     }
-  } catch (_) {}
+    return available;
+  } catch (_) { return []; }
+}
 
-  const menuDesc = fullMenuText || (menuItems.length > 0
-    ? menuItems.map(m => `- ${m.nombre || m.name}: ${m.precio || m.price || 0} COP`).join('\n')
-    : '- Hamburguesas (Sencilla, Triple, Pollo crispy), Pizzas, Pollo, Perros calientes, Salchipapas y Tienda/Farmacia en Dosquebradas y Pereira.');
+function formatMenuForChat(menuList) {
+  if (!menuList || menuList.length === 0) {
+    return 'En este momento estamos actualizando nuestra carta en cocina, dime qué se te antoja y te confirmo al instante.';
+  }
+  return menuList.map(item => {
+    if (item.variantes && item.variantes.length > 0) {
+      const vText = item.variantes.map(v => v.precio > 0 ? `${v.nombre} ($${v.precio.toLocaleString('es-CO')})` : v.nombre).join(', ');
+      return `• *${item.nombre}:* ${vText}`;
+    }
+    return item.precioBase > 0 ? `• *${item.nombre}* — $${item.precioBase.toLocaleString('es-CO')} COP` : `• *${item.nombre}*`;
+  }).join('\n');
+}
 
-  const systemPrompt = `Eres el asistente virtual de "¡Ya voy!" en Dosquebradas y Pereira (Colombia). Eres cálido, cercano, ágil y natural.
-Tu objetivo es ayudar al cliente a armar su pedido paso a paso:
-1. Productos y variantes que desea pedir (según el menú disponible).
-2. Dirección exacta y barrio en Dosquebradas o Pereira.
-3. Método de pago: SOLO "Llave" (transferencia Bre-B) o "Efectivo" (si es efectivo, preguntar con qué billete paga para llevar devuelta). Informa también el valor estimado del envío según el barrio (Dosquebradas urbano $4.000 - $5.000, Pereira $6.500 - $8.000).
-4. Cuando tengas los 3 datos claros y válidos, pedirle que responda CONFIRMAR.
+function getActiveCustomerOrders(chatId) {
+  const active = [];
+  const target = String(chatId);
+  for (const shift of Object.values(db.shifts || {})) {
+    for (const d of (shift.deliveries || [])) {
+      if (d.cancelled || String(d.telegramChatId || '') !== target) continue;
+      const st = String(d.dispatchStatus || '').toLowerCase();
+      if (!['done', 'entregado', 'completado', 'cancelled'].includes(st)) active.push(d);
+    }
+  }
+  return active;
+}
 
-Menú disponible hoy:
+async function sendTelegramPhotoWithButtons(chatId, fileId, caption, inlineKeyboard) {
+  if (!TELEGRAM_BOT_TOKEN || !chatId || !fileId) return;
+  try {
+    await fetch(`https://telegram.org{TELEGRAM_BOT_TOKEN}/sendPhoto`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        photo: fileId,
+        caption,
+        parse_mode: 'Markdown',
+        reply_markup: inlineKeyboard ? { inline_keyboard: inlineKeyboard } : undefined
+      })
+    });
+  } catch (e) { console.error('Error foto admin TG:', e?.message || e); }
+}
+const yavoyAi = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
+
+async function askGeminiAssistant(session, userText) {
+  const strictMenu = getStrictAvailableMenu();
+  const menuDesc = strictMenu.length > 0 ? formatMenuForChat(strictMenu) : 'Sin productos disponibles cargados en este momento.';
+  const fee = estimateDeliveryFee(session.draft.address);
+  if (!Array.isArray(session.history)) session.history = [];
+  session.history.push({ role: 'Cliente', text: userText });
+  if (session.history.length > 8) session.history = session.history.slice(-8);
+  const historyText = session.history.map(h => `${h.role}: ${h.text}`).join('\n');
+
+  const systemPrompt = `Eres el asesor de "¡Ya voy!" en Pereira y Dosquebradas (Colombia).
+Tono y personalidad:
+- Hablas como un anfitrión paisa de Pereira/Dosquebradas: cálido, formal, respetuoso, ágil y natural ("con todo el gusto", "claro que sí", "qué más pues", "de una").
+- JAMÁS muestres rasgos de robot ni uses respuestas frías o mecánicas. Ten memoria y coherencia lógica en todo el chat.
+
+REGLAS ESTRICTAS:
+1. SOLO ofrece lo que está en DISPONIBLES HOY. Si algo NO aparece aquí, está AGOTADO: jamás lo ofrezcas ni digas que tenemos de todo.
+DISPONIBLES HOY:
 ${menuDesc}
+2. Si pide algo agotado, discúlpate amablemente y ofrécele solo lo que SÍ está en DISPONIBLES HOY.
+3. Calcula SIEMPRE el subtotal de productos + domicilio (Dosquebradas: $4.000-$5.000; Pereira: $6.500-$8.000; actual: $${fee.toLocaleString('es-CO')}) y dale siempre el VALOR TOTAL A PAGAR (Productos + Domicilio = Total).
+4. Solicita con naturalidad: productos disponibles, dirección exacta y barrio en Pereira/Dosquebradas, y pago ("Llave" o "Efectivo" indicando billete para devuelta).
+5. Al tener todo completo y con el TOTAL calculado, presenta el resumen y pide confirmar ("sí", "listo", "confirmar", "de una").
 
-Estado actual del pedido del cliente:
+Estado actual:
 - Productos: ${session.draft.items || 'Pendiente'}
+- Subtotal: $${Number(session.draft.subtotal || 0).toLocaleString('es-CO')}
 - Dirección: ${session.draft.address || 'Pendiente'}
-- Método de pago: ${session.draft.paymentMethod || 'Pendiente'} ${session.draft.paymentNotes ? '(' + session.draft.paymentNotes + ')' : ''}
+- Domicilio: $${fee.toLocaleString('es-CO')}
+- Total: $${(Number(session.draft.subtotal || 0) + fee).toLocaleString('es-CO')}
+- Pago: ${session.draft.paymentMethod || 'Pendiente'} ${session.draft.paymentNotes ? '(' + session.draft.paymentNotes + ')' : ''}
 
-Reglas importantes:
-- Si el cliente saluda ("hola", "jola", "buenas") o pregunta "qué tienes" / "qué hay", respóndele con calidez, muéstrale el menú disponible y pregúntale qué se le antoja, SIN anotar su saludo o pregunta como producto.
-- Nunca aceptes signos sueltos como "..." o texto sin sentido como dirección o producto.
-- Responde en español natural y claro (máximo 5 líneas). Al final de tu respuesta agrega SIEMPRE una línea oculta con formato JSON exacto así:
-DATA_JSON:{"items":"...","address":"...","paymentMethod":"Llave|Efectivo|","paymentNotes":"...","readyToConfirm":false}`;
+Historial:
+${historyText}
 
-  const modelos = [process.env.GEMINI_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-pro'].filter(Boolean);
-  for (const modelName of [...new Set(modelos)]) {
-    try {
-      const resp = await yavoyAi.models.generateContent({
-        model: modelName,
-        contents: `${systemPrompt}\n\nCliente: "${userText}"`,
-      });
-      const rawReply = resp?.text || '';
-      if (!rawReply) continue;
+Al final agrega SIEMPRE en una última línea oculta:
+DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efectivo|","paymentNotes":"...","readyToConfirm":false}`;
 
-      const match = rawReply.match(/DATA_JSON:\s*(\{.*\})/s);
-      let cleanText = rawReply.replace(/DATA_JSON:\s*\{.*\}/s, '').trim();
-      if (match) {
-        try {
-          const parsed = JSON.parse(match[1]);
-          if (parsed.items && parsed.items !== 'Pendiente') session.draft.items = String(parsed.items).trim();
-          if (parsed.address && parsed.address !== 'Pendiente') session.draft.address = String(parsed.address).trim();
-          if (parsed.paymentMethod === 'Llave' || parsed.paymentMethod === 'Efectivo') {
-            session.draft.paymentMethod = parsed.paymentMethod;
-          }
-          if (parsed.paymentNotes) session.draft.paymentNotes = String(parsed.paymentNotes).trim();
-          if (parsed.readyToConfirm && session.draft.items && session.draft.address && session.draft.paymentMethod) {
-            session.step = 'confirm';
-            cleanText = formatDraftSummary(session);
-          }
-        } catch (_) {}
-      }
-      if (cleanText) return cleanText;
-    } catch (err) {
-      console.error('Error modelo Gemini', modelName, err?.message || err);
+  const applyParsedJson = (rawReply) => {
+    const match = rawReply.match(/DATA_JSON:\s*(\{.*\})/s);
+    let cleanText = rawReply.replace(/DATA_JSON:\s*\{.*\}/s, '').trim();
+    if (match) {
+      try {
+        const parsed = JSON.parse(match[1]);
+        if (parsed.items && parsed.items !== 'Pendiente') session.draft.items = String(parsed.items).trim();
+        if (Number(parsed.subtotal) > 0) session.draft.subtotal = Number(parsed.subtotal);
+        if (parsed.address && parsed.address !== 'Pendiente') {
+          session.draft.address = String(parsed.address).trim();
+          session.draft.deliveryFee = estimateDeliveryFee(session.draft.address);
+        }
+        if (parsed.paymentMethod === 'Llave' || parsed.paymentMethod === 'Efectivo') session.draft.paymentMethod = parsed.paymentMethod;
+        if (parsed.paymentNotes) session.draft.paymentNotes = String(parsed.paymentNotes).trim();
+        if (parsed.readyToConfirm && session.draft.items && session.draft.address && session.draft.paymentMethod) session.step = 'confirm';
+      } catch (_) {}
     }
+    if (cleanText) session.history.push({ role: 'Asesor', text: cleanText });
+    return cleanText || null;
+  };
+  if (yavoyAi) {
+    const modelos = [process.env.GEMINI_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-pro'].filter(Boolean);
+    for (const modelName of [...new Set(modelos)]) {
+      try {
+        const resp = await yavoyAi.models.generateContent({ model: modelName, contents: `${systemPrompt}\n\nResponde al cliente:` });
+        const out = applyParsedJson(resp?.text || '');
+        if (out) return out;
+      } catch (err) { console.error('Error modelo Gemini', modelName, err?.message || err); }
+    }
+  }
+
+  if (process.env.OPENAI_KEY) {
+    try {
+      const oRes = await fetch('https://openai.com', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${process.env.OPENAI_KEY}` },
+        body: JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userText }], temperature: 0.4, max_tokens: 450 })
+      });
+      if (oRes.ok) {
+        const oJson = await oRes.json();
+        const out = applyParsedJson(oJson?.choices?.[0]?.message?.content || '');
+        if (out) return out;
+      }
+    } catch (e) { console.error('Error respaldo OpenAI:', e?.message || e); }
   }
   return null;
 }
@@ -1168,136 +1243,61 @@ async function handleClientConversation(chatId, text, tgUser) {
   const clean = String(text || '').trim();
   const lower = clean.toLowerCase();
   let session = clientSessions.get(chatId);
+  if (!session) { session = createFreshSession(); session.history = []; clientSessions.set(chatId, session); }
 
-  if (!session) {
-    session = createFreshSession();
-    clientSessions.set(chatId, session);
-  }
+  const activeOrders = getActiveCustomerOrders(chatId);
 
-  // Cargar productos reales de menu_rapido.json si existen
-  let menuItems = [];
-  try {
-    const menuPath = path.join(__dirname, 'menu_rapido.json');
-    if (fs.existsSync(menuPath)) {
-      const mData = JSON.parse(fs.readFileSync(menuPath, 'utf8'));
-      if (Array.isArray(mData.productos)) menuItems = mData.productos;
-    }
-  } catch (_) {}
-
-  if (['/start', 'start', 'hola', 'buenas', 'buenos dias', 'buenas tardes', 'buenas noches', 'reiniciar', 'cancelar', 'empezar de nuevo'].includes(lower)) {
+  if (['/start', 'start', 'hola', 'buenas', 'buenos dias', 'buenos días', 'buenas tardes', 'buenas noches', 'que mas', 'qué más', 'reiniciar', 'cancelar'].includes(lower)) {
     const fresh = createFreshSession();
     fresh.step = 'items';
+    fresh.history = [];
     clientSessions.set(chatId, fresh);
-    return [
-      '¡Hola! Qué gusto saludarte en *¡Ya voy!* 🛵🍔',
-      '',
-      'Cuéntame, ¿qué se te antoja pedir hoy en Dosquebradas o Pereira? *(Puedes pedir hamburguesas, pizza, pollo, perro caliente, salchipapa o cualquier mandado de tienda/farmacia).*',
-    ].join('\n');
+    const menuText = formatMenuForChat(getStrictAvailableMenu());
+    const nombre = tgUser?.first_name ? ` ${tgUser.first_name}` : '';
+    const activeNotice = activeOrders.length > 0
+      ? `\n\n🛵 *Para que lo tengas en cuenta:* Veo que aún tienes activo tu pedido *${activeOrders[0].orderId}* (${activeOrders[0].dispatchStatus || 'En proceso'}). Si deseas hacer otra orden nueva claro que te la despachamos, solo ten presente que iría en otro envío y tendría diferencia en el tiempo de llegada.`
+      : '';
+    const welcomeMsg = `¡Hola${nombre}! Qué más pues, qué gusto saludarte. Bienvenido a *¡Ya voy!* 🤝✨\n\nHoy tenemos recién salido y disponible en nuestra carta:\n${menuText}${activeNotice}\n\nCuéntame, ¿qué se te antoja pedir hoy o a qué barrio de Pereira o Dosquebradas te lo llevamos?`;
+    fresh.history.push({ role: 'Asesor', text: welcomeMsg });
+    return welcomeMsg;
   }
 
-  // Confirmación final del pedido
-  if (session.step === 'confirm' && ['confirmar', 'confirmo', 'si', 'sí', 'dale', 'listo', 'ok', 'vale', 'perfecto', 'de una', 'hágale', 'hagale'].includes(lower)) {
+  if (!session.warnedActiveOrder && activeOrders.length > 0 && !session.draft.items) {
+    session.warnedActiveOrder = true;
+    const ord = activeOrders[0];
+    const aiCtx = await askGeminiAssistant(session, `${clean} [Nota interna: el cliente tiene activo el pedido ${ord.orderId} en "${ord.dispatchStatus}". Avísale con calidez que aún tiene esa orden pendiente/en ruta y que si desea realizar otro pedido claro que se puede, pero saldría aparte con diferencia en el tiempo de llegada]`);
+    if (aiCtx) return aiCtx;
+  }
+  const isConfirmWord = ['confirmar', 'confirmo', 'si', 'sí', 'dale', 'listo', 'ok', 'vale', 'perfecto', 'de una', 'hagale', 'hágale'].includes(lower);
+  if (session.step === 'confirm' && isConfirmWord) {
+    const fee = Number(session.draft.deliveryFee || estimateDeliveryFee(session.draft.address));
+    const sub = Number(session.draft.subtotal || 0);
+    const total = sub + fee;
+    const isLlave = String(session.draft.paymentMethod || '').toLowerCase().includes('llave');
+
+    if (isLlave) {
+      const tempCode = 'PAY-' + Math.floor(1000 + Math.random() * 9000);
+      session.step = 'awaiting_receipt';
+      session.pendingPaymentCode = tempCode;
+      pendingLlaveApprovals.set(tempCode, { tempCode, chatId, tgUser, draft: { ...session.draft, deliveryFee: fee, totalAmount: total }, createdAt: getColombiaTimeStr() });
+      await notifyAdminsTelegram(`⏳ *PEDIDO ESPERANDO PAGO LLAVE (${tempCode})*\nCliente: *${tgUser?.first_name || 'Cliente'}*\nPedido: *${session.draft.items}*\nDirección: *${session.draft.address}*\nTotal: *$${total.toLocaleString('es-CO')} COP*\n*(Aún NO pasa a cocina hasta aprobar comprobante)*.`);
+      return `¡De una! Ya tengo tu pedido listo (*${tempCode}*), pero antes de pasarlo a cocina necesitamos confirmar tu transferencia por *Llave / Bre-B*. 📲\n\n• *Pedido:* ${session.draft.items}\n• *Dirección:* ${session.draft.address}\n${sub > 0 ? `• *Subtotal:* $${sub.toLocaleString('es-CO')} COP\n` : ''}• *Domicilio:* $${fee.toLocaleString('es-CO')} COP\n• *Total a transferir:* *$${total.toLocaleString('es-CO')} COP*\n\nPor favor realiza la transferencia y *envíame por aquí mismo la foto del comprobante*. Apenas verifiquemos el ingreso en el banco, pasa directo a cocina. 👨‍🍳🔥`;
+    }
     const saved = saveConfirmedOrderToSystem(session, tgUser, chatId);
     clientSessions.delete(chatId);
-    if (!saved) {
-      return '⚠️ Hubo un inconveniente al registrar el pedido en el sistema. Intenta de nuevo en un momento.';
-    }
-    const fee = estimateDeliveryFee(saved.neighborhood);
-    notifyAdminsTelegram([
-      '🚨 *NUEVO PEDIDO EN ¡YA VOY!*',
-      `Código: *${saved.orderId}*`,
-      `Cliente: *${tgUser?.first_name || 'Cliente TG'}*`,
-      `Pedido: *${saved.itemsSummary}*`,
-      `Dirección: *${saved.neighborhood}*`,
-      `Domicilio estimado: *$${fee.toLocaleString('es-CO')} COP*`,
-      `Pago: *${saved.paymentDisplay}*`,
-      `PIN: *${saved.deliveryPin}*`
-    ].join('\n'));
-
-    return [
-      '✅ *¡Pedido confirmado y en preparación (5 min)!*',
-      '',
-      `Código: *${saved.orderId}*`,
-      `Pedido: *${saved.itemsSummary}*`,
-      `Dirección: *${saved.neighborhood}*`,
-      `Domicilio estimado: *$${fee.toLocaleString('es-CO')} COP*`,
-      `Método de pago: *${saved.paymentDisplay}*`,
-      `PIN de entrega: *${saved.deliveryPin}*`,
-      '',
-      saved.paymentDisplay.toLowerCase().includes('llave')
-        ? '📲 *Si pagas por Llave / Bre-B, puedes enviarme aquí mismo la foto del comprobante para validarlo al instante.*'
-        : 'Tu orden ya entró en tiempo real al sistema de ¡Ya voy!. Te avisaré por aquí cada avance de tu domicilio. 🛵',
-    ].join('\n');
+    if (!saved) return '⚠️ Tuvimos un inconveniente técnico registrando tu orden. Regálame un segundito e intenta confirmar de nuevo.';
+    await notifyAdminsTelegram(`🚨 *NUEVO PEDIDO EN COCINA (EFECTIVO)*\nCódigo: *${saved.orderId}*\nCliente: *${tgUser?.first_name || 'Cliente TG'}*\nPedido: *${saved.itemsSummary}*\nDirección: *${saved.neighborhood}*\nTotal: *$${total.toLocaleString('es-CO')} COP*\nPago: *${saved.paymentDisplay}*\nPIN: *${saved.deliveryPin}*`);
+    return `✅ *¡Listo pues! Tu pedido ya quedó confirmado y pasó directo a cocina (5 min).* 🔥\n\n• *Código:* ${saved.orderId}\n• *Pedido:* ${saved.itemsSummary}\n• *Dirección:* ${saved.neighborhood}\n${sub > 0 ? `• *Subtotal:* $${sub.toLocaleString('es-CO')} COP\n` : ''}• *Domicilio:* $${fee.toLocaleString('es-CO')} COP\n• *Total a pagar en efectivo:* *$${total.toLocaleString('es-CO')} COP*\n• *Pago:* ${saved.paymentDisplay}\n• *PIN de entrega:* ${saved.deliveryPin}\n\nYa mismo empezamos a prepararlo y te aviso por aquí cuando salga el domiciliario. 🛵`;
   }
 
-  // Intentar respuesta inteligente con Gemini AI primero
-  const aiReply = await askGeminiAssistant(session, clean, menuItems);
-  if (aiReply) {
-    return aiReply;
+  if (session.step === 'awaiting_receipt') {
+    return 'Estoy pendiente de la *foto o captura de tu comprobante de Llave* para confirmar el ingreso con el banco y mandar tu pedido a cocina de una vez. 📲';
   }
 
-  // Respaldo inteligente sin Gemini (con validacion real de preguntas y datos basura)
-  const isOnlyPunctuation = /^[\W_]+$/.test(clean) || clean.length < 4 || /^(jola|ola|hey|ey|alo|buenas|holi|que tal)$/i.test(clean);
-  const isMenuQuestion = /(que tienes|qué tienes|que hay|qué hay|menu|menú|carta|opciones|venden|ofrecen|precios)/i.test(lower);
+  const aiReply = await askGeminiAssistant(session, clean);
+  if (aiReply) return aiReply;
 
-  if (isMenuQuestion) {
-    const lista = menuItems.length > 0
-      ? menuItems.map(m => `• *${m.nombre || m.name}* — ${Number(m.precio || m.price || 0).toLocaleString('es-CO')} COP`).join('\n')
-      : '• *Hamburguesas artesanales y combos*\n• *Pizzas personales y familiares*\n• *Pollo broaster / asado*\n• *Perros calientes y Salchipapas*\n• *Tienda, bebidas y farmacia*';
-    return `¡Claro! Hoy tenemos disponible:\n\n${lista}\n\nDime qué deseas pedir para anotarlo. 😋`;
-  }
-
-  if (lower === 'volver' || lower === 'regresar') {
-    if (session.step === 'confirm') { session.step = 'payment'; return 'Volvemos al método de pago. ¿Pagarás con *Llave* o *Efectivo*?'; }
-    if (session.step === 'payment') { session.step = 'address'; return 'Volvemos a la dirección. ¿Cuál es tu dirección y barrio?'; }
-    if (session.step === 'address') { session.step = 'items'; return 'Volvemos al pedido. ¿Qué productos deseas pedir?'; }
-  }
-
-  if (session.step === 'idle' || session.step === 'items') {
-    if (isOnlyPunctuation) {
-      return 'No alcancé a entender qué producto deseas. Escríbeme por ejemplo: *"2 hamburguesas especiales con gaseosa"* o pregunta *"¿qué tienes?"*.';
-    }
-    session.draft.items = clean;
-    session.step = 'address';
-    return `Anotado: *${clean}*. 👍\n\nAhora dime, ¿cuál es la *dirección exacta* y el *barrio* donde te entregamos?`;
-  }
-
-  if (session.step === 'address') {
-    if (isOnlyPunctuation || clean.length < 5) {
-      return 'Por favor escribe una *dirección y barrio válidos* (por ejemplo: *"Conjunto Mirador Apto 302, Dosquebradas"*).';
-    }
-    session.draft.address = clean;
-    session.step = 'payment';
-    return [
-      `Perfecto, dirección registrada: *${clean}*. 📍`,
-      '',
-      '¿Cómo vas a pagar? Elige *Llave* o *Efectivo*.',
-      '*(Si eliges Efectivo, dime con qué billete pagas o si necesitas devuelta).*',
-    ].join('\n');
-  }
-
-  if (session.step === 'payment') {
-    const detected = normalizePaymentMethod(clean);
-    if (!detected) {
-      return 'Por favor indícame si vas a pagar con *Llave* o *Efectivo*.';
-    }
-    session.draft.paymentMethod = detected;
-    session.draft.paymentNotes = detected === 'Efectivo' ? clean : '';
-    session.step = 'confirm';
-    return formatDraftSummary(session);
-  }
-
-  if (session.step === 'confirm') {
-    const pm = normalizePaymentMethod(clean);
-    if (pm) {
-      session.draft.paymentMethod = pm;
-      session.draft.paymentNotes = pm === 'Efectivo' ? clean : '';
-      return formatDraftSummary(session);
-    }
-    return 'Si todo está correcto, responde *CONFIRMAR*. Si deseas cambiar algo, escribe *VOLVER*.';
-  }
-
-  return '¡Hola! Cuéntame qué se te antoja pedir hoy. 🍔';
+  return `¡Con todo el gusto! Hoy tenemos disponible:\n\n${formatMenuForChat(getStrictAvailableMenu())}\n\nCuéntame qué deseas pedir y a qué dirección de Pereira o Dosquebradas te lo enviamos. 😊`;
 }
 
 let telegramOffset = 0;
@@ -1342,18 +1342,86 @@ async function startTelegramPolling() {
 
       for (const upd of updates) {
         telegramOffset = upd.update_id + 1;
-        const msg = upd.message;
-        if (!msg || !msg.text) continue;
 
+        if (upd.callback_query) {
+          const cb = upd.callback_query;
+          const cbData = String(cb.data || '');
+          const adminId = cb.from?.id;
+          await fetch(`https://telegram.org{TELEGRAM_BOT_TOKEN}/answerCallbackQuery`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ callback_query_id: cb.id })
+          }).catch(() => {});
+
+          if (cbData.startsWith('approve_pay:')) {
+            const code = cbData.split(':')[1];
+            const pending = pendingLlaveApprovals.get(code);
+            if (!pending) { await sendTelegramMessage(adminId, `ℹ️ La orden *${code}* ya fue procesada.`); continue; }
+            pendingLlaveApprovals.delete(code);
+            const tempSess = createFreshSession();
+            tempSess.draft = pending.draft;
+            const saved = saveConfirmedOrderToSystem(tempSess, pending.tgUser, pending.chatId);
+            clientSessions.delete(pending.chatId);
+            if (saved) {
+              await sendTelegramMessage(adminId, `✅ *Pago aprobado.* El pedido *${saved.orderId}* ya entró a cocina y a tu pantalla web.`);
+              await sendTelegramMessage(pending.chatId, `✅ *¡Transferencia confirmada en caja! Tu pedido ya pasó a cocina (5 min).* 👨‍🍳🔥\n\n• *Código:* ${saved.orderId}\n• *Pedido:* ${saved.itemsSummary}\n• *Dirección:* ${saved.neighborhood}\n• *Total pagado:* $${Number(pending.draft.totalAmount || 0).toLocaleString('es-CO')} COP (Llave)\n• *PIN de entrega:* ${saved.deliveryPin}\n\n¡Muchas gracias por tu paciencia! Te aviso por aquí apenas salga el domiciliario. 🛵`);
+            }
+          } else if (cbData.startsWith('reject_pay:')) {
+            const code = cbData.split(':')[1];
+            const pending = pendingLlaveApprovals.get(code);
+            if (pending) {
+              pendingLlaveApprovals.delete(code);
+              await sendTelegramMessage(adminId, `❌ Comprobante rechazado para *${code}*.`);
+              await sendTelegramMessage(pending.chatId, '⚠️ *No pudimos confirmar el ingreso de la transferencia en nuestra cuenta bancaria.* Por favor verifica el comprobante o envíanos una captura legible para pasar tu pedido a cocina.');
+            }
+          }
+          continue;
+        }
+        const msg = upd.message;
+        if (!msg) continue;
         const chatId = msg.chat?.id;
+
+        if (Array.isArray(msg.photo) && msg.photo.length > 0) {
+          const bestPhoto = msg.photo[msg.photo.length - 1];
+          await sendTelegramMessage(chatId, '🔍 ¡Recibido! Ya mismo estoy revisando tu comprobante y validando el ingreso con caja para pasarlo a cocina...');
+          const receipt = await analyzePaymentReceiptPhoto(bestPhoto.file_id);
+          const sess = clientSessions.get(chatId);
+          const payCode = sess?.pendingPaymentCode || ('PAY-' + Math.floor(1000 + Math.random() * 9000));
+
+          if (!pendingLlaveApprovals.has(payCode) && sess?.draft?.items) {
+            pendingLlaveApprovals.set(payCode, { tempCode: payCode, chatId, tgUser: msg.from, draft: { ...sess.draft }, createdAt: getColombiaTimeStr() });
+          }
+
+          if (receipt && receipt.isReceipt) {
+            const captionAdmin = `💳 *VALIDAR INGRESO BANCARIO LLAVE (${payCode})*\nCliente: *${msg.from?.first_name || chatId}*\nPedido: *${sess?.draft?.items || 'Ver chat'}*\nTotal esperado: *$${Number(sess?.draft?.totalAmount || 0).toLocaleString('es-CO')} COP*\nValor leído en foto: *${receipt.amount || 'No visible'}*\nDestino: *${receipt.recipient || 'Llave'}*\nRef: *${receipt.reference || 'N/A'}*\n\n👇 *Revisa tu app del banco y toca un botón:*`;
+            const buttons = [[
+              { text: '✅ Confirmar ingreso y mandar a Cocina', callback_data: `approve_pay:${payCode}` },
+              { text: '❌ No llegó / Rechazar', callback_data: `reject_pay:${payCode}` }
+            ]];
+            for (const aId of adminChatIds) {
+              await sendTelegramPhotoWithButtons(aId, bestPhoto.file_id, captionAdmin, buttons);
+            }
+            await sendTelegramMessage(chatId, '⏳ *Comprobante legible recibido.* En un momentico confirmamos el ingreso en el banco y tu orden entra directo a cocina. ¡No te preocupes que estamos agilizando!');
+          } else {
+            await sendTelegramMessage(chatId, '⚠️ No alcancé a ver un comprobante de transferencia claro en esa imagen. Por favor envíame una captura donde se vea el valor y el número de aprobación de tu *Llave / Bre-B*.');
+          }
+          continue;
+        }
+
+        if (!msg.text) continue;
         const text = String(msg.text).trim();
         const lower = text.toLowerCase();
+
+        if (lower === '/admin' || lower === 'admin alertas') {
+          adminChatIds.add(String(chatId));
+          await sendTelegramMessage(chatId, `🛡️ *Alertas de Administrador activadas* para este chat (\`${chatId}\`). Recibirás aquí cada pedido nuevo y los botones para aprobar pagos por Llave.`);
+          continue;
+        }
 
         if (lower === 'orejas') {
           telegramModeActive = true;
           clientSessions.set(chatId, createFreshSession());
           await sendTelegramMessage(chatId, 'MOD_SYSTEM_V2_ACTIVO');
-          console.log(`[TG] Activado con 'orejas' desde chat ${chatId}`);
           continue;
         }
 
@@ -1363,7 +1431,8 @@ async function startTelegramPolling() {
           console.log(`[TG] Chat ${chatId} -> ${text}`);
         }
       }
-    } catch (err) {
+    
+} catch (err) {
       console.error('Error polling Telegram:', err.message);
       await new Promise((r) => setTimeout(r, 4000));
     }

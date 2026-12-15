@@ -242,3 +242,117 @@
   }
   setInterval(startDomiGpsTracking, 4000);
 })();
+  window.calcYavoyTariff = function (km, opts = {}) {
+    const dist = Math.max(0.5, Number(km || 1));
+    const extraKm = Math.max(0, Math.ceil(dist - 3));
+    const base = 5500;
+    const kmCost = extraKm * 1100;
+    const now = new Date();
+    const isNight = opts.night ?? (now.getHours() >= 20 || now.getHours() < 6);
+    const isSunday = now.getDay() === 0;
+    const nightFee = (isNight || isSunday) ? 2000 : 0;
+    const rainFee = opts.rain ? 2000 : 0;
+    const tip = Math.max(0, Number(opts.tip || 0));
+    const deliveryFee = base + kmCost + nightFee + rainFee;
+    return { dist: Number(dist.toFixed(1)), base, kmCost, nightFee, rainFee, tip, deliveryFee };
+  };
+
+  const ZONAS_KM = {
+    "dosquebradas": 2.0, "santa monica": 2.2, "la pradera": 2.5, "valher": 2.4,
+    "campestre": 3.0, "frailes": 5.5, "centro": 4.2, "alamos": 5.8,
+    "pinares": 5.6, "30 de agosto": 6.8, "cuba": 8.5, "galicia": 11.5,
+    "cerritos": 14.0, "la florida": 12.0, "santa rosa": 16.0, "la virginia": 24.0
+  };
+
+  function estimateKmFromText(text) {
+    const t = String(text || "").toLowerCase();
+    for (const [zona, km] of Object.entries(ZONAS_KM)) {
+      if (t.includes(zona)) return km;
+    }
+    return 3.0;
+  }
+
+  function openTariffModal() {
+    let m = document.getElementById("yvTariffModal");
+    if (!m) {
+      m = document.createElement("div");
+      m.id = "yvTariffModal";
+      m.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
+      m.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:410px;width:100%;padding:18px;box-shadow:0 18px 45px rgba(0,0,0,.25);color:#0f172a;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="margin:0;font-size:17px;">Nuevo domicilio · Tarifa clara</h3>
+          <button type="button" id="yvCloseM" style="border:none;background:none;font-size:18px;cursor:pointer;">✕</button>
+        </div>
+        <form id="yvTariffForm" style="display:flex;flex-direction:column;gap:8px;">
+          <input id="yvBarrio" class="modal-input" placeholder="Barrio / Dirección (ej: Cuba, Pinares, La Pradera)" required />
+          <input id="yvItems" class="modal-input" placeholder="Detalle del pedido" />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="yvKm" class="modal-input" type="number" step="0.5" min="0.5" value="2.5" placeholder="Distancia km" />
+            <input id="yvOrderVal" class="modal-input" type="number" min="0" step="500" placeholder="Valor pedido ($)" required />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;font-size:13px;">
+            <label style="display:flex;gap:6px;align-items:center;"><input id="yvRain" type="checkbox" /> Lluvia (+$2.000)</label>
+            <input id="yvTip" class="modal-input" type="number" min="0" step="500" value="0" placeholder="Propina voluntaria ($)" />
+          </div>
+          <div id="yvPreview" style="background:#f1f5f9;border-radius:10px;padding:9px;font-size:12px;line-height:1.45;"></div>
+          <button type="submit" class="btn-submit green-btn">Despachar domicilio</button>
+        </form>
+      </div>`;
+      document.body.appendChild(m);
+      m.querySelector("#yvCloseM").onclick = () => (m.style.display = "none");
+      const updatePrev = () => {
+        const t = window.calcYavoyTariff(m.querySelector("#yvKm").value, {
+          rain: m.querySelector("#yvRain").checked,
+          tip: m.querySelector("#yvTip").value
+        });
+        m.querySelector("#yvPreview").innerHTML =
+          `Base (0–3 km): <b>$${t.base.toLocaleString("es-CO")}</b> · Extra km: <b>$${t.kmCost.toLocaleString("es-CO")}</b><br>` +
+          `Nocturno/Dom: <b>$${t.nightFee.toLocaleString("es-CO")}</b> · Lluvia: <b>$${t.rainFee.toLocaleString("es-CO")}</b><br>` +
+          `Domicilio: <b>$${t.deliveryFee.toLocaleString("es-CO")}</b> · Propina voluntaria: <b>$${t.tip.toLocaleString("es-CO")}</b>`;
+      };
+      m.querySelector("#yvBarrio").addEventListener("input", (e) => {
+        m.querySelector("#yvKm").value = estimateKmFromText(e.target.value);
+        updatePrev();
+      });
+      ["yvKm", "yvRain", "yvTip"].forEach((id) => m.querySelector("#" + id).addEventListener("input", updatePrev));
+      updatePrev();
+      m.querySelector("#yvTariffForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const t = window.calcYavoyTariff(m.querySelector("#yvKm").value, {
+          rain: m.querySelector("#yvRain").checked,
+          tip: m.querySelector("#yvTip").value
+        });
+        const sid = (typeof currentStore !== "undefined" && currentStore?.id) ? currentStore.id : "tienda-ferre";
+        const res = await fetch(`/api/stores/${encodeURIComponent(sid)}/assign-delivery`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            neighborhood: m.querySelector("#yvBarrio").value.trim(),
+            itemsSummary: m.querySelector("#yvItems").value.trim() || "Pedido",
+            orderTotal: Number(m.querySelector("#yvOrderVal").value || 0),
+            deliveryFee: t.deliveryFee,
+            tip: t.tip,
+            distanceKm: t.dist,
+            dispatchStatus: "Recogiendo"
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          alert(data.error || "Primero pulsa 'Abrir turno'");
+          return;
+        }
+        m.style.display = "none";
+        e.target.reset();
+      });
+    }
+    m.style.display = "flex";
+  }
+
+  window.addEventListener("load", () => {
+    const oldBtn = document.getElementById("addStoreDeliveryBtn");
+    if (!oldBtn) return;
+    const btn = oldBtn.cloneNode(true);
+    oldBtn.parentNode.replaceChild(btn, oldBtn);
+    btn.addEventListener("click", openTariffModal);
+  });
+})();

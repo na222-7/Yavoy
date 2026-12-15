@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   if (window.__yavoyAdminComm) return;
   window.__yavoyAdminComm = true;
 
@@ -351,7 +351,7 @@
         btn.parentNode.replaceChild(clean, btn);
         clean.addEventListener("click", (e) => {
           e.preventDefault();
-          window.open("/api/admin/liquidacion.pdf", "_blank");
+          
         });
       }
     });
@@ -393,4 +393,30 @@
     syncLiquidacionUi();
     setInterval(syncLiquidacionUi, 4000);
   });
+})();
+
+
+(function () {
+  if (window.__yavoySinglePdfGuard) return;
+  window.__yavoySinglePdfGuard = true;
+  let busy = false;
+
+  document.addEventListener("click", function (e) {
+    const btn = e.target && e.target.closest ? e.target.closest("button, a") : null;
+    if (!btn) return;
+    const label = (btn.textContent || "").trim().toLowerCase();
+    if (label !== "exportar csv" && label !== "exportar pdf") return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+
+    btn.textContent = "Exportar PDF";
+    if (busy) return;
+    busy = true;
+    setTimeout(() => { busy = false; }, 1500);
+
+    const url = "/api/admin/liquidacion.pdf?t=" + Date.now();
+    window.location.assign(url);
+  }, true);
 })();

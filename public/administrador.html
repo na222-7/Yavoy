@@ -1021,7 +1021,7 @@
     <button class="nav-tab" onclick="switchTab('soporte', this)">Chat Soporte Tiendas</button>
     <button class="nav-tab" onclick="switchTab('tiendas', this)">Tiendas Aliadas</button>
     <button class="nav-tab" onclick="switchTab('flota', this)">Domiciliarios</button>
-    <button class="nav-tab" onclick="switchTab('liquidacion', this)">Liquidación</button>
+    <button class="nav-tab" >Liquidación</button>
   </nav>
 
   <!-- ================= CONTENIDO PRINCIPAL ================= -->
@@ -1194,7 +1194,7 @@
       <div id="tab-liquidacion" class="tab-view">
         <div class="board-header">
           <h1 class="board-title">Liquidación de Servicios (20%)</h1>
-          <button class="btn btn-primary" onclick="exportarCorteCSV()">Exportar CSV</button>
+          <button class="btn btn-primary" >Exportar CSV</button>
         </div>
         <div class="table-card" style="margin-top: 10px;">
           <table class="exec-table">
@@ -1701,7 +1701,7 @@
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
-      link.download = `liquidacion_yavoy_${new Date().toISOString().slice(0, 10)}.csv`;
+      link.download = `desactivado_csv_${new Date().toISOString().slice(0, 10)}.csv`;
       link.click();
     }
 

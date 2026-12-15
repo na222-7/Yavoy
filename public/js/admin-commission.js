@@ -58,7 +58,7 @@
 
   let cfg = { enabled: true, feePerDelivery: 1000 };
 
-  async function renderAdminState() {
+  async function renderAdminState() { window.__yvAllowKpiWrite = true;
     try {
       const [resCfg, resDom] = await Promise.all([
         fetch("/api/admin/commission", { cache: "no-store" }),
@@ -154,12 +154,73 @@
         }
       }
 
-      repairTextNodes();
-    } catch (_) {}
+      repairTextNodes(); } finally { window.__yvAllowKpiWrite = false; } try {} catch (_) {}
   }
 
   window.addEventListener("DOMContentLoaded", () => {
     renderAdminState();
     setInterval(renderAdminState, 4000);
   });
+})();
+
+
+(function () {
+  if (window.__yavoyLockKpis) return;
+  window.__yavoyLockKpis = true;
+
+  const lockedValues = new WeakMap();
+  const desc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+
+  if (desc && desc.set && desc.get) {
+    Object.defineProperty(Node.prototype, 'textContent', {
+      configurable: true,
+      get: function () {
+        return desc.get.call(this);
+      },
+      set: function (val) {
+        if (this.nodeType === 1 && this.dataset && this.dataset.yvLock === '1' && !window.__yvAllowKpiWrite) {
+          return;
+        }
+        let cleanVal = val;
+        if (typeof cleanVal === 'string' && (cleanVal.includes('Ã') || cleanVal.includes('Â'))) {
+          cleanVal = cleanVal
+            .replace(/Ã¡/g, 'á').replace(/Ã©/g, 'é').replace(/Ã­/g, 'í')
+            .replace(/Ã³/g, 'ó').replace(/Ãº/g, 'ú').replace(/Ã±/g, 'ñ')
+            .replace(/Â·/g, '·').replace(/Â/g, '');
+        }
+        lockedValues.set(this, cleanVal);
+        return desc.set.call(this, cleanVal);
+      }
+    });
+  }
+
+  function tagCards() {
+    const needles = ['comisión gerencia', 'comision gerencia', 'total domicilios hoy', 'pedidos registrados', 'en tienda / en ruta', 'por asignar'];
+    document.querySelectorAll('div, section, article').forEach((el) => {
+      if (el.children.length < 2 || el.children.length > 4) return;
+      const head = (el.firstElementChild?.textContent || '').trim().toLowerCase();
+      if (needles.some((n) => head.includes(n))) {
+        el.firstElementChild.dataset.yvLock = '1';
+        el.children[1].dataset.yvLock = '1';
+      }
+    });
+  }
+
+  const origFetch = window.fetch;
+  window.fetch = function () {
+    return origFetch.apply(this, arguments).then((res) => {
+      setTimeout(() => {
+        window.__yvAllowKpiWrite = true;
+        tagCards();
+        window.__yvAllowKpiWrite = false;
+      }, 0);
+      return res;
+    });
+  };
+
+  setInterval(() => {
+    window.__yvAllowKpiWrite = true;
+    tagCards();
+    window.__yvAllowKpiWrite = false;
+  }, 500);
 })();

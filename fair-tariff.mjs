@@ -108,7 +108,8 @@ export async function calculateFairDeliveryQuote({ store, neighborhood, destLat,
     getWeatherAt(dest.lat, dest.lng)
   ]);
 
-  const rainFee = Math.max(wOrigin.fee, wDest.fee);
+  const localRain = isLocalRainConfirmed(origin.lat, origin.lng) || isLocalRainConfirmed(dest.lat, dest.lng);
+  const rainFee = Math.max(wOrigin.fee, wDest.fee, localRain ? 1500 : 0);
   let rainPoint = "ninguno";
   if (rainFee > 0) {
     if (wOrigin.fee === rainFee && wDest.fee === rainFee) rainPoint = "tienda y destino";
@@ -185,4 +186,27 @@ export function computePlatformFee(deliveryFee, feePerDelivery = 1000, enabled =
     platformPct,
     courierNetFee: gross - platformFee
   };
+}
+
+
+const localRainReports = new Map();
+const RAIN_REPORT_TTL_MS = 45 * 60 * 1000;
+
+export function reportLocalRain({ courierId, lat, lng }) {
+  const key = Number(lat).toFixed(2) + ',' + Number(lng).toFixed(2);
+  const now = Date.now();
+  const list = (localRainReports.get(key) || []).filter((r) => now - r.at < RAIN_REPORT_TTL_MS);
+  const id = String(courierId || 'anon');
+  const next = list.filter((r) => r.id !== id);
+  next.push({ id, at: now });
+  localRainReports.set(key, next);
+  return { zone: key, confirmations: next.length, active: next.length >= 2 };
+}
+
+export function isLocalRainConfirmed(lat, lng) {
+  const key = Number(lat).toFixed(2) + ',' + Number(lng).toFixed(2);
+  const now = Date.now();
+  const list = (localRainReports.get(key) || []).filter((r) => now - r.at < RAIN_REPORT_TTL_MS);
+  localRainReports.set(key, list);
+  return list.length >= 2;
 }

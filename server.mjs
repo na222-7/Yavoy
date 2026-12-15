@@ -1,4 +1,4 @@
-import { calculateFairDeliveryQuote, readjustActiveOrders, computePlatformFee } from './fair-tariff.mjs';
+import { calculateFairDeliveryQuote, readjustActiveOrders, computePlatformFee, reportLocalRain } from './fair-tariff.mjs';
 import mongoose from 'mongoose';
 import { GoogleGenAI } from '@google/genai';
 import express from 'express';
@@ -2754,4 +2754,15 @@ app.get('/api/admin/liquidacion.pdf', (req, res) => {
   );
 
   doc.end();
+});
+
+
+app.post('/api/domi/rain-report', (req, res) => {
+  const lat = Number(req.body?.lat);
+  const lng = Number(req.body?.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return res.status(400).json({ ok: false, error: 'Activa el GPS para reportar lluvia en tu zona.' });
+  }
+  const result = reportLocalRain({ courierId: req.body?.cedula || req.ip, lat, lng });
+  res.json({ ok: true, ...result });
 });

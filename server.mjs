@@ -1108,29 +1108,31 @@ function saveRawMenu(menuObj) {
 
 async function sendTelegramKeyboard(chatId, text, inlineKeyboard) {
   if (!TELEGRAM_BOT_TOKEN || !chatId) return;
-  const r = await fetch(`https://telegram.org{TELEGRAM_BOT_TOKEN}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      chat_id: chatId,
-      text,
-      parse_mode: 'Markdown',
-      reply_markup: { inline_keyboard: inlineKeyboard }
-    })
-  }).catch(() => null);
-  if (!r || !r.ok) {
-    await fetch(`https://telegram.org{TELEGRAM_BOT_TOKEN}/sendMessage`, {
+  const apiUrl = `https://telegram.org{TELEGRAM_BOT_TOKEN}/sendMessage`;
+  try {
+    const r = await fetch(apiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: chatId,
-        text: String(text || '').replace(/[*_`]/g, ''),
+        text,
+        parse_mode: 'Markdown',
         reply_markup: { inline_keyboard: inlineKeyboard }
       })
-    }).catch(() => {});
-  }
-}
+    });
+    if (r.ok) return;
+  } catch (_) {}
 
+  await fetch(apiUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text: String(text || '').replace(/[*_`]/g, ''),
+      reply_markup: { inline_keyboard: inlineKeyboard }
+    })
+  }).catch((e) => console.error('Error teclado TG:', e?.message || e));
+}
 async function showModMainPanel(chatId) {
   const menu = loadRawMenu();
   const prods = Array.isArray(menu.productos) ? menu.productos : [];
@@ -1607,6 +1609,26 @@ async function sendTelegramMessage(chatId, text) {
 }
 
 async function startTelegramPolling() {
+  try {
+    await fetch(`https://telegram.org{TELEGRAM_BOT_TOKEN}/setMyCommands`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        commands: [
+          { command: 'start', description: 'Iniciar o ver carta disponible' },
+          { command: 'adm', description: 'Entrar al modo Administrador' },
+          { command: 'mod', description: 'Editar menu, variantes y precios' },
+          { command: 'chat', description: 'Buzon y chat directo con tiendas' },
+          { command: 'kpi', description: 'Ver KPIs del panel web' },
+          { command: 'pedidos', description: 'Ver ordenes activas' },
+          { command: 'cierre', description: 'Resumen de caja Efectivo y Llave' },
+          { command: 'flota', description: 'Activar o desactivar domiciliarios' },
+          { command: 'comandos', description: 'Lista de comandos disponibles' },
+          { command: 'salirmod', description: 'Cerrar sesion de Administrador' }
+        ]
+      })
+    });
+  } catch (_) {}
   if (!TELEGRAM_BOT_TOKEN) return;
   try { await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/deleteWebhook?drop_pending_updates=false`); } catch (_) {}
 

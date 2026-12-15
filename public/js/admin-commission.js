@@ -1,4 +1,17 @@
 (function () {
+  if (window.__yavoyBlockCsvAnchor) return;
+  window.__yavoyBlockCsvAnchor = true;
+  const origClick = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    const dl = String(this.getAttribute("download") || this.download || "").toLowerCase();
+    const href = String(this.getAttribute("href") || this.href || "").toLowerCase();
+    if (dl.endsWith(".csv") || href.startsWith("data:text/csv") || dl.includes("liquidacion_yavoy")) {
+      return;
+    }
+    return origClick.apply(this, arguments);
+  };
+})();
+(function () {
   if (window.__yavoyAdminComm) return;
   window.__yavoyAdminComm = true;
 

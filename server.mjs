@@ -2627,3 +2627,58 @@ app.post('/api/admin/commission', (req, res) => {
   saveDb(db);
   res.json({ ok: true, config: db.commissionConfig });
 });
+
+
+app.get('/api/admin/liquidacion.pdf', (req, res) => {
+  const cfg = db.commissionConfig || { enabled: true, feePerDelivery: 1000 };
+  const orders = [];
+  for (const shift of Object.values(db.shifts || {})) {
+    const store = (db.stores && db.stores[shift.storeId]) || {};
+    for (const d of (shift.deliveries || [])) {
+      if (d.cancelled || String(d.dispatchStatus || '').toLowerCase() === 'cancelled') continue;
+      orders.push({ ...d, storeName: store.name || shift.storeId || 'Tienda Yavoy' });
+    }
+  }
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', 'attachment; filename="liquidacion-yavoy.pdf"');
+
+  const doc = new PDFDocument({ margin: 36 });
+  doc.pipe(res);
+
+  doc.fontSize(17).fillColor('#00A859').text('¡Ya voy! — Liquidación de Servicios');
+  doc.moveDown(0.3);
+  doc.fontSize(10).fillColor('#111111').text(
+    'Regla comisión: ' + (cfg.enabled ? formatCOP(cfg.feePerDelivery) + ' por domicilio' : 'Desactivada')
+  );
+  doc.moveDown(0.8);
+
+  let sumGross = 0;
+  let sumComm = 0;
+  let sumTips = 0;
+
+  if (!orders.length) {
+    doc.fontSize(11).fillColor('#444444').text('No hay domicilios registrados para liquidar.');
+  } else {
+    orders.forEach((d, i) => {
+      const calc = computePlatformFee(d.deliveryFee, cfg.feePerDelivery, cfg.enabled);
+      const tip = Math.max(0, Number(d.tip || 0));
+      sumGross += calc.grossFee;
+      sumComm += calc.platformFee;
+      sumTips += tip;
+      doc.fontSize(9.5).fillColor('#111111').text(
+        `${i + 1}. ${d.orderId} | ${d.storeName} | ${d.neighborhood || '-'} | Domi: ${d.courierName || 'Por asignar'} | Tarifa: ${formatCOP(calc.grossFee)} | Comisión: ${formatCOP(calc.platformFee)} (${calc.platformPct}%) | Neto domi: ${formatCOP(calc.courierNetFee)} | Propina: ${formatCOP(tip)}`
+      );
+      doc.moveDown(0.25);
+    });
+  }
+
+  const avgPct = sumGross > 0 ? ((sumComm / sumGross) * 100).toFixed(2) : '0.00';
+  doc.moveDown(0.8);
+  doc.fontSize(11).fillColor('#0f172a').text(`Total domicilios: ${orders.length}`);
+  doc.text(`Total tarifas domicilio: ${formatCOP(sumGross)}`);
+  doc.text(`Total comisión Yavoy (${avgPct}% equiv.): ${formatCOP(sumComm)}`);
+  doc.text(`Total neto domiciliarios (sin propinas): ${formatCOP(sumGross - sumComm)}`);
+  doc.text(`Total propinas voluntarias (100% domi): ${formatCOP(sumTips)}`);
+  doc.end();
+});

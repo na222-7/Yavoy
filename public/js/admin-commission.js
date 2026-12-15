@@ -323,3 +323,74 @@
     });
   });
 })();
+(function () {
+  if (window.__yavoyLiqPdf) return;
+  window.__yavoyLiqPdf = true;
+
+  const cop = (n) => "$" + Number(n || 0).toLocaleString("es-CO");
+
+  async function syncLiquidacionUi() {
+    document.querySelectorAll("h1,h2,h3,h4,div,span").forEach((el) => {
+      if (el.children.length === 0 && /liquidaci[oó]n de servicios \(20%\)/i.test(el.textContent || "")) {
+        el.textContent = "Liquidación de Servicios";
+      }
+    });
+
+    document.querySelectorAll("th").forEach((th) => {
+      if (/comisi[oó]n\s*\(20%\)/i.test(th.textContent || "")) {
+        th.textContent = "COMISIÓN (% equiv.)";
+      }
+    });
+
+    document.querySelectorAll("button").forEach((btn) => {
+      const txt = (btn.textContent || "").trim().toLowerCase();
+      if (txt === "exportar csv" || (txt === "exportar pdf" && !btn.dataset.pdfBound)) {
+        const clean = btn.cloneNode(true);
+        clean.textContent = "Exportar PDF";
+        clean.dataset.pdfBound = "1";
+        btn.parentNode.replaceChild(clean, btn);
+        clean.addEventListener("click", (e) => {
+          e.preventDefault();
+          window.open("/api/admin/liquidacion.pdf", "_blank");
+        });
+      }
+    });
+
+    const thMatch = Array.from(document.querySelectorAll("th")).find((th) =>
+      /comisi[oó]n/i.test(th.textContent || "")
+    );
+    const tbody = thMatch?.closest("table")?.querySelector("tbody");
+    if (!tbody) return;
+
+    try {
+      const [resCfg, resDom] = await Promise.all([
+        fetch("/api/admin/commission", { cache: "no-store" }),
+        fetch("/api/domicilios", { cache: "no-store" })
+      ]);
+      const cfg = (await resCfg.json().catch(() => ({}))).config || { enabled: true, feePerDelivery: 1000 };
+      const raw = await resDom.json().catch(() => []);
+      const orders = (Array.isArray(raw) ? raw : []).filter(
+        (d) => !d.cancelled && String(d.dispatchStatus || "").toLowerCase() !== "cancelled"
+      );
+
+      tbody.innerHTML = orders.map((d) => {
+        const fee = Math.max(0, Number(d.deliveryFee || 0));
+        const comm = cfg.enabled && fee > 0 ? Math.min(fee, Number(cfg.feePerDelivery || 0)) : 0;
+        const pct = fee > 0 ? ((comm / fee) * 100).toFixed(2) : "0.00";
+        return `<tr>
+          <td>${d.orderId || "-"}</td>
+          <td>${d.storeName || d.storeId || "-"}</td>
+          <td>${d.neighborhood || "-"}</td>
+          <td>${d.courierName || "Por asignar"}</td>
+          <td>${cop(fee)}</td>
+          <td>${cop(comm)} (${pct}%)</td>
+        </tr>`;
+      }).join("");
+    } catch (_) {}
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    syncLiquidacionUi();
+    setInterval(syncLiquidacionUi, 4000);
+  });
+})();

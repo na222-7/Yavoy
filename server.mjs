@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+﻿import { GoogleGenAI } from '@google/genai';
 import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
@@ -2481,5 +2481,6 @@ app.post("/api/chat/:channelId", (req, res) => {
   }
 });
 // --- FIN BLINDAJE CHAT ---
+
 
 

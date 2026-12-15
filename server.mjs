@@ -1072,6 +1072,10 @@ Si definitivamente NO es un comprobante de pago (ej. una selfie o paisaje), resp
 }
 // === UPGRADE V4: INVENTARIO ESTRICTO, TOTAL REAL, MEMORIA Y APROBACION LLAVE ===
 // === PANEL INTERACTIVO /MOD (MENU, VARIANTES, PRECIOS Y ROLES) ===
+const MOD_ACCESS_PIN = String(process.env.MOD_PIN || '2026').trim();
+const modAwaitingPin = new Set();
+function isChatAuthorizedMod(id) { const s = String(id); if (adminChatIds.has(s)) return true; const st = loadRolesState(); if (Array.isArray(st.rolPorChat) && st.rolPorChat.some(r => String(r.chatId) === s)) { adminChatIds.add(s); return true; } return false; }
+function authorizeChatMod(id, u) { const s = String(id); adminChatIds.add(s); const st = loadRolesState(); if (!Array.isArray(st.rolPorChat)) st.rolPorChat = []; if (!st.rolPorChat.some(r => String(r.chatId) === s)) { st.rolPorChat.push({ chatId: s, nombre: u?.first_name || 'Admin', rol: 'Administrador', fecha: getColombiaTimeStr() }); saveRolesState(st); } }
 const modPendingPriceEdit = new Map();
 
 function loadRolesState() {

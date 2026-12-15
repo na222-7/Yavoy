@@ -1371,6 +1371,17 @@ app.delete('/api/admin/domis/:id', (req, res) => {
   }
 });
 // ==================== API CHAT EN TIEMPO REAL (GERENCIA <-> TIENDAS Y DOMICILIARIOS) ====================
+
+function normChatSlug(raw) {
+  return decodeURIComponent(String(raw || ""))
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
 app.get('/api/chat/channels-legacy', (req, res) => {
   try {
     const channels = [];
@@ -1433,7 +1444,7 @@ app.get("/api/chat/all-channels", (req, res) => {
     const l = [], s = new Set();
     const toArr = (v) => Array.isArray(v) ? v : (v && typeof v === "object" ? Object.values(v) : []);
     const add = (id, n, cat, m) => {
-      id = String(id || "").trim();
+      id = normChatSlug(id) || String(id || "").trim().toLowerCase();
       if (!id || s.has(id)) return;
       s.add(id);
       const ms = Array.isArray(db.chats[id]) ? db.chats[id] : [];
@@ -1482,13 +1493,27 @@ app.get("/api/chat/all-channels", (req, res) => {
 app.get('/api/chat/:channelId', (req, res) => {
   if (!db.chats || typeof db.chats !== 'object') db.chats = {};
   const raw = decodeURIComponent(String(req.params.channelId || '')).trim();
-  const slug = raw.toLowerCase().replace(/\s+/g, '-');
-  if (Array.isArray(db.chats[raw]) && db.chats[raw].length > 0) return res.json(db.chats[raw]);
-  if (Array.isArray(db.chats[slug]) && db.chats[slug].length > 0) return res.json(db.chats[slug]);
-  // Buscar coincidencia insensible a mayúsculas o guiones en db.chats
-  const keyMatch = Object.keys(db.chats).find(k => k.toLowerCase() === raw.toLowerCase() || k.toLowerCase() === slug);
-  if (keyMatch && Array.isArray(db.chats[keyMatch])) return res.json(db.chats[keyMatch]);
-  res.json(Array.isArray(db.chats[raw]) ? db.chats[raw] : []);
+  const slug = normChatSlug(raw) || raw.toLowerCase();
+
+  // Fusionar mensajes si existian claves duplicadas (ej: TestDosquebradas y testdosquebradas)
+  let merged = [];
+  for (const k of Object.keys(db.chats)) {
+    if (normChatSlug(k) === slug && Array.isArray(db.chats[k])) {
+      merged = merged.concat(db.chats[k]);
+      if (k !== slug) delete db.chats[k];
+    }
+  }
+  if (merged.length > 0) {
+    // Ordenar por id/timestamp y quitar duplicados exactos
+    const seen = new Set();
+    db.chats[slug] = merged.filter(m => {
+      const sig = String(m.id || '') + '|' + String(m.text || '') + '|' + String(m.time || '');
+      if (seen.has(sig)) return false;
+      seen.add(sig);
+      return true;
+    }).sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0));
+  }
+  res.json(Array.isArray(db.chats[slug]) ? db.chats[slug] : []);
 });
 
 
@@ -1524,7 +1549,8 @@ app.post("/api/chat/:channelId/close", (req, res) => {
 app.post("/api/chat/:channelId", (req, res) => {
   try {
     if (!db.chats || typeof db.chats !== 'object') db.chats = {};
-    const ch = String(req.params.channelId);
+    const rawCh = decodeURIComponent(String(req.params.channelId || '')).trim();
+    const ch = normChatSlug(rawCh) || rawCh.toLowerCase();
     const { sender, senderName, text } = req.body || {};
     if (!text || !String(text).trim()) {
       return res.status(400).json({ ok: false, error: 'Mensaje vacío' });

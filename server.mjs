@@ -2632,8 +2632,8 @@ app.post('/api/admin/commission', (req, res) => {
 app.get('/api/admin/liquidacion.pdf', (req, res) => {
   const cfg = db.commissionConfig || { enabled: true, feePerDelivery: 1000 };
   const company = db.companyInfo || {};
-  const operatorName = process.env.YAVOY_OPERATOR_NAME || company.operatorName || 'Configurar titular en YAVOY_OPERATOR_NAME';
-  const nit = process.env.YAVOY_NIT || company.nit || 'Configurar NIT en YAVOY_NIT';
+  const operatorName = process.env.YAVOY_OPERATOR_NAME || company.operatorName || '¡Ya voy!';
+  const nit = process.env.YAVOY_NIT || company.nit || '000000000-0';
   const cityLabel = process.env.YAVOY_CITY || company.city || 'Dosquebradas - Pereira';
   const nowStr = new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' });
 

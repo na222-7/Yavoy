@@ -981,8 +981,75 @@ function saveConfirmedOrderToSystem(session, tgUser, chatId = null) {
   return delivery;
 }
 
+async function askGeminiAssistant(session, userText, menuItems) {
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  if (!apiKey) return null;
+
+  const menuDesc = menuItems.length > 0
+    ? menuItems.map(m => `- ${m.nombre || m.name}: ${m.precio || m.price || 0} COP`).join('\n')
+    : '- Hamburguesas artesanales, Pizzas, Pollo broaster/asado, Perros calientes, Salchipapas, Comida rápida, Licores y Tienda/Farmacia en Dosquebradas y Pereira.';
+
+  const systemPrompt = `Eres el asistente virtual de "¡Ya voy!" en Dosquebradas y Pereira (Colombia). Eres cálido, ágil y natural.
+Tu objetivo es tomar el pedido del cliente paso a paso:
+1. Productos/antojo que desea pedir.
+2. Dirección exacta y barrio en Dosquebradas o Pereira.
+3. Método de pago: SOLO "Llave" (transferencia Bre-B) o "Efectivo" (si es efectivo, preguntar con qué billete paga).
+4. Cuando tengas los 3 datos claros y válidos, pedirle que responda CONFIRMAR.
+
+Catálogo disponible hoy:
+${menuDesc}
+
+Estado actual del carrito del cliente:
+- Productos: ${session.draft.items || 'Pendiente'}
+- Dirección: ${session.draft.address || 'Pendiente'}
+- Método de pago: ${session.draft.paymentMethod || 'Pendiente'} ${session.draft.paymentNotes ? '(' + session.draft.paymentNotes + ')' : ''}
+
+Reglas estrictas:
+- Si el cliente pregunta "qué tienes", "menú" o saluda, respóndele amablemente con el catálogo y pregúntale qué se le antoja, SIN anotar su pregunta como producto.
+- No aceptes signos como "..." o texto sin sentido como dirección o producto.
+- Responde siempre en español corto y claro (máximo 4 líneas), y al final de tu respuesta incluye una línea oculta con formato JSON exacto así:
+DATA_JSON:{"items":"...","address":"...","paymentMethod":"Llave|Efectivo|","paymentNotes":"...","readyToConfirm":false}`;
+
+  try {
+    const resp = await fetch(`https://googleapis.com{encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\nMensaje del cliente: "${userText}"` }] }],
+        generationConfig: { temperature: 0.4, maxOutputTokens: 350 }
+      })
+    });
+    if (!resp.ok) return null;
+    const json = await resp.json();
+    const rawReply = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    if (!rawReply) return null;
+
+    const match = rawReply.match(/DATA_JSON:\s*(\{.*\})/s);
+    let cleanText = rawReply.replace(/DATA_JSON:\s*\{.*\}/s, '').trim();
+    if (match) {
+      try {
+        const parsed = JSON.parse(match[1]);
+        if (parsed.items && parsed.items !== 'Pendiente') session.draft.items = String(parsed.items).trim();
+        if (parsed.address && parsed.address !== 'Pendiente') session.draft.address = String(parsed.address).trim();
+        if (parsed.paymentMethod === 'Llave' || parsed.paymentMethod === 'Efectivo') {
+          session.draft.paymentMethod = parsed.paymentMethod;
+        }
+        if (parsed.paymentNotes) session.draft.paymentNotes = String(parsed.paymentNotes).trim();
+        if (parsed.readyToConfirm && session.draft.items && session.draft.address && session.draft.paymentMethod) {
+          session.step = 'confirm';
+          cleanText = formatDraftSummary(session);
+        }
+      } catch (_) {}
+    }
+    return cleanText || null;
+  } catch (_) {
+    return null;
+  }
+}
+
 async function handleClientConversation(chatId, text, tgUser) {
-  const lower = text.toLowerCase().trim();
+  const clean = String(text || '').trim();
+  const lower = clean.toLowerCase();
   let session = clientSessions.get(chatId);
 
   if (!session) {
@@ -990,108 +1057,115 @@ async function handleClientConversation(chatId, text, tgUser) {
     clientSessions.set(chatId, session);
   }
 
-  if (['/start', 'start', 'hola', 'reiniciar', 'cancelar', 'empezar de nuevo'].includes(lower)) {
+  // Cargar productos reales de menu_rapido.json si existen
+  let menuItems = [];
+  try {
+    const menuPath = path.join(__dirname, 'menu_rapido.json');
+    if (fs.existsSync(menuPath)) {
+      const mData = JSON.parse(fs.readFileSync(menuPath, 'utf8'));
+      if (Array.isArray(mData.productos)) menuItems = mData.productos;
+    }
+  } catch (_) {}
+
+  if (['/start', 'start', 'hola', 'buenas', 'buenos dias', 'buenas tardes', 'buenas noches', 'reiniciar', 'cancelar', 'empezar de nuevo'].includes(lower)) {
     const fresh = createFreshSession();
     fresh.step = 'items';
     clientSessions.set(chatId, fresh);
-    return '¡Listo! Empezamos de nuevo sin problema. ¿Qué productos o qué antojo quieres pedir hoy?';
-  }
-
-  if (lower === 'volver' || lower === 'regresar') {
-    if (session.step === 'confirm') {
-      session.step = 'payment';
-      return 'Volvemos al método de pago. ¿Pagarás con *Llave* o *Efectivo*? (Si es efectivo, dime también con qué billete pagas o si necesitas devuelta).';
-    }
-    if (session.step === 'payment') {
-      session.step = 'address';
-      return 'Volvemos a la dirección. ¿A qué dirección o barrio te llevamos el pedido?';
-    }
-    if (session.step === 'address') {
-      session.step = 'items';
-      return 'Volvemos a los productos. ¿Qué deseas pedir?';
-    }
-  }
-
-  if (session.step === 'idle') {
-    session.step = 'items';
     return [
-      '¡Hola! Qué gusto saludarte. 😊',
+      '¡Hola! Qué gusto saludarte en *¡Ya voy!* 🛵🍔',
       '',
-      'Bienvenido a *¡Ya voy!* 🛵🍔 ¿Qué tal va tu día? Cuéntame, ¿con qué antojo te gustaría consentirte hoy o qué te estás imaginando para comer? Estoy aquí para ayudarte a armar tu pedido con todo el gusto.',
+      'Cuéntame, ¿qué se te antoja pedir hoy en Dosquebradas o Pereira? *(Puedes pedir hamburguesas, pizza, pollo, perro caliente, salchipapa o cualquier mandado de tienda/farmacia).*',
     ].join('\n');
   }
 
-  if (session.step === 'items') {
-    session.draft.items = text;
+  // Confirmación final del pedido
+  if (session.step === 'confirm' && ['confirmar', 'confirmo', 'si', 'sí', 'dale', 'listo'].includes(lower)) {
+    const saved = saveConfirmedOrderToSystem(session, tgUser, chatId);
+    clientSessions.delete(chatId);
+    if (!saved) {
+      return '⚠️ Hubo un inconveniente al registrar el pedido en el sistema. Intenta de nuevo en un momento.';
+    }
+    return [
+      '✅ *¡Pedido confirmado y en preparación (5 min)!*',
+      '',
+      `Código: *${saved.orderId}*`,
+      `Pedido: *${saved.itemsSummary}*`,
+      `Dirección: *${saved.neighborhood}*`,
+      `Método de pago: *${saved.paymentDisplay}*`,
+      `PIN de entrega: *${saved.deliveryPin}*`,
+      '',
+      'Tu orden ya entró en tiempo real al sistema de ¡Ya voy!. Te avisaré por aquí cada avance de tu domicilio. 🛵',
+    ].join('\n');
+  }
+
+  // Intentar respuesta inteligente con Gemini AI primero
+  const aiReply = await askGeminiAssistant(session, clean, menuItems);
+  if (aiReply) {
+    return aiReply;
+  }
+
+  // Respaldo inteligente sin Gemini (con validacion real de preguntas y datos basura)
+  const isOnlyPunctuation = /^[\W_]+$/.test(clean) || clean.length < 3;
+  const isMenuQuestion = /(que tienes|qué tienes|que hay|qué hay|menu|menú|carta|opciones|venden|ofrecen|precios)/i.test(lower);
+
+  if (isMenuQuestion) {
+    const lista = menuItems.length > 0
+      ? menuItems.map(m => `• *${m.nombre || m.name}* — ${Number(m.precio || m.price || 0).toLocaleString('es-CO')} COP`).join('\n')
+      : '• *Hamburguesas artesanales y combos*\n• *Pizzas personales y familiares*\n• *Pollo broaster / asado*\n• *Perros calientes y Salchipapas*\n• *Tienda, bebidas y farmacia*';
+    return `¡Claro! Hoy tenemos disponible:\n\n${lista}\n\nDime qué deseas pedir para anotarlo. 😋`;
+  }
+
+  if (lower === 'volver' || lower === 'regresar') {
+    if (session.step === 'confirm') { session.step = 'payment'; return 'Volvemos al método de pago. ¿Pagarás con *Llave* o *Efectivo*?'; }
+    if (session.step === 'payment') { session.step = 'address'; return 'Volvemos a la dirección. ¿Cuál es tu dirección y barrio?'; }
+    if (session.step === 'address') { session.step = 'items'; return 'Volvemos al pedido. ¿Qué productos deseas pedir?'; }
+  }
+
+  if (session.step === 'idle' || session.step === 'items') {
+    if (isOnlyPunctuation) {
+      return 'No alcancé a entender qué producto deseas. Escríbeme por ejemplo: *"2 hamburguesas especiales con gaseosa"* o pregunta *"¿qué tienes?"*.';
+    }
+    session.draft.items = clean;
     session.step = 'address';
-    return `Anotado: *${text}*. 👍\n\nAhora cuéntame, ¿cuál es la *dirección* y el *barrio* donde te entregamos?`;
+    return `Anotado: *${clean}*. 👍\n\nAhora dime, ¿cuál es la *dirección exacta* y el *barrio* donde te entregamos?`;
   }
 
   if (session.step === 'address') {
-    session.draft.address = text;
+    if (isOnlyPunctuation || clean.length < 5) {
+      return 'Por favor escribe una *dirección y barrio válidos* (por ejemplo: *"Conjunto Mirador Apto 302, Dosquebradas"*).';
+    }
+    session.draft.address = clean;
     session.step = 'payment';
     return [
-      `Perfecto, dirección registrada: *${text}*. 📍`,
+      `Perfecto, dirección registrada: *${clean}*. 📍`,
       '',
       '¿Cómo vas a pagar? Elige *Llave* o *Efectivo*.',
-      '*(Si eliges Efectivo, cuéntame de una vez con qué billete pagas o si necesitas devuelta).*',
+      '*(Si eliges Efectivo, dime con qué billete pagas o si necesitas devuelta).*',
     ].join('\n');
   }
 
   if (session.step === 'payment') {
-    const detected = normalizePaymentMethod(text);
+    const detected = normalizePaymentMethod(clean);
     if (!detected) {
-      return 'Por favor indícame si tu método de pago es *Llave* o *Efectivo* para continuar.';
+      return 'Por favor indícame si vas a pagar con *Llave* o *Efectivo*.';
     }
     session.draft.paymentMethod = detected;
-    session.draft.paymentNotes = detected === 'Efectivo' ? text : '';
+    session.draft.paymentNotes = detected === 'Efectivo' ? clean : '';
     session.step = 'confirm';
     return formatDraftSummary(session);
   }
 
   if (session.step === 'confirm') {
-    if (lower === 'confirmar' || lower === 'confirmo' || lower === 'si' || lower === 'sí') {
-      const saved = saveConfirmedOrderToSystem(session, tgUser, chatId);
-      clientSessions.delete(chatId);
-      if (!saved) {
-        return '⚠️ Hubo un inconveniente al registrar el pedido en el sistema. Intenta de nuevo en un momento.';
-      }
-      return [
-        '✅ *Pedido en cocina y en preparación.*',
-        '',
-        `Código: *${saved.orderId}*`,
-        `Dirección: *${saved.neighborhood}*`,
-        `Método de pago: *${saved.paymentDisplay}*`,
-        `PIN de entrega: *${saved.deliveryPin}*`,
-        '',
-        'Tu orden ya quedó registrada en el sistema de ¡Ya voy! para su despacho.',
-      ].join('\n');
-    }
-
-    const pm = normalizePaymentMethod(text);
+    const pm = normalizePaymentMethod(clean);
     if (pm) {
       session.draft.paymentMethod = pm;
-      session.draft.paymentNotes = pm === 'Efectivo' ? text : '';
+      session.draft.paymentNotes = pm === 'Efectivo' ? clean : '';
       return formatDraftSummary(session);
     }
-
-    if (lower.startsWith('direccion:') || lower.startsWith('dirección:')) {
-      session.draft.address = text.replace(/^direcci[oó]n:\s*/i, '').trim();
-      return formatDraftSummary(session);
-    }
-
-    if (lower.startsWith('productos:') || lower.startsWith('pedido:')) {
-      session.draft.items = text.replace(/^(productos|pedido):\s*/i, '').trim();
-      return formatDraftSummary(session);
-    }
-
-    return [
-      'Si todo está bien, responde *CONFIRMAR*.',
-      'Si quieres cambiar algo, escribe *VOLVER*, o dime *productos: ...*, *dirección: ...*, o elige *Llave* / *Efectivo*.',
-    ].join('\n');
+    return 'Si todo está correcto, responde *CONFIRMAR*. Si deseas cambiar algo, escribe *VOLVER*.';
   }
 
-  return '¡Hola! Escríbeme qué se te antoja hoy para armar tu pedido.';
+  return '¡Hola! Cuéntame qué se te antoja pedir hoy. 🍔';
 }
 
 let telegramOffset = 0;

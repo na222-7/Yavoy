@@ -170,3 +170,19 @@ export async function readjustActiveOrders(db, saveDb, notifyFn) {
 }
 
 
+
+
+export function computePlatformFee(deliveryFee, feePerDelivery = 1000, enabled = true) {
+  const gross = Math.max(0, Number(deliveryFee || 0));
+  if (!enabled || gross <= 0) {
+    return { grossFee: gross, platformFee: 0, platformPct: 0, courierNetFee: gross };
+  }
+  const platformFee = Math.min(gross, Math.max(0, Number(feePerDelivery || 0)));
+  const platformPct = Number(((platformFee / gross) * 100).toFixed(2));
+  return {
+    grossFee: gross,
+    platformFee,
+    platformPct,
+    courierNetFee: gross - platformFee
+  };
+}

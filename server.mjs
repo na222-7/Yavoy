@@ -1,4 +1,4 @@
-import { calculateFairDeliveryQuote, readjustActiveOrders } from './fair-tariff.mjs';
+import { calculateFairDeliveryQuote, readjustActiveOrders, computePlatformFee } from './fair-tariff.mjs';
 import mongoose from 'mongoose';
 import { GoogleGenAI } from '@google/genai';
 import express from 'express';
@@ -231,7 +231,11 @@ app.use((req, res, next) => {
 });
 
 function buildSummaryText(store, shift, eventType = 'RESUMEN') {
-  const deliveries = shift?.deliveries || [];
+  const deliveries = (shift?.deliveries || []).filter(d => !d.cancelled && d.dispatchStatus !== 'cancelled');
+  const cfg = db.commissionConfig || { enabled: true, feePerDelivery: 1000 };
+  const totalGrossDomi = deliveries.reduce((s, d) => s + Number(d.deliveryFee || 0), 0);
+  const totalPlatformFee = deliveries.reduce((s, d) => s + computePlatformFee(d.deliveryFee, cfg.feePerDelivery, cfg.enabled).platformFee, 0);
+  const avgPlatformPct = totalGrossDomi > 0 ? Number(((totalPlatformFee / totalGrossDomi) * 100).toFixed(2)) : 0;
   const lines = [
     `Â¡Ya voy! â€” ${eventType} (${store.name})`,
     `Fecha: ${shift?.date || new Date().toISOString().slice(0, 10)}`,
@@ -2608,3 +2612,18 @@ setInterval(() => {
   }).catch(() => {});
 }, 180000);
 
+
+
+app.get('/api/admin/commission', (req, res) => {
+  db.commissionConfig = db.commissionConfig || { enabled: true, feePerDelivery: 1000 };
+  res.json({ ok: true, config: db.commissionConfig });
+});
+
+app.post('/api/admin/commission', (req, res) => {
+  db.commissionConfig = {
+    enabled: req.body?.enabled !== false,
+    feePerDelivery: Math.max(0, Number(req.body?.feePerDelivery ?? 1000))
+  };
+  saveDb(db);
+  res.json({ ok: true, config: db.commissionConfig });
+});

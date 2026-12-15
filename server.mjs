@@ -1212,7 +1212,7 @@ async function sendTelegramMessage(chatId, text) {
 
 async function startTelegramPolling() {
   if (!TELEGRAM_BOT_TOKEN) return;
-  try { await fetch(`https://telegram.org{TELEGRAM_BOT_TOKEN}/deleteWebhook?drop_pending_updates=false`); } catch (_) {}
+  try { await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/deleteWebhook?drop_pending_updates=false`); } catch (_) {}
 
   while (true) {
     try {

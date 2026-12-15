@@ -1,3 +1,4 @@
+import { GoogleGenAI } from '@google/genai';
 import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
@@ -981,70 +982,87 @@ function saveConfirmedOrderToSystem(session, tgUser, chatId = null) {
   return delivery;
 }
 
+const yavoyAi = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
+
 async function askGeminiAssistant(session, userText, menuItems) {
-  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-  if (!apiKey) return null;
+  if (!yavoyAi) return null;
 
-  const menuDesc = menuItems.length > 0
+  // Leer tambien el menu real completo desde factura-bot/menu_rapido.json
+  let fullMenuText = '';
+  try {
+    const fbMenu = path.join(__dirname, 'factura-bot', 'menu_rapido.json');
+    if (fs.existsSync(fbMenu)) {
+      const parsedMenu = JSON.parse(fs.readFileSync(fbMenu, 'utf8'));
+      const prods = Array.isArray(parsedMenu.productos) ? parsedMenu.productos : [];
+      const lines = [];
+      for (const prod of prods) {
+        const vars = Array.isArray(prod.variantes) ? prod.variantes.filter(v => v.disponible !== false).map(v => v.nombre) : [];
+        if (prod.disponible !== false || vars.length > 0) {
+          lines.push(`- ${prod.nombre}${vars.length ? ' (' + vars.join(', ') + ')' : ''}`);
+        }
+      }
+      if (lines.length > 0) fullMenuText = lines.join('\n');
+    }
+  } catch (_) {}
+
+  const menuDesc = fullMenuText || (menuItems.length > 0
     ? menuItems.map(m => `- ${m.nombre || m.name}: ${m.precio || m.price || 0} COP`).join('\n')
-    : '- Hamburguesas artesanales, Pizzas, Pollo broaster/asado, Perros calientes, Salchipapas, Comida rápida, Licores y Tienda/Farmacia en Dosquebradas y Pereira.';
+    : '- Hamburguesas (Sencilla, Triple, Pollo crispy), Pizzas, Pollo, Perros calientes, Salchipapas y Tienda/Farmacia en Dosquebradas y Pereira.');
 
-  const systemPrompt = `Eres el asistente virtual de "¡Ya voy!" en Dosquebradas y Pereira (Colombia). Eres cálido, ágil y natural.
-Tu objetivo es tomar el pedido del cliente paso a paso:
-1. Productos/antojo que desea pedir.
+  const systemPrompt = `Eres el asistente virtual de "¡Ya voy!" en Dosquebradas y Pereira (Colombia). Eres cálido, cercano, ágil y natural.
+Tu objetivo es ayudar al cliente a armar su pedido paso a paso:
+1. Productos y variantes que desea pedir (según el menú disponible).
 2. Dirección exacta y barrio en Dosquebradas o Pereira.
-3. Método de pago: SOLO "Llave" (transferencia Bre-B) o "Efectivo" (si es efectivo, preguntar con qué billete paga).
+3. Método de pago: SOLO "Llave" (transferencia Bre-B) o "Efectivo" (si es efectivo, preguntar con qué billete paga para llevar devuelta).
 4. Cuando tengas los 3 datos claros y válidos, pedirle que responda CONFIRMAR.
 
-Catálogo disponible hoy:
+Menú disponible hoy:
 ${menuDesc}
 
-Estado actual del carrito del cliente:
+Estado actual del pedido del cliente:
 - Productos: ${session.draft.items || 'Pendiente'}
 - Dirección: ${session.draft.address || 'Pendiente'}
 - Método de pago: ${session.draft.paymentMethod || 'Pendiente'} ${session.draft.paymentNotes ? '(' + session.draft.paymentNotes + ')' : ''}
 
-Reglas estrictas:
-- Si el cliente pregunta "qué tienes", "menú" o saluda, respóndele amablemente con el catálogo y pregúntale qué se le antoja, SIN anotar su pregunta como producto.
-- No aceptes signos como "..." o texto sin sentido como dirección o producto.
-- Responde siempre en español corto y claro (máximo 4 líneas), y al final de tu respuesta incluye una línea oculta con formato JSON exacto así:
+Reglas importantes:
+- Si el cliente saluda ("hola", "jola", "buenas") o pregunta "qué tienes" / "qué hay", respóndele con calidez, muéstrale el menú disponible y pregúntale qué se le antoja, SIN anotar su saludo o pregunta como producto.
+- Nunca aceptes signos sueltos como "..." o texto sin sentido como dirección o producto.
+- Responde en español natural y claro (máximo 5 líneas). Al final de tu respuesta agrega SIEMPRE una línea oculta con formato JSON exacto así:
 DATA_JSON:{"items":"...","address":"...","paymentMethod":"Llave|Efectivo|","paymentNotes":"...","readyToConfirm":false}`;
 
-  try {
-    const resp = await fetch('https://' + 'https://googleapis.com' + encodeURIComponent(apiKey), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\nMensaje del cliente: "${userText}"` }] }],
-        generationConfig: { temperature: 0.4, maxOutputTokens: 350 }
-      })
-    });
-    if (!resp.ok) return null;
-    const json = await resp.json();
-    const rawReply = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    if (!rawReply) return null;
+  const modelos = [process.env.GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-2.5-flash-lite'].filter(Boolean);
+  for (const modelName of [...new Set(modelos)]) {
+    try {
+      const resp = await yavoyAi.models.generateContent({
+        model: modelName,
+        contents: `${systemPrompt}\n\nCliente: "${userText}"`,
+      });
+      const rawReply = resp?.text || '';
+      if (!rawReply) continue;
 
-    const match = rawReply.match(/DATA_JSON:\s*(\{.*\})/s);
-    let cleanText = rawReply.replace(/DATA_JSON:\s*\{.*\}/s, '').trim();
-    if (match) {
-      try {
-        const parsed = JSON.parse(match[1]);
-        if (parsed.items && parsed.items !== 'Pendiente') session.draft.items = String(parsed.items).trim();
-        if (parsed.address && parsed.address !== 'Pendiente') session.draft.address = String(parsed.address).trim();
-        if (parsed.paymentMethod === 'Llave' || parsed.paymentMethod === 'Efectivo') {
-          session.draft.paymentMethod = parsed.paymentMethod;
-        }
-        if (parsed.paymentNotes) session.draft.paymentNotes = String(parsed.paymentNotes).trim();
-        if (parsed.readyToConfirm && session.draft.items && session.draft.address && session.draft.paymentMethod) {
-          session.step = 'confirm';
-          cleanText = formatDraftSummary(session);
-        }
-      } catch (_) {}
+      const match = rawReply.match(/DATA_JSON:\s*(\{.*\})/s);
+      let cleanText = rawReply.replace(/DATA_JSON:\s*\{.*\}/s, '').trim();
+      if (match) {
+        try {
+          const parsed = JSON.parse(match[1]);
+          if (parsed.items && parsed.items !== 'Pendiente') session.draft.items = String(parsed.items).trim();
+          if (parsed.address && parsed.address !== 'Pendiente') session.draft.address = String(parsed.address).trim();
+          if (parsed.paymentMethod === 'Llave' || parsed.paymentMethod === 'Efectivo') {
+            session.draft.paymentMethod = parsed.paymentMethod;
+          }
+          if (parsed.paymentNotes) session.draft.paymentNotes = String(parsed.paymentNotes).trim();
+          if (parsed.readyToConfirm && session.draft.items && session.draft.address && session.draft.paymentMethod) {
+            session.step = 'confirm';
+            cleanText = formatDraftSummary(session);
+          }
+        } catch (_) {}
+      }
+      if (cleanText) return cleanText;
+    } catch (err) {
+      console.error('Error modelo Gemini', modelName, err?.message || err);
     }
-    return cleanText || null;
-  } catch (_) {
-    return null;
   }
+  return null;
 }
 
 async function handleClientConversation(chatId, text, tgUser) {

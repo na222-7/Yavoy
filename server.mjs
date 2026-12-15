@@ -1383,7 +1383,7 @@ async function handleAdminWebBridge(chatId, text) {
     const port = process.env.PORT || 3000;
     await fetch(`http://127.0.0.1:${port}/api/chat/${encodeURIComponent(storeSlug)}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sender: 'Administrador', text: msgText, role: 'admin' })
+      body: JSON.stringify({ sender: 'gerencia', senderName: 'Gerencia ¡Ya voy!', text: msgText, role: 'gerencia' })
     }).catch(() => {});
     return `💬 Mensaje enviado al Chat Soporte web de *${storeSlug}*.`;
   }

@@ -1095,7 +1095,7 @@ async function handleClientConversation(chatId, text, tgUser) {
 }
 
 let telegramOffset = 0;
-let telegramModeActive = false;
+let telegramModeActive = true;
 
 async function sendTelegramMessage(chatId, text) {
   if (!TELEGRAM_BOT_TOKEN || !chatId || !text) return;
@@ -1120,6 +1120,7 @@ async function sendTelegramMessage(chatId, text) {
 
 async function startTelegramPolling() {
   if (!TELEGRAM_BOT_TOKEN) return;
+  try { await fetch(`https://telegram.org{TELEGRAM_BOT_TOKEN}/deleteWebhook?drop_pending_updates=false`); } catch (_) {}
 
   while (true) {
     try {

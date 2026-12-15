@@ -212,3 +212,114 @@
     });
   });
 })();
+(function () {
+  if (window.__yavoyAdminDispatch) return;
+  window.__yavoyAdminDispatch = true;
+
+  function findInputByPlaceholder(part) {
+    return Array.from(document.querySelectorAll("input")).find((el) =>
+      String(el.placeholder || "").toLowerCase().includes(part)
+    ) || null;
+  }
+
+  function findFeeInput() {
+    return Array.from(document.querySelectorAll("input")).find((el) => {
+      const val = String(el.value || "").trim();
+      const ph = String(el.placeholder || "").toLowerCase();
+      return val === "5000" || ph.includes("tarifa") || ph.includes("5000");
+    }) || null;
+  }
+
+  function resolveStoreId(text) {
+    const clean = String(text || "").trim().toLowerCase();
+    if (!clean || clean.includes("ferre")) return "tienda-ferre";
+    return clean
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    const storeInput = findInputByPlaceholder("tienda");
+    const destInput = findInputByPlaceholder("centro") || findInputByPlaceholder("barrio");
+    const feeInput = findFeeInput();
+    const dispatchBtn = Array.from(document.querySelectorAll("button")).find(
+      (b) => (b.textContent || "").trim().toLowerCase() === "despachar"
+    );
+
+    if (!destInput || !dispatchBtn) return;
+
+    let quoteTimer = null;
+    async function refreshDispatchQuote() {
+      const neighborhood = destInput.value.trim();
+      if (!neighborhood) return;
+      const storeId = resolveStoreId(storeInput?.value);
+      try {
+        const res = await fetch("/api/tariff/quote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ storeId, neighborhood })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data.ok && data.quote && feeInput) {
+          feeInput.value = String(data.quote.deliveryFee);
+          feeInput.readOnly = true;
+          feeInput.title = `Base $${data.quote.base} · Km $${data.quote.kmCost} · Noche $${data.quote.nightFee} · Lluvia (${data.quote.rainPoint}) $${data.quote.rainFee}`;
+        }
+      } catch (_) {}
+    }
+
+    destInput.addEventListener("input", () => {
+      clearTimeout(quoteTimer);
+      quoteTimer = setTimeout(refreshDispatchQuote, 350);
+    });
+    if (storeInput) {
+      storeInput.addEventListener("change", refreshDispatchQuote);
+    }
+
+    const cleanBtn = dispatchBtn.cloneNode(true);
+    dispatchBtn.parentNode.replaceChild(cleanBtn, dispatchBtn);
+    cleanBtn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      const storeId = resolveStoreId(storeInput?.value);
+      const neighborhood = destInput.value.trim();
+      if (!neighborhood) {
+        alert("Escribe el barrio destino antes de despachar.");
+        return;
+      }
+
+      const sendOrder = () =>
+        fetch(`/api/stores/${encodeURIComponent(storeId)}/assign-delivery`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            neighborhood,
+            itemsSummary: `Despacho Gerencia (${storeInput?.value?.trim() || "Tienda Ferre"})`,
+            orderTotal: 0,
+            dispatchStatus: "Recogiendo"
+          })
+        });
+
+      cleanBtn.disabled = true;
+      try {
+        let res = await sendOrder();
+        let data = await res.json().catch(() => ({}));
+        if (!res.ok && String(data.error || "").toLowerCase().includes("jornada")) {
+          await fetch(`/api/stores/${encodeURIComponent(storeId)}/open`, { method: "POST" });
+          res = await sendOrder();
+          data = await res.json().catch(() => ({}));
+        }
+        if (res.ok && data.ok) {
+          destInput.value = "";
+          if (feeInput) feeInput.value = String(data.delivery.deliveryFee);
+          alert(`Pedido ${data.delivery.orderId} despachado · Domicilio $${Number(data.delivery.deliveryFee).toLocaleString("es-CO")} COP · PIN ${data.delivery.deliveryPin}`);
+        } else {
+          alert(data.error || "No se pudo despachar el pedido.");
+        }
+      } finally {
+        cleanBtn.disabled = false;
+      }
+    });
+  });
+})();

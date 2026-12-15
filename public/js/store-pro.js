@@ -241,7 +241,8 @@
     );
   }
   setInterval(startDomiGpsTracking, 4000);
-})();
+
+
   window.calcYavoyTariff = function (km, opts = {}) {
     const dist = Math.max(0.5, Number(km || 1));
     const extraKm = Math.max(0, Math.ceil(dist - 3));
@@ -355,85 +356,5 @@
     oldBtn.parentNode.replaceChild(btn, oldBtn);
     btn.addEventListener("click", openTariffModal);
   });
+
 })();
-  window.addEventListener("load", () => {
-    const btn = document.getElementById("addStoreDeliveryBtn");
-    if (!btn) return;
-    const clean = btn.cloneNode(true);
-    btn.parentNode.replaceChild(clean, btn);
-    clean.addEventListener("click", () => {
-      let m = document.getElementById("yvFairModal");
-      if (!m) {
-        m = document.createElement("div");
-        m.id = "yvFairModal";
-        m.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
-        m.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:410px;width:100%;padding:18px;box-shadow:0 18px 45px rgba(0,0,0,.25);color:#0f172a;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <h3 style="margin:0;font-size:17px;">Nuevo domicilio · Clima automático</h3>
-            <button type="button" id="yvFairClose" style="border:none;background:none;font-size:18px;cursor:pointer;">✕</button>
-          </div>
-          <form id="yvFairForm" style="display:flex;flex-direction:column;gap:8px;">
-            <input id="yvFairDest" class="modal-input" placeholder="Barrio / Dirección destino" required />
-            <input id="yvFairItems" class="modal-input" placeholder="Detalle del pedido" />
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <input id="yvFairTotal" class="modal-input" type="number" min="0" step="500" placeholder="Valor pedido ($)" required />
-              <input id="yvFairTip" class="modal-input" type="number" min="0" step="500" value="0" placeholder="Propina voluntaria ($)" />
-            </div>
-            <div id="yvFairQuote" style="background:#f1f5f9;border-radius:10px;padding:9px;font-size:12px;line-height:1.45;">Escribe el destino para consultar clima en tienda y destino…</div>
-            <button type="submit" class="btn-submit green-btn">Despachar domicilio</button>
-          </form>
-        </div>`;
-        document.body.appendChild(m);
-        m.querySelector("#yvFairClose").onclick = () => (m.style.display = "none");
-        let timer = null;
-        const refreshQuote = () => {
-          clearTimeout(timer);
-          timer = setTimeout(async () => {
-            const sid = (typeof currentStore !== "undefined" && currentStore?.id) ? currentStore.id : "tienda-ferre";
-            const res = await fetch("/api/tariff/quote", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                storeId: sid,
-                neighborhood: m.querySelector("#yvFairDest").value.trim(),
-                tip: Number(m.querySelector("#yvFairTip").value || 0)
-              })
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!data.ok || !data.quote) return;
-            const q = data.quote;
-            m.querySelector("#yvFairQuote").innerHTML =
-              `Distancia est.: <b>${q.distanceKm} km</b> · Hora CO: <b>${q.bogotaTime}</b><br>` +
-              `Base: <b>$${q.base.toLocaleString("es-CO")}</b> · Extra km: <b>$${q.kmCost.toLocaleString("es-CO")}</b><br>` +
-              `Nocturno/Dom: <b>$${q.nightFee.toLocaleString("es-CO")}</b> · Lluvia (${q.rainPoint}): <b>$${q.rainFee.toLocaleString("es-CO")}</b><br>` +
-              `Domicilio automático: <b>$${q.deliveryFee.toLocaleString("es-CO")}</b> · Propina: <b>$${q.tip.toLocaleString("es-CO")}</b>`;
-          }, 300);
-        };
-        m.querySelector("#yvFairDest").addEventListener("input", refreshQuote);
-        m.querySelector("#yvFairTip").addEventListener("input", refreshQuote);
-        m.querySelector("#yvFairForm").addEventListener("submit", async (e) => {
-          e.preventDefault();
-          const sid = (typeof currentStore !== "undefined" && currentStore?.id) ? currentStore.id : "tienda-ferre";
-          const res = await fetch(`/api/stores/${encodeURIComponent(sid)}/assign-delivery`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              neighborhood: m.querySelector("#yvFairDest").value.trim(),
-              itemsSummary: m.querySelector("#yvFairItems").value.trim() || "Pedido",
-              orderTotal: Number(m.querySelector("#yvFairTotal").value || 0),
-              tip: Number(m.querySelector("#yvFairTip").value || 0),
-              dispatchStatus: "Recogiendo"
-            })
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data.ok) {
-            alert(data.error || "Primero pulsa 'Abrir turno'");
-            return;
-          }
-          m.style.display = "none";
-          e.target.reset();
-        });
-      }
-      m.style.display = "flex";
-    });
-  });

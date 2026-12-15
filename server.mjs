@@ -1030,7 +1030,7 @@ Reglas importantes:
 - Responde en español natural y claro (máximo 5 líneas). Al final de tu respuesta agrega SIEMPRE una línea oculta con formato JSON exacto así:
 DATA_JSON:{"items":"...","address":"...","paymentMethod":"Llave|Efectivo|","paymentNotes":"...","readyToConfirm":false}`;
 
-  const modelos = [process.env.GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-2.5-flash-lite'].filter(Boolean);
+  const modelos = [process.env.GEMINI_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.5-flash'].filter(Boolean);
   for (const modelName of [...new Set(modelos)]) {
     try {
       const resp = await yavoyAi.models.generateContent({

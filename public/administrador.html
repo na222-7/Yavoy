@@ -1028,7 +1028,7 @@
   <main class="layout">
     <aside class="kpi-sidebar">
       <div class="kpi-card highlight">
-        <div class="kpi-label">Comisión Gerencia (20%)</div>
+        <div class="kpi-label">Comisión Gerencia</div>
         <div class="kpi-value" id="kpiOwnerCut">$0 COP</div>
       </div>
       <div class="kpi-card">
@@ -1193,7 +1193,7 @@
       <!-- VISTA 5: LIQUIDACI·N -->
       <div id="tab-liquidacion" class="tab-view">
         <div class="board-header">
-          <h1 class="board-title">Liquidación de Servicios (20%)</h1>
+          <h1 class="board-title">Liquidación de Servicios</h1>
           <button class="btn btn-primary" >Exportar CSV</button>
         </div>
         <div class="table-card" style="margin-top: 10px;">
@@ -1205,7 +1205,7 @@
                 <th>Barrio</th>
                 <th>Domiciliario</th>
                 <th>Tarifa</th>
-                <th>Comisión (20%)</th>
+                <th>COMISIÓN (% equiv.)</th>
               </tr>
             </thead>
             <tbody id="liquidacionTableBody"></tbody>
@@ -1642,7 +1642,7 @@
       document.getElementById('kpiPending').textContent = counts.pending;
       document.getElementById('kpiInRoute').textContent = counts.route + counts.pickup;
       document.getElementById('kpiMoney').textContent = `$${totalDomicilios.toLocaleString('es-CO')} COP`;
-      document.getElementById('kpiOwnerCut').textContent = `$${Math.round(totalDomicilios * 0.2).toLocaleString('es-CO')} COP`;
+      document.getElementById('kpiOwnerCut').textContent = `$${Math.round(totalDomicilios * 0 /* maqueta 20% desactivada */).toLocaleString('es-CO')} COP`;
     }
 
     function renderSecondaryTables() {
@@ -1679,7 +1679,7 @@
           <td>${p.barrio}</td>
           <td>${p.repartidor || 'Sin asignar'}</td>
           <td>$${Number(p.tarifa).toLocaleString('es-CO')} COP</td>
-          <td style="color:var(--text-main); font-weight:800;">$${Math.round(Number(p.tarifa) * 0.2).toLocaleString('es-CO')} COP</td>
+          <td style="color:var(--text-main); font-weight:800;">$${Math.round(Number(p.tarifa) * 0 /* maqueta 20% desactivada */).toLocaleString('es-CO')} COP</td>
         </tr>
       `).join('');
     }
@@ -1695,7 +1695,7 @@
     function exportarCorteCSV() {
       const filas = [['ID', 'Tienda', 'Barrio', 'Domiciliario', 'Metodo', 'Tarifa_COP', 'Comision_20']];
       pedidos.forEach(p => {
-        filas.push([p.id, p.tienda, p.barrio, p.repartidor || 'Sin asignar', p.pago, p.tarifa, Math.round(p.tarifa * 0.2)]);
+        filas.push([p.id, p.tienda, p.barrio, p.repartidor || 'Sin asignar', p.pago, p.tarifa, Math.round(p.tarifa * 0 /* maqueta 20% desactivada */)]);
       });
       const csv = filas.map(f => f.join(',')).join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });

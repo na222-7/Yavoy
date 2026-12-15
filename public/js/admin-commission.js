@@ -1,27 +1,29 @@
-﻿(function () {
-  if (window.__yavoyAdminCleanV2) return;
-  window.__yavoyAdminCleanV2 = true;
+(function () {
+  if (window.__yavoyAdminUnified) return;
+  window.__yavoyAdminUnified = true;
 
-  const origClick = HTMLAnchorElement.prototype.click;
+  // Bloquear descargas .csv heredadas
+  const origAnchorClick = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function () {
     const dl = String(this.getAttribute("download") || this.download || "").toLowerCase();
     const href = String(this.getAttribute("href") || this.href || "").toLowerCase();
-    if (dl.endsWith(".csv") || href.startsWith("data:text/csv") || dl.includes("desactivado_csv") || dl.includes("liquidacion_yavoy")) {
+    if (dl.endsWith(".csv") || href.startsWith("data:text/csv") || dl.includes("liquidacion_yavoy") || dl.includes("desactivado_csv")) {
       return;
     }
-    return origClick.apply(this, arguments);
+    return origAnchorClick.apply(this, arguments);
   };
 
+  // Un solo clic para Exportar PDF sin clonar botones
   let pdfBusy = false;
   document.addEventListener("click", function (e) {
-    const target = e.target && e.target.closest ? e.target.closest("button, a") : null;
-    if (!target) return;
-    const label = (target.textContent || "").trim().toLowerCase();
+    const btn = e.target && e.target.closest ? e.target.closest("button, a") : null;
+    if (!btn) return;
+    const label = (btn.textContent || "").trim().toLowerCase();
     if (label === "exportar csv" || label === "exportar pdf") {
       e.preventDefault();
       e.stopPropagation();
       if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-      target.textContent = "Exportar PDF";
+      btn.textContent = "Exportar PDF";
       if (pdfBusy) return;
       pdfBusy = true;
       setTimeout(() => { pdfBusy = false; }, 1200);
@@ -32,21 +34,39 @@
   const cop = (n) => "$" + Number(n || 0).toLocaleString("es-CO") + " COP";
   const copShort = (n) => "$" + Number(n || 0).toLocaleString("es-CO");
 
-  function getCardByLabel(text) {
+  function repairTextNodes() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const t = node.nodeValue;
+      if (t && (t.includes("Ã") || t.includes("Â"))) {
+        node.nodeValue = t
+          .replace(/Ã¡/g, "á").replace(/Ã©/g, "é").replace(/Ã­/g, "í")
+          .replace(/Ã³/g, "ó").replace(/Ãº/g, "ú").replace(/Ã±/g, "ñ")
+          .replace(/Â·/g, "·").replace(/Â/g, "");
+      }
+    }
+  }
+
+  function findCard(needle) {
     return Array.from(document.querySelectorAll("div, section, article")).find((el) => {
       if (el.children.length < 2 || el.children.length > 4) return false;
-      const first = (el.firstElementChild?.textContent || "").trim().toLowerCase();
-      return first.includes(text);
+      const head = (el.firstElementChild?.textContent || "").trim().toLowerCase();
+      return head.includes(needle);
     }) || null;
   }
 
-  async function refreshAll() {
+  let cfg = { enabled: true, feePerDelivery: 1000 };
+
+  async function renderAdminState() {
     try {
       const [resCfg, resDom] = await Promise.all([
         fetch("/api/admin/commission", { cache: "no-store" }),
         fetch("/api/domicilios", { cache: "no-store" })
       ]);
-      const cfg = (await resCfg.json().catch(() => ({}))).config || { enabled: true, feePerDelivery: 1000 };
+      const cfgJson = await resCfg.json().catch(() => ({}));
+      if (cfgJson.ok && cfgJson.config) cfg = cfgJson.config;
+
       const raw = await resDom.json().catch(() => []);
       const orders = (Array.isArray(raw) ? raw : []).filter(
         (d) => !d.cancelled && String(d.dispatchStatus || "").toLowerCase() !== "cancelled"
@@ -64,24 +84,46 @@
         return !c || c.includes("por asignar") || c.includes("asignado");
       }).length;
 
-      const commCard = getCardByLabel("comisión gerencia") || getCardByLabel("comision gerencia");
+      const commCard = findCard("comisión gerencia") || findCard("comision gerencia");
       if (commCard) {
-        if (commCard.firstElementChild) {
-          commCard.firstElementChild.textContent = cfg.enabled
-            ? `Comisión Gerencia (${equivPct}% · $${Number(cfg.feePerDelivery).toLocaleString("es-CO")}/domi)`
-            : "Comisión Gerencia (Desactivada)";
+        const nextTitle = cfg.enabled
+          ? `Comisión Gerencia (${equivPct}% · $${Number(cfg.feePerDelivery).toLocaleString("es-CO")}/domi)`
+          : "Comisión Gerencia (Desactivada)";
+        const nextVal = cop(totalComm);
+        if (commCard.firstElementChild && commCard.firstElementChild.textContent !== nextTitle) {
+          commCard.firstElementChild.textContent = nextTitle;
         }
-        if (commCard.children[1]) commCard.children[1].textContent = cop(totalComm);
+        if (commCard.children[1] && commCard.children[1].textContent !== nextVal) {
+          commCard.children[1].textContent = nextVal;
+        }
+        if (!commCard.dataset.cfgBound) {
+          commCard.dataset.cfgBound = "1";
+          commCard.style.cursor = "pointer";
+          commCard.title = "Clic para cambiar el valor fijo por domicilio (0 desactiva)";
+          commCard.addEventListener("click", async () => {
+            const val = prompt("Comisión fija por domicilio en COP (0 para desactivar):", String(cfg.enabled ? cfg.feePerDelivery : 0));
+            if (val === null) return;
+            const num = Math.max(0, Number(String(val).replace(/\D/g, "") || 0));
+            await fetch("/api/admin/commission", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ enabled: num > 0, feePerDelivery: num || 1000 })
+            });
+            renderAdminState();
+          });
+        }
       }
 
-      const domCard = getCardByLabel("total domicilios hoy");
-      if (domCard && domCard.children[1]) domCard.children[1].textContent = cop(totalDomi);
-      const regCard = getCardByLabel("pedidos registrados");
-      if (regCard && regCard.children[1]) regCard.children[1].textContent = String(orders.length);
-      const routeCard = getCardByLabel("en tienda / en ruta");
-      if (routeCard && routeCard.children[1]) routeCard.children[1].textContent = String(inRoute);
-      const freeCard = getCardByLabel("por asignar");
-      if (freeCard && freeCard.children[1]) freeCard.children[1].textContent = String(unassigned);
+      const setCard = (needle, value) => {
+        const c = findCard(needle);
+        if (c && c.children[1] && c.children[1].textContent !== value) {
+          c.children[1].textContent = value;
+        }
+      };
+      setCard("total domicilios hoy", cop(totalDomi));
+      setCard("pedidos registrados", String(orders.length));
+      setCard("en tienda / en ruta", String(inRoute));
+      setCard("por asignar", String(unassigned));
 
       document.querySelectorAll("button").forEach((b) => {
         if ((b.textContent || "").trim().toLowerCase() === "exportar csv") {
@@ -89,31 +131,35 @@
         }
       });
 
-      const thMatch = Array.from(document.querySelectorAll("th")).find((th) =>
+      const thComm = Array.from(document.querySelectorAll("th")).find((th) =>
         /comisi[oó]n/i.test(th.textContent || "")
       );
-      if (thMatch) thMatch.textContent = "COMISIÓN (% equiv.)";
-      const tbody = thMatch?.closest("table")?.querySelector("tbody");
-      if (tbody) {
-        tbody.innerHTML = orders.map((d) => {
-          const fee = Math.max(0, Number(d.deliveryFee || 0));
-          const comm = cfg.enabled && fee > 0 ? Math.min(fee, Number(cfg.feePerDelivery || 0)) : 0;
-          const pct = fee > 0 ? ((comm / fee) * 100).toFixed(2) : "0.00";
-          return `<tr>
-            <td>${d.orderId || "-"}</td>
-            <td>${d.storeName || d.storeId || "-"}</td>
-            <td>${d.neighborhood || "-"}</td>
-            <td>${d.courierName || "Por asignar"}</td>
-            <td>${copShort(fee)}</td>
-            <td>${copShort(comm)} (${pct}%)</td>
-          </tr>`;
-        }).join("");
+      if (thComm) {
+        thComm.textContent = "COMISIÓN (% equiv.)";
+        const tbody = thComm.closest("table")?.querySelector("tbody");
+        if (tbody) {
+          tbody.innerHTML = orders.map((d) => {
+            const fee = Math.max(0, Number(d.deliveryFee || 0));
+            const comm = cfg.enabled && fee > 0 ? Math.min(fee, Number(cfg.feePerDelivery || 0)) : 0;
+            const pct = fee > 0 ? ((comm / fee) * 100).toFixed(2) : "0.00";
+            return `<tr>
+              <td>${d.orderId || "-"}</td>
+              <td>${d.storeName || d.storeId || "-"}</td>
+              <td>${d.neighborhood || "-"}</td>
+              <td>${d.courierName || "Por asignar"}</td>
+              <td>${copShort(fee)}</td>
+              <td>${copShort(comm)} (${pct}%)</td>
+            </tr>`;
+          }).join("");
+        }
       }
+
+      repairTextNodes();
     } catch (_) {}
   }
 
   window.addEventListener("DOMContentLoaded", () => {
-    refreshAll();
-    setInterval(refreshAll, 5000);
+    renderAdminState();
+    setInterval(renderAdminState, 4000);
   });
 })();

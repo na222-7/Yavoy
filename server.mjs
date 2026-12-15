@@ -990,7 +990,7 @@ async function askGeminiAssistant(session, userText, menuItems) {
   // Leer tambien el menu real completo desde factura-bot/menu_rapido.json
   let fullMenuText = '';
   try {
-    const fbMenu = path.join(__dirname, 'factura-bot', 'menu_rapido.json');
+    const fbMenu = path.join(__dirname, 'menu_rapido.json');
     if (fs.existsSync(fbMenu)) {
       const parsedMenu = JSON.parse(fs.readFileSync(fbMenu, 'utf8'));
       const prods = Array.isArray(parsedMenu.productos) ? parsedMenu.productos : [];

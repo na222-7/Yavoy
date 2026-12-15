@@ -1,3 +1,238 @@
-﻿{
-  "productos": []
+{
+  "productos": [
+    {
+      "id": "hamburguesas",
+      "nombre": "Hamburguesas",
+      "disponible": false,
+      "variantes": [
+        {
+          "nombre": "Sencilla",
+          "disponible": true
+        },
+        {
+          "nombre": "Doble",
+          "disponible": false
+        },
+        {
+          "nombre": "Triple",
+          "disponible": true
+        },
+        {
+          "nombre": "Especial / Mixta",
+          "disponible": false
+        },
+        {
+          "nombre": "Pollo crispy",
+          "disponible": true
+        }
+      ]
+    },
+    {
+      "id": "pizzas",
+      "nombre": "Pizzas",
+      "disponible": false,
+      "variantes": [
+        {
+          "nombre": "Para 4",
+          "disponible": true
+        },
+        {
+          "nombre": "Para 6",
+          "disponible": true
+        },
+        {
+          "nombre": "Para 8",
+          "disponible": false
+        },
+        {
+          "nombre": "Para 10",
+          "disponible": false
+        }
+      ]
+    },
+    {
+      "id": "refrescos",
+      "nombre": "Refrescos",
+      "disponible": true,
+      "variantes": [
+        {
+          "nombre": "Coca Cola",
+          "disponible": true
+        },
+        {
+          "nombre": "Pepsi",
+          "disponible": true
+        },
+        {
+          "nombre": "Manzana",
+          "disponible": true
+        },
+        {
+          "nombre": "Colombiana",
+          "disponible": true
+        },
+        {
+          "nombre": "Tamarindo",
+          "disponible": true
+        }
+      ]
+    },
+    {
+      "id": "perros_calientes",
+      "nombre": "Perros calientes",
+      "disponible": false,
+      "variantes": [
+        {
+          "nombre": "Sencillo",
+          "disponible": true
+        },
+        {
+          "nombre": "Especial",
+          "disponible": true
+        },
+        {
+          "nombre": "Suizo",
+          "disponible": false
+        },
+        {
+          "nombre": "Ranchero",
+          "disponible": false
+        }
+      ]
+    },
+    {
+      "id": "salchipapas",
+      "nombre": "Salchipapas",
+      "disponible": false,
+      "variantes": [
+        {
+          "nombre": "Sencilla",
+          "disponible": true
+        },
+        {
+          "nombre": "Especial",
+          "disponible": true
+        },
+        {
+          "nombre": "Ranchera",
+          "disponible": false
+        },
+        {
+          "nombre": "Mixta",
+          "disponible": true
+        }
+      ]
+    },
+    {
+      "id": "papas_fritas",
+      "nombre": "Papas fritas",
+      "disponible": true,
+      "variantes": [
+        {
+          "nombre": "Personal",
+          "disponible": true
+        },
+        {
+          "nombre": "Grande",
+          "disponible": true
+        },
+        {
+          "nombre": "Con queso y tocineta",
+          "disponible": false
+        }
+      ]
+    },
+    {
+      "id": "alitas",
+      "nombre": "Alitas",
+      "disponible": false,
+      "variantes": [
+        {
+          "nombre": "Por 6",
+          "disponible": true
+        },
+        {
+          "nombre": "Por 12",
+          "disponible": true
+        },
+        {
+          "nombre": "Por 24",
+          "disponible": false
+        },
+        {
+          "nombre": "BBQ",
+          "disponible": true
+        },
+        {
+          "nombre": "Miel mostaza",
+          "disponible": true
+        }
+      ]
+    },
+    {
+      "id": "arepas_rellenas",
+      "nombre": "Arepas rellenas",
+      "disponible": false,
+      "variantes": [
+        {
+          "nombre": "Queso",
+          "disponible": false
+        },
+        {
+          "nombre": "Carne desmechada",
+          "disponible": true
+        },
+        {
+          "nombre": "Pollo",
+          "disponible": true
+        },
+        {
+          "nombre": "Mixta",
+          "disponible": false
+        }
+      ]
+    },
+    {
+      "id": "empanadas",
+      "nombre": "Empanadas",
+      "disponible": false,
+      "variantes": [
+        {
+          "nombre": "Carne",
+          "disponible": true
+        },
+        {
+          "nombre": "Pollo",
+          "disponible": true
+        },
+        {
+          "nombre": "Queso",
+          "disponible": true
+        }
+      ]
+    },
+    {
+      "id": "jugos_naturales",
+      "nombre": "Jugos naturales",
+      "disponible": false,
+      "variantes": [
+        {
+          "nombre": "Mora",
+          "disponible": true
+        },
+        {
+          "nombre": "Mango",
+          "disponible": true
+        },
+        {
+          "nombre": "Maracuyá",
+          "disponible": true
+        },
+        {
+          "nombre": "Lulo",
+          "disponible": false
+        }
+      ]
+    }
+  ]
 }

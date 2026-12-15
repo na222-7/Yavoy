@@ -1315,9 +1315,72 @@ async function showFlotaPanel(chatId) {
   await sendTelegramKeyboard(chatId, '🛵 *CONTROL DE FLOTA (DOMICILIARIOS)*\n\nToca un repartidor para ponerlo en línea o desconectarlo en el panel web:', rows);
 }
 
+
+const activeAdminChatChannel = new Map();
+
+async function showChatsInbox(chatId) {
+  const chats = (db && db.chats) || {};
+  const slugs = Object.keys(chats);
+  if (!slugs.length) {
+    await sendTelegramMessage(chatId, '💬 *Buzón de Soporte Web*\n\nTodavía no hay mensajes de tiendas. Cuando una tienda escriba, te notificaré aquí al instante.');
+    return;
+  }
+  const rows = slugs.slice(0, 10).map(slug => {
+    const msgs = Array.isArray(chats[slug]) ? chats[slug] : [];
+    const last = msgs[msgs.length - 1];
+    const preview = last ? String(last.text || '').slice(0, 22) : 'Sin mensajes';
+    return [{ text: '💬 ' + slug + ': ' + preview, callback_data: 'open_chat:' + slug }];
+  });
+  rows.push([{ text: '⬅️ Volver a /mod', callback_data: 'mod_home' }]);
+  await sendTelegramKeyboard(chatId, '💬 *NOTIFICACIONES Y CHATS DE TIENDAS*\n\nToca una tienda para abrir la conversación directa:', rows);
+}
+
+async function openDirectStoreChat(chatId, slug) {
+  activeAdminChatChannel.set(String(chatId), slug);
+  const msgs = (db && db.chats && Array.isArray(db.chats[slug])) ? db.chats[slug] : [];
+  const recent = msgs.slice(-8);
+  const formatted = recent.length > 0
+    ? recent.map(m => (String(m.sender || '').toLowerCase() === 'gerencia' ? '🟢 Gerencia: ' : '🏪 ' + (m.senderName || m.sender || slug) + ': ') + m.text + ' (_' + (m.time || '') + '_)').join('\n')
+    : '_(no hay mensajes anteriores en este canal)_';
+  await sendTelegramKeyboard(
+    chatId,
+    '💬 *CHAT DIRECTO ACTIVO CON: ' + slug + '*\n\n' + formatted + '\n\n✍️ *Escribe tu mensaje normalmente aquí* (va directo a la web):',
+    [[
+      { text: '🔴 Salir sin cerrar', callback_data: 'close_direct_chat' },
+      { text: '🗑️ Finalizar y Limpiar Chat', callback_data: 'finalize_store_chat:' + slug }
+    ]]
+  );
+}
+
 async function handleAdminWebBridge(chatId, text) {
   const clean = String(text || '').trim();
   const lower = clean.toLowerCase();
+  if (['/chats', 'chats', '/notificaciones', 'notificaciones'].includes(lower)) {
+    await showChatsInbox(chatId);
+    return null;
+  }
+  if (lower === '/finalizarchat' && activeAdminChatChannel.has(String(chatId))) {
+    const sl = activeAdminChatChannel.get(String(chatId));
+    activeAdminChatChannel.delete(String(chatId));
+    const port = process.env.PORT || 3000;
+    await fetch('http://127.0.0.1:' + port + '/api/chat/' + encodeURIComponent(sl) + '/close', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }
+    }).catch(() => {});
+    return '🗑️ *Chat finalizado y caché limpiado* para *' + sl + '*.';
+  }
+  if (lower === '/salirchat') {
+    activeAdminChatChannel.delete(String(chatId));
+    return '🟢 Saliste del chat directo con la tienda.';
+  }
+  if (activeAdminChatChannel.has(String(chatId)) && !clean.startsWith('/')) {
+    const slug = activeAdminChatChannel.get(String(chatId));
+    const port = process.env.PORT || 3000;
+    await fetch('http://127.0.0.1:' + port + '/api/chat/' + encodeURIComponent(slug), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sender: 'gerencia', senderName: 'Gerencia ¡Ya voy!', text: clean, role: 'gerencia' })
+    }).catch(() => {});
+    return '✅ Enviado a *' + slug + '* (_escribe otro mensaje, /finalizarchat o /salirchat_)';
+  }
 
   if (['/kpi', 'kpi', '/resumen', 'resumen'].includes(lower)) {
     let total = 0, inRoute = 0, pending = 0, money = 0, ownerCut = 0;
@@ -1563,6 +1626,25 @@ async function startTelegramPolling() {
 
           if ((cbData.startsWith('mod_') || cbData.startsWith('approve_pay:') || cbData.startsWith('reject_pay:')) && !isChatAuthorizedMod(adminId)) { await sendTelegramMessage(adminId, 'No tienes permisos de administrador.'); continue; }
           if (cbData.startsWith('flota_tog:')) { const cid = cbData.split(':')[1]; const cr = (db.couriers || []).find(x => String(x.id) === String(cid)); if (cr) { cr.online = cr.online === false; saveDb(db); } await showFlotaPanel(adminId); continue; }
+          if (cbData.startsWith('open_chat:')) {
+            await openDirectStoreChat(adminId, cbData.split(':')[1]);
+            continue;
+          }
+          if (cbData === 'close_direct_chat') {
+            activeAdminChatChannel.delete(String(adminId));
+            await sendTelegramMessage(adminId, '🟢 Saliste del chat directo. Ya puedes usar tus comandos normales.');
+            continue;
+          }
+          if (cbData.startsWith('finalize_store_chat:')) {
+            const sl = cbData.split(':')[1];
+            activeAdminChatChannel.delete(String(adminId));
+            const port = process.env.PORT || 3000;
+            await fetch('http://127.0.0.1:' + port + '/api/chat/' + encodeURIComponent(sl) + '/close', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }
+            }).catch(() => {});
+            await sendTelegramMessage(adminId, '🗑️ *Chat finalizado y caché limpiado* para *' + sl + '* (sincronizado con la web).');
+            continue;
+          }
           if (cbData === 'mod_home') {
             await showModMainPanel(adminId);
             continue;
@@ -2237,6 +2319,12 @@ app.get("/api/support-chat", (req, res) => {
 app.post("/api/support-chat", (req, res) => {
   const { store, sender, role, text } = req.body || {};
   const cleanText = String(text || "").trim();
+    if (cleanText && !['gerencia', 'admin', 'administrador', 'system'].includes(String(sender || '').toLowerCase())) {
+      const lbl = senderName || sender || ch;
+      for (const aId of adminChatIds) {
+        sendTelegramKeyboard(aId, '💬 *NUEVO MENSAJE DE TIENDA*\n🏪 *' + lbl + ':* ' + cleanText, [[{ text: '💬 Abrir Chat y Responder', callback_data: 'open_chat:' + ch }]]).catch(() => {});
+      }
+    }
   const cleanStore = String(store || "Tienda General").trim();
   if (!cleanText) return res.status(400).json({ ok: false, error: "Mensaje vacío" });
 

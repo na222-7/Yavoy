@@ -1391,6 +1391,8 @@ async function handleAdminWebBridge(chatId, text) {
   return undefined;
 }
 async function handleAdminConversation(chatId, text, tgUser) {
+  const bridgeRes = await handleAdminWebBridge(chatId, text);
+  if (bridgeRes !== undefined) return bridgeRes;
   const clean = String(text || '').trim();
   const lower = clean.toLowerCase();
 

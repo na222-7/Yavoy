@@ -1454,7 +1454,7 @@ app.get("/api/chat/all-channels", (req, res) => {
 
     // Tiendas (ingles y espanol + stores.json)
     for (const st of [...toArr(db.stores), ...toArr(db.tiendas)]) {
-      const slug = String(st.storeId || st.id || st.nombre || st.name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      const slug = String(st.nombre || st.name || st.storeId || st.id || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
       add(slug, st.nombre || st.name || slug, "tienda", "Comercio Aliado");
     }
     const sp = path.join(__dirname, "stores.json");
@@ -1462,7 +1462,7 @@ app.get("/api/chat/all-channels", (req, res) => {
       try {
         const rawStores = JSON.parse(fs.readFileSync(sp, "utf8"));
         for (const st of toArr(rawStores.stores || rawStores.tiendas || rawStores)) {
-          const slug = String(st.storeId || st.id || st.nombre || st.name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+          const slug = String(st.nombre || st.name || st.storeId || st.id || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
           add(slug, st.nombre || st.name || slug, "tienda", "Comercio Aliado");
         }
       } catch (_) {}
@@ -1475,13 +1475,15 @@ app.get("/api/chat/all-channels", (req, res) => {
       if (cc) add("domi-" + cc, nom + " (CC " + cc + ")", "domiciliario", "Domiciliario");
     }
 
-    // Todos los hilos guardados en db.chats
+    // Todos los hilos guardados en db.chats (sin duplicar tiendas registradas)
     for (const k of Object.keys(db.chats)) {
-      const w = k.toLowerCase();
-      if (w.startsWith("domi-")) add(k, "Domi · " + k.slice(5), "domiciliario", "Domiciliario");
-      else if (/^(usuario|cliente)-/.test(w)) add(k, "Usuario · " + k.replace(/^(usuario|cliente)-/i, ""), "usuario", "Cliente / Usuario");
-      else if (/^(domicilio|orden|pedido)-/.test(w)) add(k, "Domicilio · " + k, "domicilio", "Seguimiento Domicilio");
-      else add(k, k, "tienda", "Comercio Aliado");
+      const normK = normChatSlug(k);
+      if (!normK || s.has(normK)) continue;
+      const w = normK.toLowerCase();
+      if (w.startsWith("domi-")) add(normK, "Domi ? " + normK.slice(5), "domiciliario", "Domiciliario");
+      else if (/^(usuario|cliente)-/.test(w)) add(normK, "Usuario ? " + normK.replace(/^(usuario|cliente)-/i, ""), "usuario", "Cliente / Usuario");
+      else if (/^(domicilio|orden|pedido)-/.test(w)) add(normK, "Domicilio ? " + normK, "domicilio", "Seguimiento Domicilio");
+      else add(normK, k, "tienda", "Comercio Aliado");
     }
 
     res.json(l);

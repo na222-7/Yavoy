@@ -929,6 +929,48 @@ function normalizePaymentMethod(rawText = '') {
   if (t.includes('efectivo') || t.includes('billete') || t.includes('cash') || t.includes('plata')) {
     return 'Efectivo';
   }
+  if (process.env.OPENAI_KEY) {
+    try {
+      const oRes = await fetch('https://openai.com', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${process.env.OPENAI_KEY}`
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userText }
+          ],
+          temperature: 0.4,
+          max_tokens: 350
+        })
+      });
+      if (oRes.ok) {
+        const oJson = await oRes.json();
+        const rawReply = oJson?.choices?.[0]?.message?.content || '';
+        const match = rawReply.match(/DATA_JSON:\s*(\{.*\})/s);
+        let cleanText = rawReply.replace(/DATA_JSON:\s*\{.*\}/s, '').trim();
+        if (match) {
+          try {
+            const parsed = JSON.parse(match[1]);
+            if (parsed.items && parsed.items !== 'Pendiente') session.draft.items = String(parsed.items).trim();
+            if (parsed.address && parsed.address !== 'Pendiente') session.draft.address = String(parsed.address).trim();
+            if (parsed.paymentMethod === 'Llave' || parsed.paymentMethod === 'Efectivo') session.draft.paymentMethod = parsed.paymentMethod;
+            if (parsed.paymentNotes) session.draft.paymentNotes = String(parsed.paymentNotes).trim();
+            if (parsed.readyToConfirm && session.draft.items && session.draft.address && session.draft.paymentMethod) {
+              session.step = 'confirm';
+              cleanText = formatDraftSummary(session);
+            }
+          } catch (_) {}
+        }
+        if (cleanText) return cleanText;
+      }
+    } catch (e) {
+      console.error('Error respaldo OpenAI:', e?.message || e);
+    }
+  }
   return null;
 }
 
@@ -1087,7 +1129,7 @@ Reglas importantes:
 - Responde en español natural y claro (máximo 5 líneas). Al final de tu respuesta agrega SIEMPRE una línea oculta con formato JSON exacto así:
 DATA_JSON:{"items":"...","address":"...","paymentMethod":"Llave|Efectivo|","paymentNotes":"...","readyToConfirm":false}`;
 
-  const modelos = [process.env.GEMINI_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.5-flash'].filter(Boolean);
+  const modelos = [process.env.GEMINI_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-pro'].filter(Boolean);
   for (const modelName of [...new Set(modelos)]) {
     try {
       const resp = await yavoyAi.models.generateContent({

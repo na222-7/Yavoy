@@ -1,6 +1,6 @@
-﻿import { calculateFairDeliveryQuote, readjustActiveOrders } from './fair-tariff.mjs';
+import { calculateFairDeliveryQuote, readjustActiveOrders } from './fair-tariff.mjs';
 import mongoose from 'mongoose';
-ï»¿import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
 import express from 'express';
 import cors from 'cors';
 import fs from 'fs';

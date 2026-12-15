@@ -1011,7 +1011,7 @@ Reglas estrictas:
 DATA_JSON:{"items":"...","address":"...","paymentMethod":"Llave|Efectivo|","paymentNotes":"...","readyToConfirm":false}`;
 
   try {
-    const resp = await fetch(`${'https://' + 'https://googleapis.com' + encodeURIComponent(apiKey)}`, {
+    const resp = await fetch('https://' + 'https://googleapis.com' + encodeURIComponent(apiKey), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1105,7 +1105,7 @@ async function handleClientConversation(chatId, text, tgUser) {
   }
 
   // Respaldo inteligente sin Gemini (con validacion real de preguntas y datos basura)
-  const isOnlyPunctuation = /^[\W_]+$/.test(clean) || clean.length < 4 || /^(jola|ola|hey|ey|alo|buenas)$/i.test(clean);
+  const isOnlyPunctuation = /^[\W_]+$/.test(clean) || clean.length < 4 || /^(jola|ola|hey|ey|alo|buenas|holi|que tal)$/i.test(clean);
   const isMenuQuestion = /(que tienes|qué tienes|que hay|qué hay|menu|menú|carta|opciones|venden|ofrecen|precios)/i.test(lower);
 
   if (isMenuQuestion) {

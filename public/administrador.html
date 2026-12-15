@@ -1932,7 +1932,7 @@
   window.__eliminarPedidoGlobal = async function (id) {
     const cleanId = String(id || '').trim();
     if (!cleanId) return;
-    const ok = confirm("?Est?s seguro de eliminar el domicilio #" + cleanId.replace(/^#/, '') + "?\n\nSe quitar? de todos los roles (Gerencia, Tiendas, Domiciliarios y Clientes) y quedar? guardado en el Historial.");
+    const ok = confirm("¿Estás seguro de cancelar el pedido #" + cleanId.replace(/^#/, "") + "?");
     if (!ok) return;
 
     try {

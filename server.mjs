@@ -990,7 +990,7 @@ async function handleClientConversation(chatId, text, tgUser) {
     clientSessions.set(chatId, session);
   }
 
-  if (['reiniciar', 'cancelar', 'empezar de nuevo'].includes(lower)) {
+  if (['/start', 'start', 'hola', 'reiniciar', 'cancelar', 'empezar de nuevo'].includes(lower)) {
     const fresh = createFreshSession();
     fresh.step = 'items';
     clientSessions.set(chatId, fresh);

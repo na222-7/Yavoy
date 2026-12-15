@@ -1108,7 +1108,7 @@ function saveRawMenu(menuObj) {
 
 async function sendTelegramKeyboard(chatId, text, inlineKeyboard) {
   if (!TELEGRAM_BOT_TOKEN || !chatId) return;
-  await fetch(`https://telegram.org{TELEGRAM_BOT_TOKEN}/sendMessage`, {
+  const r = await fetch(`https://telegram.org{TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1117,7 +1117,18 @@ async function sendTelegramKeyboard(chatId, text, inlineKeyboard) {
       parse_mode: 'Markdown',
       reply_markup: { inline_keyboard: inlineKeyboard }
     })
-  }).catch(() => {});
+  }).catch(() => null);
+  if (!r || !r.ok) {
+    await fetch(`https://telegram.org{TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: String(text || '').replace(/[*_`]/g, ''),
+        reply_markup: { inline_keyboard: inlineKeyboard }
+      })
+    }).catch(() => {});
+  }
 }
 
 async function showModMainPanel(chatId) {

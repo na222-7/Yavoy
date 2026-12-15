@@ -1698,11 +1698,11 @@
         filas.push([p.id, p.tienda, p.barrio, p.repartidor || 'Sin asignar', p.pago, p.tarifa, Math.round(p.tarifa * 0.2)]);
       });
       const csv = filas.map(f => f.join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      // CSV desactivado: se usa /api/admin/liquidacion.pdf
       const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = `desactivado_csv_${new Date().toISOString().slice(0, 10)}.csv`;
-      link.click();
+      // CSV desactivado: se usa /api/admin/liquidacion.pdf
+      // CSV desactivado: se usa /api/admin/liquidacion.pdf
+      window.location.assign("/api/admin/liquidacion.pdf?t=" + Date.now());
     }
 
     function renderFleet() {

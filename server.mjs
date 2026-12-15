@@ -1304,6 +1304,92 @@ DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efe
   }
 }
 
+// === BRIDGE WEB /ADMINISTRADOR <-> TELEGRAM ===
+async function showFlotaPanel(chatId) {
+  const list = Array.isArray(db.couriers) ? db.couriers : [];
+  const rows = list.map(r => [{
+    text: `${r.online !== false ? '🟢' : '🔴'} ${r.name} (${r.vehicle || 'Moto'})`,
+    callback_data: `flota_tog:${r.id}`
+  }]);
+  rows.push([{ text: '⬅️ Volver a /mod', callback_data: 'mod_home' }]);
+  await sendTelegramKeyboard(chatId, '🛵 *CONTROL DE FLOTA (DOMICILIARIOS)*\n\nToca un repartidor para ponerlo en línea o desconectarlo en el panel web:', rows);
+}
+
+async function handleAdminWebBridge(chatId, text) {
+  const clean = String(text || '').trim();
+  const lower = clean.toLowerCase();
+
+  if (['/kpi', 'kpi', '/resumen', 'resumen'].includes(lower)) {
+    let total = 0, inRoute = 0, pending = 0, money = 0, ownerCut = 0;
+    for (const sh of Object.values(db.shifts || {})) {
+      for (const d of (sh.deliveries || [])) {
+        if (d.cancelled || d.dispatchStatus === 'cancelled') continue;
+        total++;
+        const st = String(d.dispatchStatus || '').toLowerCase();
+        if (st.includes('route') || st.includes('en ruta')) inRoute++;
+        else if (!['done', 'entregado', 'completado'].includes(st)) pending++;
+        const fee = Number(d.deliveryFee || d.amount || 5000);
+        money += Number(d.totalAmount || fee);
+        ownerCut += Math.round(fee * 0.2);
+      }
+    }
+    return `📊 *KPIs PANEL /ADMINISTRADOR*\n• Ganancia Dueño (20%): *$${ownerCut.toLocaleString('es-CO')} COP*\n• Dinero movido: *$${money.toLocaleString('es-CO')} COP*\n• Órdenes activas: *${total}*\n• En ruta: *${inRoute}* | Pendientes: *${pending}*`;
+  }
+
+  if (['/flota', 'flota'].includes(lower)) {
+    await showFlotaPanel(chatId);
+    return null;
+  }
+  if (lower.startsWith('/despachar')) {
+    const parts = clean.replace(/^\/despachar\s*/i, '').split('|').map(s => s.trim());
+    if (parts.length < 2 || !parts[0]) return '⚠️ Uso: `/despachar Tienda Ferre | La Pradera | 5000 | Efectivo`';
+    const [tienda, barrio, tarifaStr = '5000', pago = 'Efectivo'] = parts;
+    const fee = Number(String(tarifaStr).replace(/[^\d]/g, '')) || 5000;
+    const shiftKeys = Object.keys(db.shifts || {});
+    const shiftId = shiftKeys[0] || 'shift_default';
+    if (!db.shifts[shiftId]) db.shifts[shiftId] = { storeId: 'store_yavoy', deliveries: [] };
+    const orderId = 'YVY-' + Math.floor(100000 + Math.random() * 900000);
+    const pin = String(Math.floor(1000 + Math.random() * 9000));
+    db.shifts[shiftId].deliveries.push({
+      orderId, itemsSummary: `Despacho Directo - ${tienda}`, neighborhood: barrio,
+      amount: fee, deliveryFee: fee, totalAmount: fee, paymentMethod: pago, paymentDisplay: pago,
+      deliveryPin: pin, dispatchStatus: 'En preparación (5 min)', createdAtMs: Date.now(), courierName: 'Por asignar'
+    });
+    saveDb(db);
+    return `✅ *Orden despachada al radar web*\n• Código: *${orderId}*\n• Tienda: *${tienda}*\n• Barrio: *${barrio}*\n• Tarifa: *$${fee.toLocaleString('es-CO')} COP*`;
+  }
+
+  if (lower.startsWith('/cancelar')) {
+    const id = clean.replace(/^\/cancelar\s*/i, '').trim();
+    if (!id) return '⚠️ Uso: `/cancelar YVY-123456`';
+    let found = null;
+    for (const sh of Object.values(db.shifts || {})) {
+      for (const d of (sh.deliveries || [])) {
+        if (String(d.orderId || '').toLowerCase() === id.toLowerCase()) {
+          d.cancelled = true; d.dispatchStatus = 'cancelled'; d.cancelledBy = 'Admin Tg'; found = d;
+        }
+      }
+    }
+    if (!found) return `❌ No se encontró el pedido *${id}*.`;
+    saveDb(db);
+    if (found.telegramChatId) await sendTelegramMessage(found.telegramChatId, `⚠️ Tu pedido *${found.orderId}* ha sido cancelado por la administración.`);
+    return `🗑️ *Pedido ${found.orderId} cancelado* y eliminado de todas las pantallas web.`;
+  }
+
+  if (lower.startsWith('/soporte')) {
+    const parts = clean.replace(/^\/soporte\s*/i, '').split('|').map(s => s.trim());
+    if (parts.length < 2) return '⚠️ Uso: `/soporte tienda-ferre | Ya va el domiciliario en camino`';
+    const [storeSlug, msgText] = parts;
+    const port = process.env.PORT || 3000;
+    await fetch(`http://127.0.0.1:${port}/api/chat/${encodeURIComponent(storeSlug)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sender: 'Administrador', text: msgText, role: 'admin' })
+    }).catch(() => {});
+    return `💬 Mensaje enviado al Chat Soporte web de *${storeSlug}*.`;
+  }
+
+  return undefined;
+}
 async function handleAdminConversation(chatId, text, tgUser) {
   const clean = String(text || '').trim();
   const lower = clean.toLowerCase();
@@ -1474,6 +1560,7 @@ async function startTelegramPolling() {
           }).catch(() => {});
 
           if ((cbData.startsWith('mod_') || cbData.startsWith('approve_pay:') || cbData.startsWith('reject_pay:')) && !isChatAuthorizedMod(adminId)) { await sendTelegramMessage(adminId, 'No tienes permisos de administrador.'); continue; }
+          if (cbData.startsWith('flota_tog:')) { const cid = cbData.split(':')[1]; const cr = (db.couriers || []).find(x => String(x.id) === String(cid)); if (cr) { cr.online = cr.online === false; saveDb(db); } await showFlotaPanel(adminId); continue; }
           if (cbData === 'mod_home') {
             await showModMainPanel(adminId);
             continue;

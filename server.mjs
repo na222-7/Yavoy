@@ -1330,7 +1330,7 @@ const yavoyAi = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.e
 async function askGeminiAssistant(session, userText) {
   const strictMenu = getStrictAvailableMenu();
   const menuDesc = strictMenu.length > 0 ? formatMenuForChat(strictMenu) : 'Sin productos disponibles cargados en este momento.';
-  const fee = estimateDeliveryFee(session.draft.address);
+  const _q1 = await calculateFairDeliveryQuote({ store: db.stores?.['tienda-ferre'] || {}, neighborhood: session.draft.address }); const fee = _q1.deliveryFee; session.draft.deliveryFee = fee; session.draft.rainFee = _q1.rainFee; session.draft.rainPoint = _q1.rainPoint; session.draft.nightFee = _q1.nightFee;
   if (!Array.isArray(session.history)) session.history = [];
   session.history.push({ role: 'Cliente', text: userText });
   if (session.history.length > 8) session.history = session.history.slice(-8);
@@ -1374,7 +1374,7 @@ DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efe
         if (Number(parsed.subtotal) > 0) session.draft.subtotal = Number(parsed.subtotal);
         if (parsed.address && parsed.address !== 'Pendiente') {
           session.draft.address = String(parsed.address).trim();
-          session.draft.deliveryFee = estimateDeliveryFee(session.draft.address);
+          const _q2 = await calculateFairDeliveryQuote({ store: db.stores?.['tienda-ferre'] || {}, neighborhood: session.draft.address }); session.draft.deliveryFee = _q2.deliveryFee; session.draft.rainFee = _q2.rainFee; session.draft.rainPoint = _q2.rainPoint; session.draft.nightFee = _q2.nightFee;
         }
         if (parsed.paymentMethod === 'Llave' || parsed.paymentMethod === 'Efectivo') session.draft.paymentMethod = parsed.paymentMethod;
         if (parsed.paymentNotes) session.draft.paymentNotes = String(parsed.paymentNotes).trim();
@@ -1633,7 +1633,7 @@ async function handleClientConversation(chatId, text, tgUser) {
   }
   const isConfirmWord = ['confirmar', 'confirmo', 'si', 'sÃ­', 'dale', 'listo', 'ok', 'vale', 'perfecto', 'de una', 'hagale', 'hÃ¡gale'].includes(lower);
   if (session.step === 'confirm' && isConfirmWord) {
-    const fee = Number(session.draft.deliveryFee || estimateDeliveryFee(session.draft.address));
+    const _q3 = await calculateFairDeliveryQuote({ store: db.stores?.['tienda-ferre'] || {}, neighborhood: session.draft.address }); const fee = _q3.deliveryFee; session.draft.deliveryFee = fee; session.draft.rainFee = _q3.rainFee; session.draft.rainPoint = _q3.rainPoint; session.draft.nightFee = _q3.nightFee;
     const sub = Number(session.draft.subtotal || 0);
     const total = sub + fee;
     const isLlave = String(session.draft.paymentMethod || '').toLowerCase().includes('llave');
@@ -2607,3 +2607,4 @@ setInterval(() => {
     }
   }).catch(() => {});
 }, 180000);
+

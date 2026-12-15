@@ -79,10 +79,7 @@ export async function getWeatherAt(lat, lng) {
   const cached = weatherCache.get(key);
   if (cached && Date.now() - cached.at < CACHE_MS) return cached.data;
   try {
-    const url =
-      "https://" +
-      "https://open-meteo.com" +
-      `?latitude=${Number(lat).toFixed(4)}&longitude=${Number(lng).toFixed(4)}&current=precipitation,rain,weather_code`;
+    const url = "https://" + "https://open-meteo.com" + "/v1/forecast?latitude=${Number(lat).toFixed(4)}&longitude=${Number(lng).toFixed(4)}&current=precipitation,rain,weather_code`;
     const res = await fetch(url, { signal: AbortSignal.timeout(4500) });
     if (!res.ok) throw new Error("weather_http");
     const json = await res.json();
@@ -171,3 +168,5 @@ export async function readjustActiveOrders(db, saveDb, notifyFn) {
   }
   if (changed && typeof saveDb === "function") saveDb(db);
 }
+
+

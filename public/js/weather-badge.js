@@ -137,3 +137,135 @@
   setInterval(mountScene, 1500);
   setInterval(refreshWeather, 180000);
 })();
+(function () {
+  if (window.__yavoyWxBounce) return;
+  window.__yavoyWxBounce = true;
+
+  let x = 0, y = 0, vx = 0, vy = 0;
+  let dragging = false, rafId = null, activeEl = null;
+  let lastX = 0, lastY = 0, lastT = 0;
+
+  function isVideoLoginActive() {
+    if (window.innerWidth > 640) return false;
+    const login = document.getElementById("loginWrap");
+    if (!login || getComputedStyle(login).display === "none") return false;
+    return Boolean(document.querySelector("video"));
+  }
+
+  function getBounds(el) {
+    const video = document.querySelector("video");
+    const r = video ? video.getBoundingClientRect() : { left: 8, top: 8, right: window.innerWidth - 8, bottom: window.innerHeight - 8 };
+    const pad = 8;
+    const w = el.offsetWidth || 76;
+    const h = el.offsetHeight || 62;
+    return {
+      minX: Math.max(4, r.left + pad),
+      minY: Math.max(4, r.top + pad),
+      maxX: Math.max(12, r.right - w - pad),
+      maxY: Math.max(12, r.bottom - h - pad)
+    };
+  }
+
+  function applyPos(el) {
+    el.style.position = "fixed";
+    el.style.left = "0px";
+    el.style.top = "0px";
+    el.style.margin = "0";
+    el.style.zIndex = "9990";
+    el.style.touchAction = "none";
+    el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+  }
+
+  function step() {
+    if (!activeEl || dragging || !isVideoLoginActive()) {
+      rafId = null;
+      return;
+    }
+    const b = getBounds(activeEl);
+    x += vx;
+    y += vy;
+    vx *= 0.93;
+    vy *= 0.93;
+
+    if (x <= b.minX) { x = b.minX; vx = Math.abs(vx) * 0.62; }
+    if (x >= b.maxX) { x = b.maxX; vx = -Math.abs(vx) * 0.62; }
+    if (y <= b.minY) { y = b.minY; vy = Math.abs(vy) * 0.62; }
+    if (y >= b.maxY) { y = b.maxY; vy = -Math.abs(vy) * 0.62; }
+
+    applyPos(activeEl);
+    if (Math.hypot(vx, vy) > 0.18) {
+      rafId = requestAnimationFrame(step);
+    } else {
+      vx = 0;
+      vy = 0;
+      rafId = null;
+    }
+  }
+
+  function attach() {
+    const el = document.getElementById("yvWxBadge");
+    if (!el) return;
+    if (!isVideoLoginActive()) {
+      if (el.dataset.bounceActive === "1") {
+        el.dataset.bounceActive = "0";
+        el.style.touchAction = "";
+        el.style.transform = "";
+      }
+      return;
+    }
+    activeEl = el;
+    if (el.dataset.bounceActive !== "1") {
+      el.dataset.bounceActive = "1";
+      const b = getBounds(el);
+      if (x === 0 && y === 0) {
+        x = b.minX + 6;
+        y = b.minY + 6;
+      }
+      applyPos(el);
+    }
+    if (el.dataset.bounceBound === "1") return;
+    el.dataset.bounceBound = "1";
+
+    el.addEventListener("pointerdown", (e) => {
+      if (!isVideoLoginActive()) return;
+      dragging = true;
+      vx = 0;
+      vy = 0;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      lastX = e.clientX;
+      lastY = e.clientY;
+      lastT = performance.now();
+      el.setPointerCapture?.(e.pointerId);
+    });
+
+    el.addEventListener("pointermove", (e) => {
+      if (!dragging || !isVideoLoginActive()) return;
+      const now = performance.now();
+      const dt = Math.max(8, now - lastT);
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      const b = getBounds(el);
+      x = Math.min(b.maxX, Math.max(b.minX, x + dx));
+      y = Math.min(b.maxY, Math.max(b.minY, y + dy));
+      vx = Math.max(-18, Math.min(18, (dx / dt) * 16));
+      vy = Math.max(-18, Math.min(18, (dy / dt) * 16));
+      lastX = e.clientX;
+      lastY = e.clientY;
+      lastT = now;
+      applyPos(el);
+    });
+
+    const release = () => {
+      if (!dragging) return;
+      dragging = false;
+      if (!rafId && Math.hypot(vx, vy) > 0.2) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+  }
+
+  setInterval(attach, 350);
+  window.addEventListener("resize", attach);
+})();

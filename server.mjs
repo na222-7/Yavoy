@@ -1006,9 +1006,9 @@ async function notifyAdminsTelegram(message) {
 }
 
 async function analyzePaymentReceiptPhoto(fileId) {
-  if (!yavoyAi || !TELEGRAM_BOT_TOKEN || !fileId) return null;
+  if (!TELEGRAM_BOT_TOKEN || !fileId) return null;
   try {
-    const fRes = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getFile?file_id=${encodeURIComponent(fileId)}`);
+    const fRes = await fetch(`https://telegram.org{TELEGRAM_BOT_TOKEN}/getFile?file_id=${encodeURIComponent(fileId)}`);
     const fJson = await fRes.json();
     const filePath = fJson?.result?.file_path;
     if (!filePath) return null;
@@ -1018,27 +1018,147 @@ async function analyzePaymentReceiptPhoto(fileId) {
     const buf = Buffer.from(await imgRes.arrayBuffer());
     const base64Data = buf.toString('base64');
 
-    const prompt = `Analiza esta imagen enviada por un cliente de domicilios "¡Ya voy!".
-Determina si es un comprobante real de transferencia bancaria, Nequi, Daviplata o Llave Bre-B en Colombia.
-Responde ÚNICAMENTE con un JSON válido (sin markdown) con esta estructura:
-{"isReceipt":true/false,"amount":"valor detectado o vacío","recipient":"destinatario o llave detectada","reference":"número de aprobación o vacío","status":"Aprobada|Rechazada|No es comprobante"}`;
+    const prompt = `Analiza esta imagen enviada como comprobante de pago en Colombia (Nequi, Daviplata, Bancolombia, Llave Bre-B o transferencia).
+Extrae el valor en pesos colombianos (solo dígitos numéricos en amountNumber, ej: 20000), el destinatario/llave y el número de aprobación o referencia.
+Responde ÚNICAMENTE con un JSON válido (sin markdown):
+{"isReceipt":true,"amount":"$20.000","amountNumber":20000,"recipient":"nombre o llave","reference":"ref o aprobación","status":"Aprobada"}
+Si definitivamente NO es un comprobante de pago (ej. una selfie o paisaje), responde: {"isReceipt":false}`;
 
-    const resp = await yavoyAi.models.generateContent({
-      model: 'gemini-3.5-flash-lite',
-      contents: [
-        prompt,
-        { inlineData: { mimeType: 'image/jpeg', data: base64Data } }
-      ]
-    });
+    // 1. Intentar con OpenAI Vision (gpt-4o-mini) primero por alta velocidad y estabilidad
+    if (process.env.OPENAI_KEY) {
+      try {
+        const oRes = await fetch('https://openai.com', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${process.env.OPENAI_KEY}`
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini',
+            messages: [{
+              role: 'user',
+              content: [
+                { type: 'text', text: prompt },
+                { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${base64Data}` } }
+              ]
+            }],
+            max_tokens: 250,
+            temperature: 0.1
+          })
+        });
+        if (oRes.ok) {
+          const oJson = await oRes.json();
+          const raw = (oJson?.choices?.[0]?.message?.content || '').replace(/```json|```/g, '').trim();
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.isReceipt === 'boolean') return parsed;
+        }
+      } catch (e) { console.error('OpenAI Vision fallback:', e?.message || e); }
+    }
 
-    const raw = (resp?.text || '').replace(/```json|```/g, '').trim();
-    return JSON.parse(raw);
+    // 2. Respaldo con Gemini Vision
+    if (yavoyAi) {
+      const resp = await yavoyAi.models.generateContent({
+        model: 'gemini-3.5-flash-lite',
+        contents: [prompt, { inlineData: { mimeType: 'image/jpeg', data: base64Data } }]
+      });
+      const raw = (resp?.text || '').replace(/```json|```/g, '').trim();
+      return JSON.parse(raw);
+    }
+    return null;
   } catch (err) {
-    console.error('Error analizando comprobante con Gemini Vision:', err?.message || err);
+    console.error('Error analizando comprobante Vision:', err?.message || err);
     return null;
   }
 }
 // === UPGRADE V4: INVENTARIO ESTRICTO, TOTAL REAL, MEMORIA Y APROBACION LLAVE ===
+// === PANEL INTERACTIVO /MOD (MENU, VARIANTES, PRECIOS Y ROLES) ===
+const modPendingPriceEdit = new Map();
+
+function loadRolesState() {
+  try {
+    const rPath = path.join(__dirname, 'estado_roles.json');
+    if (fs.existsSync(rPath)) return JSON.parse(fs.readFileSync(rPath, 'utf8'));
+  } catch (_) {}
+  return { rolPorChat: [], perfilesAcceso: [], pinesActivos: [], solicitudesPendientes: [], contadorSolicitudes: 1, historialCambios: [] };
+}
+
+function saveRolesState(state) {
+  try {
+    fs.writeFileSync(path.join(__dirname, 'estado_roles.json'), JSON.stringify(state, null, 2), 'utf8');
+  } catch (_) {}
+}
+
+function loadRawMenu() {
+  try {
+    const mPath = path.join(__dirname, 'menu_rapido.json');
+    if (fs.existsSync(mPath)) return JSON.parse(fs.readFileSync(mPath, 'utf8'));
+  } catch (_) {}
+  return { productos: [] };
+}
+
+function saveRawMenu(menuObj) {
+  try {
+    fs.writeFileSync(path.join(__dirname, 'menu_rapido.json'), JSON.stringify(menuObj, null, 2), 'utf8');
+  } catch (_) {}
+}
+
+async function sendTelegramKeyboard(chatId, text, inlineKeyboard) {
+  if (!TELEGRAM_BOT_TOKEN || !chatId) return;
+  await fetch(`https://telegram.org{TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text,
+      parse_mode: 'Markdown',
+      reply_markup: { inline_keyboard: inlineKeyboard }
+    })
+  }).catch(() => {});
+}
+
+async function showModMainPanel(chatId) {
+  const menu = loadRawMenu();
+  const prods = Array.isArray(menu.productos) ? menu.productos : [];
+  const rows = [];
+  for (let i = 0; i < prods.length; i += 2) {
+    const row = [];
+    for (let j = i; j < i + 2 && j < prods.length; j++) {
+      const pr = prods[j];
+      const icon = pr.disponible ? '🟢' : '🔴';
+      row.push({ text: `${icon} ${pr.nombre}`, callback_data: `mod_cat:${pr.id}` });
+    }
+    rows.push(row);
+  }
+  rows.push([{ text: '👥 Ver Roles y Estado', callback_data: 'mod_roles' }]);
+  await sendTelegramKeyboard(
+    chatId,
+    '🛠️ *PANEL DE CONTROL /MOD — ¡YA VOY!*\n\nToca una categoría para *encender/apagar*, ver sus *variantes* o ponerles *precio* en vivo (el bot de clientes se actualiza al instante):',
+    rows
+  );
+}
+
+async function showModCategoryPanel(chatId, prodId) {
+  const menu = loadRawMenu();
+  const pr = (menu.productos || []).find(x => x.id === prodId);
+  if (!pr) return;
+  const rows = [
+    [{ text: pr.disponible ? '🔴 Apagar Categoría completa' : '🟢 Encender Categoría completa', callback_data: `mod_tog_cat:${pr.id}` }]
+  ];
+  (pr.variantes || []).forEach((v, idx) => {
+    const icon = v.disponible ? '🟢' : '🔴';
+    const precioTxt = Number(v.precio || 0) > 0 ? ` ($${Number(v.precio).toLocaleString('es-CO')})` : ' (Sin precio)';
+    rows.push([
+      { text: `${icon} ${v.nombre}${precioTxt}`, callback_data: `mod_tog_var:${pr.id}:${idx}` },
+      { text: '💲 Precio', callback_data: `mod_price_var:${pr.id}:${idx}` }
+    ]);
+  });
+  rows.push([{ text: '⬅️ Volver al menú /mod', callback_data: 'mod_home' }]);
+  await sendTelegramKeyboard(
+    chatId,
+    `📦 *Categoría: ${pr.nombre}* (${pr.disponible ? 'ACTIVA 🟢' : 'APAGADA 🔴'})\n\n• Toca una variante para activar/desactivar.\n• Toca *💲 Precio* para fijar su valor en pesos:`,
+    rows
+  );
+}
 const pendingLlaveApprovals = new Map();
 
 function getStrictAvailableMenu() {
@@ -1294,6 +1414,59 @@ async function startTelegramPolling() {
             body: JSON.stringify({ callback_query_id: cb.id })
           }).catch(() => {});
 
+          if (cbData === 'mod_home') {
+            await showModMainPanel(adminId);
+            continue;
+          }
+          if (cbData.startsWith('mod_cat:')) {
+            await showModCategoryPanel(adminId, cbData.split(':')[1]);
+            continue;
+          }
+          if (cbData.startsWith('mod_tog_cat:')) {
+            const pid = cbData.split(':')[1];
+            const menu = loadRawMenu();
+            const pr = (menu.productos || []).find(x => x.id === pid);
+            if (pr) { pr.disponible = !pr.disponible; saveRawMenu(menu); }
+            await showModCategoryPanel(adminId, pid);
+            continue;
+          }
+          if (cbData.startsWith('mod_tog_var:')) {
+            const [, pid, idxStr] = cbData.split(':');
+            const idx = Number(idxStr);
+            const menu = loadRawMenu();
+            const pr = (menu.productos || []).find(x => x.id === pid);
+            if (pr && pr.variantes && pr.variantes[idx]) {
+              pr.variantes[idx].disponible = !pr.variantes[idx].disponible;
+              saveRawMenu(menu);
+            }
+            await showModCategoryPanel(adminId, pid);
+            continue;
+          }
+          if (cbData.startsWith('mod_price_var:')) {
+            const [, pid, idxStr] = cbData.split(':');
+            const idx = Number(idxStr);
+            const menu = loadRawMenu();
+            const pr = (menu.productos || []).find(x => x.id === pid);
+            if (pr && pr.variantes && pr.variantes[idx]) {
+              modPendingPriceEdit.set(String(adminId), { prodId: pid, varIdx: idx });
+              await sendTelegramMessage(adminId, `💲 Escribe ahora el nuevo precio en pesos para *${pr.nombre} - ${pr.variantes[idx].nombre}* (ej: \`16000\`):`);
+            }
+            continue;
+          }
+          if (cbData === 'mod_roles') {
+            const st = loadRolesState();
+            const activeCount = getActiveCustomerOrders('').length;
+            const summary = [
+              '👥 *ESTADO DE ROLES Y OPERACIÓN*',
+              `• Chats con rol asignado: *${(st.rolPorChat || []).length}*`,
+              `• Perfiles registrados: *${(st.perfilesAcceso || []).length}*`,
+              `• Solicitudes pendientes: *${(st.solicitudesPendientes || []).length}*`,
+              `• Cambios registrados: *${(st.historialCambios || []).length}*`,
+              `• Admins recibiendo alertas: *${adminChatIds.size}*`
+            ].join('\n');
+            await sendTelegramKeyboard(adminId, summary, [[{ text: '⬅️ Volver al menú /mod', callback_data: 'mod_home' }]]);
+            continue;
+          }
           if (cbData.startsWith('approve_pay:')) {
             const code = cbData.split(':')[1];
             const pending = pendingLlaveApprovals.get(code);
@@ -1342,7 +1515,7 @@ async function startTelegramPolling() {
             for (const aId of adminChatIds) {
               await sendTelegramPhotoWithButtons(aId, bestPhoto.file_id, captionAdmin, buttons);
             }
-            await sendTelegramMessage(chatId, '⏳ *Comprobante legible recibido.* En un momentico confirmamos el ingreso en el banco y tu orden entra directo a cocina. ¡No te preocupes que estamos agilizando!');
+            const expected = Number(sess?.draft?.totalAmount || 0); const paidNum = Number(receipt.amountNumber || 0); const diffNote = (expected > 0 && paidNum > 0 && paidNum !== expected) ? `\n⚠️ *Nota:* El valor leído en el comprobante es *${receipt.amount}* y el total de tu orden es *$${expected.toLocaleString('es-CO')}*. Ya lo envié a caja para que lo revisen de inmediato.` : ''; await sendTelegramMessage(chatId, `⏳ *Comprobante recibido ().* En un momentico confirmamos el ingreso en el banco y tu orden entra directo a cocina.¡No te preocupes que estamos agilizando!${diffNote}`);
           } else {
             await sendTelegramMessage(chatId, '⚠️ No alcancé a ver un comprobante de transferencia claro en esa imagen. Por favor envíame una captura donde se vea el valor y el número de aprobación de tu *Llave / Bre-B*.');
           }
@@ -1353,6 +1526,30 @@ async function startTelegramPolling() {
         const text = String(msg.text).trim();
         const lower = text.toLowerCase();
 
+        if (lower === '/mod' || lower === 'mod') {
+          adminChatIds.add(String(chatId));
+          await showModMainPanel(chatId);
+          continue;
+        }
+
+        if (modPendingPriceEdit.has(String(chatId))) {
+          const editTarget = modPendingPriceEdit.get(String(chatId));
+          modPendingPriceEdit.delete(String(chatId));
+          const numPrice = Number(text.replace(/[^\d]/g, ''));
+          if (numPrice > 0) {
+            const menu = loadRawMenu();
+            const pr = (menu.productos || []).find(x => x.id === editTarget.prodId);
+            if (pr && pr.variantes && pr.variantes[editTarget.varIdx]) {
+              pr.variantes[editTarget.varIdx].precio = numPrice;
+              saveRawMenu(menu);
+              await sendTelegramMessage(chatId, `✅ Precio actualizado: *${pr.nombre} (${pr.variantes[editTarget.varIdx].nombre})* = *$${numPrice.toLocaleString('es-CO')} COP*`);
+              await showModCategoryPanel(chatId, pr.id);
+              continue;
+            }
+          }
+          await sendTelegramMessage(chatId, '⚠️ Precio inválido. Escribe un número en pesos, por ejemplo `15000`.');
+          continue;
+        }
         if (lower === '/admin' || lower === 'admin alertas') {
           adminChatIds.add(String(chatId));
           await sendTelegramMessage(chatId, `🛡️ *Alertas de Administrador activadas* para este chat (\`${chatId}\`). Recibirás aquí cada pedido nuevo y los botones para aprobar pagos por Llave.`);

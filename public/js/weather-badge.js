@@ -1,11 +1,11 @@
-﻿(function () {
+(function () {
   const old = document.getElementById("yvWxStyle");
   if (old) old.remove();
 
   const css = document.createElement("style");
   css.id = "yvWxStyle";
   css.textContent = `
-    .yv-wx-scene{position:relative;display:inline-flex;align-items:center;gap:8px;width:168px;height:44px;background:transparent;border:none;box-shadow:none;padding:0 4px;margin-left:12px;vertical-align:middle;cursor:pointer;user-select:none;overflow:visible}
+    .yv-wx-scene{position:relative;display:inline-flex;align-items:center;gap:8px;width:168px;height:44px;background:transparent;border:none;box-shadow:none;padding:0 4px;margin-left:12px;vertical-align:middle;cursor:default;user-select:none;overflow:visible}
     .yv-wx-stage{position:relative;width:96px;height:44px;flex:none;overflow:hidden}
     .yv-wx-label{display:flex;flex-direction:column;line-height:1.15;text-align:left;font-size:11px;font-weight:800;color:#0f172a;white-space:nowrap}
     .yv-wx-sub{font-size:10px;font-weight:600;color:#475569}
@@ -47,7 +47,7 @@
   `;
   document.head.appendChild(css);
 
-  const modes = ["auto", "day", "night", "rain", "storm"];
+  const modes = ["auto"];
   let modeIdx = 0;
   let lastQuote = { rainFee: 0, nightFee: 0, bogotaTime: "--:--" };
 
@@ -61,7 +61,7 @@
     if (!el) {
       el = document.createElement("span");
       el.id = "yvWxBadge";
-      el.title = "Clic para probar estados (Auto / Día / Noche / Lluvia / Aguacero)";
+      el.title = "Estado del tiempo en vivo (hora Colombia)";
       el.addEventListener("click", () => {
         modeIdx = (modeIdx + 1) % modes.length;
         renderScene();
@@ -93,7 +93,7 @@
               ? "night"
               : "day";
 
-    const sub = forced !== "auto" ? "Vista prueba" : lastQuote.bogotaTime;
+    const sub = lastQuote.bogotaTime;
     el.className = "yv-wx-scene " + state;
 
     if (state === "storm") {

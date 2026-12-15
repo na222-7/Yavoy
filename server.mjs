@@ -1440,7 +1440,7 @@ async function handleAdminConversation(chatId, text, tgUser) {
   }
 
   if (lower === 'comandos' || lower === '/comandos' || lower === '/ayuda' || lower === 'ayuda' || lower === 'hola' || lower === '/start') {
-    return `*PANEL ADMINISTRATIVO — COMANDOS DISPONIBLES*\n\n• \`/mod\` — Panel interactivo de menu, variantes y precios.\n• \`/pedidos\` — Ver ordenes activas en cocina, cola o ruta.\n• \`/cierre\` — Consultar resumen de caja (Efectivo vs. Llave).\n• \`/repartidores\` — Ver estado de los domiciliarios.\n• \`/variables\` — Ver estado de variables, motores IA y PIN.\n• \`/salirmod\` — Cerrar sesion de administrador (volver a modo cliente).`;
+    return `*PANEL ADMINISTRATIVO — COMANDOS DISPONIBLES*\n\n• \`/mod\` — Panel interactivo de menu, variantes y precios.\n• \`/pedidos\` — Ver ordenes activas en cocina, cola o ruta.\n• \`/cierre\` — Consultar resumen de caja (Efectivo vs. Llave).\n• \`/repartidores\` — Ver estado de los domiciliarios.\n• \`/variables\` — Ver estado de variables, motores IA y PIN.\n• \`/salirmod\` — Cerrar sesion de administrador (volver a modo cliente).\n• /kpi — KPIs del radar web\n• /despachar Tienda | Barrio | Tarifa | Pago — Despacho rapido\n• /cancelar YVY-XXXXXX — Cancelar orden en web\n• /soporte tienda-ferre | mensaje — Chat soporte web\n• /flota — Activar/desactivar domiciliarios`;
   }
 
   return '*Modo Administrador activo.* Escribe `comandos` para ver las opciones de gestion, `/mod` para editar el menu o `/salirmod` para volver al modo cliente.';

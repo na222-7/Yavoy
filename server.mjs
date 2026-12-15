@@ -1414,6 +1414,7 @@ async function startTelegramPolling() {
             body: JSON.stringify({ callback_query_id: cb.id })
           }).catch(() => {});
 
+          if ((cbData.startsWith('mod_') || cbData.startsWith('approve_pay:') || cbData.startsWith('reject_pay:')) && !isChatAuthorizedMod(adminId)) { await sendTelegramMessage(adminId, 'No tienes permisos de administrador.'); continue; }
           if (cbData === 'mod_home') {
             await showModMainPanel(adminId);
             continue;
@@ -1526,9 +1527,39 @@ async function startTelegramPolling() {
         const text = String(msg.text).trim();
         const lower = text.toLowerCase();
 
-        if (lower === '/mod' || lower === 'mod') {
-          adminChatIds.add(String(chatId));
-          await showModMainPanel(chatId);
+        if (lower === '/salirmod' || lower === 'cerrar mod') {
+          adminChatIds.delete(String(chatId));
+          modAwaitingPin.delete(String(chatId));
+          const st = loadRolesState();
+          st.rolPorChat = (st.rolPorChat || []).filter(r => String(r.chatId) !== String(chatId));
+          saveRolesState(st);
+          await sendTelegramMessage(chatId, 'Sesion de administrador cerrada.');
+          continue;
+        }
+
+        if (modAwaitingPin.has(String(chatId))) {
+          modAwaitingPin.delete(String(chatId));
+          if (text === MOD_ACCESS_PIN) {
+            authorizeChatMod(chatId, msg.from);
+            await sendTelegramMessage(chatId, '*Acceso concedido.* Este chat quedo autorizado como Administrador.');
+            await showModMainPanel(chatId);
+          } else {
+            await sendTelegramMessage(chatId, '*PIN incorrecto.* Acceso denegado.');
+          }
+          continue;
+        }
+
+        if (lower === '/mod' || lower === 'mod' || lower === '/admin' || lower === 'admin alertas') {
+          if (!isChatAuthorizedMod(chatId)) {
+            modAwaitingPin.add(String(chatId));
+            await sendTelegramMessage(chatId, '*Acceso restringido.* Por favor ingresa el *PIN de Administrador* para abrir el panel:');
+            continue;
+          }
+          if (lower === '/mod' || lower === 'mod') {
+            await showModMainPanel(chatId);
+          } else {
+            await sendTelegramMessage(chatId, `*Alertas de Administrador activas* para este chat (\`${chatId}\`).`);
+          }
           continue;
         }
 
@@ -1550,13 +1581,7 @@ async function startTelegramPolling() {
           await sendTelegramMessage(chatId, '⚠️ Precio inválido. Escribe un número en pesos, por ejemplo `15000`.');
           continue;
         }
-        if (lower === '/admin' || lower === 'admin alertas') {
-          adminChatIds.add(String(chatId));
-          await sendTelegramMessage(chatId, `🛡️ *Alertas de Administrador activadas* para este chat (\`${chatId}\`). Recibirás aquí cada pedido nuevo y los botones para aprobar pagos por Llave.`);
-          continue;
-        }
-
-        if (lower === 'orejas') {
+if (lower === 'orejas') {
           telegramModeActive = true;
           clientSessions.set(chatId, createFreshSession());
           await sendTelegramMessage(chatId, 'MOD_SYSTEM_V2_ACTIVO');

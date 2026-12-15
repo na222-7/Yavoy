@@ -1364,7 +1364,7 @@ ${historyText}
 Al final agrega SIEMPRE en una Ãºltima lÃ­nea oculta:
 DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efectivo|","paymentNotes":"...","readyToConfirm":false}`;
 
-  const applyParsedJson = (rawReply) => {
+  const applyParsedJson = async (rawReply) => {
     const match = rawReply.match(/DATA_JSON:\s*(\{.*\})/s);
     let cleanText = rawReply.replace(/DATA_JSON:\s*\{.*\}/s, '').trim();
     if (match) {

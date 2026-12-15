@@ -1,4 +1,5 @@
-﻿import mongoose from 'mongoose';
+﻿import { calculateFairDeliveryQuote, readjustActiveOrders } from './fair-tariff.mjs';
+import mongoose from 'mongoose';
 ï»¿import { GoogleGenAI } from '@google/genai';
 import express from 'express';
 import cors from 'cors';
@@ -569,7 +570,25 @@ app.post('/api/stores/:storeId/assign-delivery', async (req, res) => {
     neighborhood: req.body.neighborhood || 'Barrio por confirmar',
     courierName: req.body.courierName || 'Domiciliario asignado',
     orderTotal: Number(req.body.orderTotal || 0),
-    deliveryFee: Number(req.body.deliveryFee || 0),
+    deliveryFee: (await (async () => {
+      const q = await calculateFairDeliveryQuote({
+        store,
+        neighborhood: req.body.neighborhood,
+        destLat: req.body.destLat,
+        destLng: req.body.destLng,
+        distanceKm: req.body.distanceKm,
+        tip: req.body.tip || 0
+      });
+      req._fairQuote = q;
+      return q.deliveryFee;
+    })()),
+    baseFee: req._fairQuote?.base || 5500,
+    kmCost: req._fairQuote?.kmCost || 0,
+    nightFee: req._fairQuote?.nightFee || 0,
+    rainFee: req._fairQuote?.rainFee || 0,
+    rainPoint: req._fairQuote?.rainPoint || 'ninguno',
+    distanceKm: req._fairQuote?.distanceKm || 1,
+    tip: req._fairQuote?.tip || 0,
     dispatchStatus: req.body.dispatchStatus || 'ENCONTRAMOS REPARTIDOR',
     deliveryPin,
   };
@@ -2560,3 +2579,31 @@ app.post("/api/chat/:channelId", (req, res) => {
 
 
 
+
+app.post('/api/tariff/quote', async (req, res) => {
+  try {
+    const store = (db.stores && db.stores[req.body?.storeId]) || {};
+    const quote = await calculateFairDeliveryQuote({
+      store,
+      neighborhood: req.body?.neighborhood || '',
+      destLat: req.body?.destLat,
+      destLng: req.body?.destLng,
+      distanceKm: req.body?.distanceKm,
+      tip: req.body?.tip || 0
+    });
+    res.json({ ok: true, quote });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+setInterval(() => {
+  readjustActiveOrders(db, saveDb, async (d, reason) => {
+    if (d.telegramChatId && typeof sendTelegramMessage === 'function') {
+      await sendTelegramMessage(
+        d.telegramChatId,
+        '🌧️🌙 Actualización justa de tarifa en tu pedido *' + d.orderId + '*: ' + reason + '. Nuevo valor de domicilio: *$' + Number(d.deliveryFee || 0).toLocaleString('es-CO') + ' COP*.'
+      );
+    }
+  }).catch(() => {});
+}, 180000);

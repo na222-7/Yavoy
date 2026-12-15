@@ -2000,7 +2000,7 @@ app.get('/api/orders', (req, res) => {
 
 app.post('/api/orders/assign', (req, res) => {
   try {
-    const { orderId, courierName, courierId, status, actorRole, note } = req.body || {};
+    const { orderId, courierName, courierId, status, actorRole, note, deliveryPin } = req.body || {};
     let updated = null;
     const nowStr = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
 
@@ -2014,6 +2014,17 @@ app.post('/api/orders/assign', (req, res) => {
           changes.push('Asignado a ' + courierName);
         }
         if (courierId !== undefined) found.courierId = courierId;
+        if (actorRole === 'domiciliario' && String(status || '').toLowerCase() === 'entregado' && found.deliveryPin) {
+          if (String(deliveryPin || '').trim() !== String(found.deliveryPin).trim()) {
+            return res.status(400).json({ ok: false, error: 'PIN incorrecto. Pídele el código de 4 dígitos al cliente.' });
+          }
+          const cc = String(courierId || found.courierId || '').replace(/\D/g, '');
+          const cObj = (db.couriers || []).find(c => String(c.cedula) === cc || String(c.name || '').toLowerCase() === String(found.courierName || '').toLowerCase());
+          if (cObj && String(found.dispatchStatus || '').toLowerCase() !== 'entregado') {
+            cObj.deliveredToday = Number(cObj.deliveredToday || 0) + 1;
+            cObj.earnedToday = Number(cObj.earnedToday || 0) + Number(found.deliveryFee || 0);
+          }
+        }
         if (status && status !== found.dispatchStatus) {
           found.dispatchStatus = status;
           changes.push('Estado -> ' + status);
@@ -2542,6 +2553,7 @@ app.post("/api/chat/:channelId", (req, res) => {
   }
 });
 // --- FIN BLINDAJE CHAT ---
+
 
 
 

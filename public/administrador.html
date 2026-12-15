@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
     <!-- Icono de la pestaña del navegador (Favicon) -->
@@ -1930,17 +1930,36 @@
 (function () {
   // Sobrescribir eliminarPedido para confirmar y borrar globalmente en el servidor
   window.__eliminarPedidoGlobal = async function (id) {
-    const cleanId = String(id || '').trim();
+    const cleanId = String(id || '').trim().replace(/^#/, '');
     if (!cleanId) return;
-    const ok = confirm("¿Estás seguro de cancelar el pedido #" + cleanId.replace(/^#/, "") + "?");
+    const ok = confirm("¿Estás seguro de borrar definitivamente el pedido #" + cleanId + "?");
     if (!ok) return;
 
     try {
+      await fetch("/api/domicilios/" + encodeURIComponent(cleanId), { method: "DELETE" });
       await fetch("/api/domicilios/" + encodeURIComponent(cleanId) + "/cancel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ cancelledBy: "Gerencia" })
       });
+      const norm = cleanId.toLowerCase();
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        try {
+          const raw = localStorage.getItem(k);
+          if (raw && raw.toLowerCase().includes(norm)) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              const filtered = parsed.filter(item => {
+                const oid = String((item && (item.orderId || item.id)) || '').replace(/^#/, '').toLowerCase();
+                return oid !== norm;
+              });
+              localStorage.setItem(k, JSON.stringify(filtered));
+            }
+          }
+        } catch (_) {}
+      }
     } catch (e) {}
 
     if (Array.isArray(window.pedidos)) {
@@ -2073,4 +2092,5 @@
 </script>
 </body>
 </html>
+
 

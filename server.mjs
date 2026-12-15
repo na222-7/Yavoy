@@ -829,9 +829,6 @@ app.post('/api/domicilios/:id/cancel', (req, res) => {
   return res.json({ ok: true, deleted: true, delivery: removed });
 });
 
-});
-});
-
 app.get('/api/domicilios/historial', (req, res) => {
   const hist = [];
   for (const shift of Object.values(db.shifts || {})) {
@@ -846,7 +843,7 @@ app.get('/api/domicilios/historial', (req, res) => {
       }
     }
   }
-  res.json(hist.reverse());
+  res.json(hist);
 });
 // === YAVOY_CANCEL_HISTORIAL_END ===
 

@@ -586,7 +586,7 @@ app.post('/api/stores/:storeId/assign-delivery', async (req, res) => {
       req._fairQuote = q;
       return q.deliveryFee;
     })()),
-    baseFee: req._fairQuote?.base || 5500,
+    baseFee: req._fairQuote?.base || 6500,
     kmCost: req._fairQuote?.kmCost || 0,
     nightFee: req._fairQuote?.nightFee || 0,
     rainFee: req._fairQuote?.rainFee || 0,

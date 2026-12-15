@@ -97,7 +97,7 @@ export async function calculateFairDeliveryQuote({ store, neighborhood, destLat,
   const origin = resolveCoords(store?.barrio || store?.name, store?.lat, store?.lng);
   const dest = resolveCoords(neighborhood, destLat, destLng);
   const dist = Number(distanceKm) > 0 ? Number(Number(distanceKm).toFixed(1)) : haversineRoadKm(origin, dest);
-  const base = 5500;
+  const base = 6500;
   const kmCost = Math.max(0, Math.ceil(dist - 3)) * 1100;
 
   const now = getBogotaNow();

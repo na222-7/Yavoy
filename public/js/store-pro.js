@@ -1,4 +1,43 @@
-﻿(function () {
+(function () {
+  if (document.getElementById('yv-stage-style')) return;
+  const st = document.createElement('style');
+  st.id = 'yv-stage-style';
+  st.textContent = `
+    .yv-track-wrap{margin-top:10px;padding-top:6px}
+    .yv-track{position:relative;height:6px;border-radius:999px;background:#e2e8f0;overflow:visible;margin:14px 8px 6px}
+    .yv-track-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#16a34a,#22c55e);transition:width .7s cubic-bezier(.22,1,.36,1)}
+    .yv-track-dot{position:absolute;top:50%;width:9px;height:9px;border-radius:50%;transform:translate(-50%,-50%);background:#cbd5e1;border:2px solid #fff}
+    .yv-track-dot.on{background:#16a34a}
+    .yv-box-mover{position:absolute;top:-15px;transform:translateX(-50%);font-size:15px;line-height:1;transition:left .75s cubic-bezier(.22,1,.36,1);animation:yvBoxBob 1.3s ease-in-out infinite alternate;filter:drop-shadow(0 2px 3px rgba(15,23,42,.22))}
+    .yv-box-mover.done{animation:none}
+    .yv-track-labels{display:flex;justify-content:space-between;font-size:10px;font-weight:700;color:#64748b}
+    @keyframes yvBoxBob{from{transform:translate(-50%,0)}to{transform:translate(-50%,-3px)}}
+    @media (prefers-reduced-motion:reduce){.yv-box-mover,.yv-track-fill{animation:none !important;transition:none !important}}
+  `;
+  document.head.appendChild(st);
+})();
+
+window.renderYavoyStageBar = function (statusText) {
+  const s = String(statusText || '').toLowerCase();
+  let pct = 15;
+  if (s.includes('entregado')) pct = 100;
+  else if (s.includes('llegando') || s.includes('cerca')) pct = 85;
+  else if (s.includes('ruta') || s.includes('camino')) pct = 55;
+  const done = pct === 100 ? ' done' : '';
+  return '<div class="yv-track-wrap">' +
+    '<div class="yv-track">' +
+      '<div class="yv-track-fill" style="width:' + pct + '%"></div>' +
+      '<span class="yv-track-dot on" style="left:0%"></span>' +
+      '<span class="yv-track-dot ' + (pct >= 55 ? 'on' : '') + '" style="left:55%"></span>' +
+      '<span class="yv-track-dot ' + (pct >= 85 ? 'on' : '') + '" style="left:85%"></span>' +
+      '<span class="yv-track-dot ' + (pct === 100 ? 'on' : '') + '" style="left:100%"></span>' +
+      '<span class="yv-box-mover' + done + '" style="left:' + pct + '%">📦</span>' +
+    '</div>' +
+    '<div class="yv-track-labels"><span>Salida</span><span>En ruta</span><span>Llegando</span><span>Entrega</span></div>' +
+  '</div>';
+};
+
+(function () {
   if (window.__yavoyStoreProInstalled) return;
   window.__yavoyStoreProInstalled = true;
 
@@ -132,12 +171,7 @@
               <div class="order-top"><span class="order-client">${d.orderId} · ${d.neighborhood || "Sin dirección"}</span><span class="status-pill st-ruta">${d.dispatchStatus || "ACTIVO"}</span></div>
               <div class="order-meta"><span>Domi: ${d.courierName || "Por asignar"}</span><strong>${cop(d.orderTotal || d.totalAmount || d.deliveryFee)}</strong></div>
               <div class="order-meta"><span>Hora: ${d.assignedAt || "--:--"}</span><span>PIN: ${d.deliveryPin || "----"}</span></div>
-              <div class="order-actions" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;" onclick="event.stopPropagation()">
-                <button class="mini-btn" type="button" onclick="updateOrderStage('${d.orderId}', 'Recogiendo')">Recogiendo</button>
-                <button class="mini-btn" type="button" onclick="updateOrderStage('${d.orderId}', 'En ruta')">En ruta</button>
-                <button class="mini-btn" type="button" onclick="updateOrderStage('${d.orderId}', 'Llegando')">Llegando</button>
-                <button class="mini-btn ok" type="button" onclick="updateOrderStage('${d.orderId}', 'Entregado')">Entregado</button>
-              </div>
+              ${window.renderYavoyStageBar(d.dispatchStatus)}
             </article>
           `).join("");
       }

@@ -797,27 +797,37 @@ app.post('/api/domi/presence', (req, res) => {
 });
 
 // === YAVOY_CANCEL_HISTORIAL_START ===
-app.post('/api/domicilios/:id/cancel', (req, res) => {
-  const targetId = decodeURIComponent(String(req.params.id || '')).trim().replace(/^#/, '');
-  let found = null;
+function purgeOrderEverywhere(rawId) {
+  const targetId = decodeURIComponent(String(rawId || '')).trim().replace(/^#/, '').toLowerCase();
+  let removed = null;
   for (const shift of Object.values(db.shifts || {})) {
+    if (!Array.isArray(shift.deliveries)) continue;
     const store = (db.stores && db.stores[shift.storeId]) || {};
-    for (const d of (shift.deliveries || [])) {
-      const cleanOrder = String(d.orderId || d.id || '').trim().replace(/^#/, '');
+    const before = shift.deliveries.length;
+    shift.deliveries = shift.deliveries.filter(d => {
+      const cleanOrder = String(d.orderId || d.id || '').trim().replace(/^#/, '').toLowerCase();
       if (cleanOrder === targetId) {
-        d.cancelled = true;
-        d.dispatchStatus = 'cancelled';
-        d.cancelledAt = getColombiaTimeStr();
-        d.cancelledBy = (req.body && req.body.cancelledBy) || 'Gerencia';
-        found = { ...d, storeName: store.name || shift.storeId || 'Tienda Yavoy' };
+        removed = { ...d, storeName: store.name || shift.storeId || 'Tienda Yavoy' };
+        return false;
       }
-    }
+      return true;
+    });
   }
-  if (found) {
-    saveDb(db);
-    return res.json({ ok: true, delivery: found });
+  if (Array.isArray(db.orders)) {
+    db.orders = db.orders.filter(o => String(o.orderId || o.id || '').trim().replace(/^#/, '').toLowerCase() !== targetId);
   }
-  return res.status(404).json({ ok: false, error: 'Pedido no encontrado' });
+  saveDb(db);
+  return removed;
+}
+
+app.delete('/api/domicilios/:id', (req, res) => {
+  const removed = purgeOrderEverywhere(req.params.id);
+  return res.json({ ok: true, deleted: true, delivery: removed });
+});
+
+app.post('/api/domicilios/:id/cancel', (req, res) => {
+  const removed = purgeOrderEverywhere(req.params.id);
+  return res.json({ ok: true, deleted: true, delivery: removed });
 });
 
 app.get('/api/domicilios/historial', (req, res) => {
@@ -2481,6 +2491,7 @@ app.post("/api/chat/:channelId", (req, res) => {
   }
 });
 // --- FIN BLINDAJE CHAT ---
+
 
 
 

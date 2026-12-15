@@ -125,17 +125,7 @@ function defaultDb() {
       },
     ],
     couriers: [
-      {
-        id: 'DOM-01',
-        name: 'Mateo R.',
-        cedula: '1001234567',
-        phone: '3104449988',
-        vehicle: 'Moto',
-        plate: 'ABC12D',
-        online: true,
-        deliveredToday: 9,
-        earnedToday: 54000,
-      },
+      
     ],
     otps: {},
   };
@@ -717,6 +707,11 @@ function tryAutoAssignCourier(delivery, specificCourier = null) {
 
 // Motor de cronometro de etapas: 5 min preparacion -> 2 min empaque -> 2 min buscando RT -> en cola hasta asignar
 function processOrderLifecycle() {
+  if (Array.isArray(db.couriers)) {
+    const before = db.couriers.length;
+    db.couriers = db.couriers.filter(c => String(c.cedula || c.cc || c.id || '').trim() !== '1001234567' && !/mateo r./i.test(String(c.name || c.nombre || '')));
+    if (db.couriers.length !== before && typeof saveDb === 'function') saveDb(db);
+  }
   let changed = false;
   const now = Date.now();
 

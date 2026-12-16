@@ -122,3 +122,54 @@ window.domiSetStage = async function (orderId, status, btnEl) {
     if (typeof window.renderDomi === "function") await window.renderDomi();
   } catch (err) { say("Error de conexión al actualizar el pedido."); } finally { if (btnEl) btnEl.disabled = false; }
 };
+
+window.domiSetStage = async function (orderId, status, btnEl) {
+  const say = (msg) => {
+    if (typeof window.showToast === "function") window.showToast(msg);
+    else alert(msg);
+  };
+  const scope = (btnEl && btnEl.closest && btnEl.closest(".yv-dc")) || document;
+  const oid = String(orderId || "").replace(/^#/, "").trim();
+  const pinInput = scope.querySelector("#domiPinConfirmInput") || document.getElementById("domiPinConfirmInput");
+  const pin = status === "Entregado" ? String((pinInput && pinInput.value) || "").replace(/\D/g, "") : "";
+
+  if (status === "Entregado" && pin.length !== 4) {
+    say("Ingresa el PIN de 4 dígitos que te entrega el cliente.");
+    if (pinInput) pinInput.focus();
+    return;
+  }
+
+  if (btnEl) btnEl.disabled = true;
+
+  try {
+    const domCc = (document.getElementById("domiCedulaDisplay")?.textContent || "").replace(/\D/g, "");
+    const domName = (document.getElementById("domiNameDisplay")?.textContent || "").trim();
+    const courierId = domCc || localStorage.getItem("yv_domi_cc") || localStorage.getItem("domiCedula") || "";
+    const courierName = domName || localStorage.getItem("yv_domi_name") || "Domiciliario";
+
+    const res = await fetch("/api/orders/assign", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        orderId: oid,
+        courierId: courierId,
+        courierName: courierName,
+        status: status,
+        actorRole: "domiciliario",
+        deliveryPin: pin
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) {
+      say(data.error || ("No se pudo confirmar (HTTP " + res.status + ")."));
+      return;
+    }
+    if (pinInput) pinInput.value = "";
+    say(status === "Entregado" ? ("Entrega #" + oid + " confirmada.") : ("Retiro en tienda confirmado. ¡En ruta!"));
+    if (typeof window.renderDomi === "function") await window.renderDomi();
+  } catch (err) {
+    say("Error de conexión al actualizar el pedido.");
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
+};

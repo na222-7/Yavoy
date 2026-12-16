@@ -36,7 +36,6 @@ import { GoogleGenAI } from '@google/genai';
 import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
-import crypto from 'crypto';
 import PDFDocument from 'pdfkit';
 import path from 'path';
 import { fileURLToPath } from 'url';

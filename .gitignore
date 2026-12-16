@@ -7,3 +7,7 @@ auth_yavoy_wa/
 
 
 data/yavoy-db.json
+
+android/
+capacitor.config.json
+capacitor.config.ts

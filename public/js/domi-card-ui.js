@@ -32,6 +32,7 @@
     say("Error de conexión al enviar el aviso.");
   }
 };
+
 (function () {
   if (document.getElementById("yvDomiModernCss")) return;
   const st = document.createElement("style");
@@ -73,9 +74,13 @@
   `;
   document.head.appendChild(st);
 })();
+
 window.renderYavoyDomiActiveCard = function (o, ctx) {
   const esc = ctx.esc;
   const cop = ctx.cop;
+  const existingPinEl = document.getElementById("domiPinConfirmInput");
+  const savedPin = existingPinEl && existingPinEl.dataset.oid === String(o.orderId) ? existingPinEl.value : "";
+
   const clientName = String(o.clientName || o.customerName || o.cliente || o.nombreCliente || (o.tgUser && o.tgUser.first_name) || "Cliente por confirmar").trim();
   const pickedUp = Boolean(o.pickedUpAtMs) || ctx.curSt.includes("ruta") || ctx.curSt.includes("llegando") || ctx.curSt.includes("entregado");
   const elapsedMin = pickedUp && o.pickedUpAtMs ? Math.max(0, Math.floor((Date.now() - Number(o.pickedUpAtMs)) / 60000)) : 0;
@@ -87,7 +92,7 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
   const alertHtml = slaState === "late" ? '<div class="yv-dc-alert late">Vas tarde (' + elapsedMin + ' min): entrega ya y pide el PIN al cliente.</div>' : slaState === "warn" ? '<div class="yv-dc-alert warn">Tiempo acordado superado (' + elapsedMin + ' min). Acelera la entrega.</div>' : "";
   const actionRow = !pickedUp
     ? '<div class="yv-dc-pinrow"><button class="yv-dc-ok full" type="button" onclick="domiSetStage(\'' + esc(o.orderId) + '\', \'En ruta\', this)">Confirmar retiro en tienda</button></div>'
-    : '<div class="yv-dc-pinrow"><input id="domiPinConfirmInput" class="yv-dc-pin" type="text" inputmode="numeric" maxlength="4" value="" placeholder="PIN cliente (4)" autocomplete="off" /><div class="yv-slide-wrap" data-oid="' + esc(o.orderId) + '" style="position:relative;flex:1.4;height:46px;background:#ecfdf5;border:1.5px solid #10b981;border-radius:12px;overflow:hidden;user-select:none;display:flex;align-items:center;justify-content:center;"><span class="yv-slide-txt" style="font-size:12.5px;font-weight:800;color:#047857;pointer-events:none;padding-left:28px;">Desliza para entregar ➔</span><input type="range" min="0" max="100" value="0" oninput="yvHandleDeliverySlide(this)" onchange="yvResetDeliverySlide(this)" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:grab;z-index:3;margin:0;" /><div class="yv-slide-knob" style="position:absolute;left:3px;top:3px;bottom:3px;width:38px;border-radius:9px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;pointer-events:none;box-shadow:0 3px 8px rgba(5,150,105,.35);transition:left .05s linear;">➔</div></div></div>';
+    : '<div class="yv-dc-pinrow"><input id="domiPinConfirmInput" data-oid="' + esc(o.orderId) + '" class="yv-dc-pin" type="text" inputmode="numeric" maxlength="4" value="' + esc(savedPin) + '" placeholder="PIN cliente (4)" autocomplete="off" /><div class="yv-slide-wrap" data-oid="' + esc(o.orderId) + '" style="position:relative;flex:1.4;height:46px;background:#ecfdf5;border:1.5px solid #10b981;border-radius:12px;overflow:hidden;user-select:none;display:flex;align-items:center;justify-content:center;"><span class="yv-slide-txt" style="font-size:12.5px;font-weight:800;color:#047857;pointer-events:none;padding-left:28px;">Desliza para entregar ➔</span><input type="range" min="0" max="100" value="0" oninput="yvHandleDeliverySlide(this)" onchange="yvResetDeliverySlide(this)" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:grab;z-index:3;margin:0;" /><div class="yv-slide-knob" style="position:absolute;left:3px;top:3px;bottom:3px;width:38px;border-radius:9px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;pointer-events:none;box-shadow:0 3px 8px rgba(5,150,105,.35);transition:left .05s linear;">➔</div></div></div>';
 
   return '<div class="yv-dc ' + (slaState === "ok" ? "" : slaState) + '" data-order-id="' + esc(o.orderId) + '">' +
     '<div class="yv-dc-head"><div><div class="yv-dc-id">Pedir en tienda: ' + esc(o.orderId) + '</div><div class="yv-dc-dest">' + esc(o.neighborhood || "Sin dirección") + '</div></div><span class="yv-dc-pill">' + (pickedUp ? "Despacho: " + elapsedMin + " min" : "En espera de tienda") + '</span></div>' +
@@ -97,30 +102,6 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
     waBtn +
     '<div class="yv-dc-road"><div class="yv-dc-road-fill" style="width:' + bikePct + '%"></div><span class="yv-dc-bike" style="left:' + bikePct + '%;' + (pickedUp ? '' : 'animation:none;') + '">' + bikeSvg + '</span></div>' +
     actionRow + '</div>';
-};
-
-window.domiSetStage = async function (orderId, status, btnEl) {
-  const say = (msg) => { if (typeof window.showToast === "function") window.showToast(msg); else alert(msg); };
-  const scope = (btnEl && btnEl.closest && btnEl.closest(".yv-dc")) || document;
-  const oid = String(orderId || "").replace(/^#/, "").trim();
-  const pinInput = scope.querySelector("#domiPinConfirmInput") || document.getElementById("domiPinConfirmInput");
-  const pin = status === "Entregado" ? String((pinInput && pinInput.value) || "").replace(/\D/g, "") : "";
-  if (status === "Entregado" && pin.length !== 4) { say("Ingresa el PIN de 4 dígitos que te entrega el cliente."); if (pinInput) pinInput.focus(); return; }
-  if (btnEl) btnEl.disabled = true;
-  try {
-    const domCc = (document.getElementById("domiCedulaDisplay")?.textContent || "").replace(/\D/g, "");
-    const domName = (document.getElementById("domiNameDisplay")?.textContent || "").trim();
-    const res = await fetch("/api/orders/assign", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId: oid, courierId: domCc || localStorage.getItem("yv_domi_cc") || localStorage.getItem("domiCedula") || "", courierName: domName || localStorage.getItem("yv_domi_name") || "Domiciliario", status: status, actorRole: "domiciliario", deliveryPin: pin })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || data.ok === false) { say(data.error || ("No se pudo confirmar (HTTP " + res.status + ").")); return; }
-    if (pinInput) pinInput.value = "";
-    say(status === "Entregado" ? ("Entrega #" + oid + " confirmada.") : ("Retiro en tienda confirmado. ¡En ruta!"));
-    if (typeof window.renderDomi === "function") await window.renderDomi();
-  } catch (err) { say("Error de conexión al actualizar el pedido."); } finally { if (btnEl) btnEl.disabled = false; }
 };
 
 window.domiSetStage = async function (orderId, status, btnEl) {
@@ -136,7 +117,7 @@ window.domiSetStage = async function (orderId, status, btnEl) {
   if (status === "Entregado" && pin.length !== 4) {
     say("Ingresa el PIN de 4 dígitos que te entrega el cliente.");
     if (pinInput) pinInput.focus();
-    return;
+    return false;
   }
 
   if (btnEl) btnEl.disabled = true;
@@ -162,19 +143,21 @@ window.domiSetStage = async function (orderId, status, btnEl) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.ok === false) {
       say(data.error || ("No se pudo confirmar (HTTP " + res.status + ")."));
-      return;
+      return false;
     }
     if (pinInput) pinInput.value = "";
     say(status === "Entregado" ? ("Entrega #" + oid + " confirmada.") : ("Retiro en tienda confirmado. ¡En ruta!"));
     if (typeof window.renderDomi === "function") await window.renderDomi();
+    return true;
   } catch (err) {
     say("Error de conexión al actualizar el pedido.");
+    return false;
   } finally {
     if (btnEl) btnEl.disabled = false;
   }
 };
 
-window.yvHandleDeliverySlide = function(input) {
+window.yvHandleDeliverySlide = async function (input) {
   const wrap = input.closest('.yv-slide-wrap');
   if (!wrap) return;
   const knob = wrap.querySelector('.yv-slide-knob');
@@ -185,22 +168,19 @@ window.yvHandleDeliverySlide = function(input) {
     knob.style.left = (3 + (maxLeft * val) / 100) + 'px';
   }
 
-  if (val >= 95 && !wrap.dataset.done) {
+  if (val >= 90 && !wrap.dataset.done) {
     wrap.dataset.done = '1';
     const orderId = wrap.getAttribute('data-oid');
-    const pinInput = document.getElementById('domiPinConfirmInput');
-    const pin = pinInput ? pinInput.value.trim() : '';
-
-    // Ejecuta aquí tu función de confirmar entrega si ya tienes una
-    if (typeof window.confirmarEntrega === 'function') {
-      window.confirmarEntrega(orderId, pin);
-    } else if (typeof window.yvConfirmDelivery === 'function') {
-      window.yvConfirmDelivery(orderId, pin);
+    const ok = await window.domiSetStage(orderId, 'Entregado', wrap);
+    if (!ok) {
+      delete wrap.dataset.done;
+      input.value = 0;
+      if (knob) knob.style.left = '3px';
     }
   }
 };
 
-window.yvResetDeliverySlide = function(input) {
+window.yvResetDeliverySlide = function (input) {
   const wrap = input.closest('.yv-slide-wrap');
   if (!wrap || wrap.dataset.done) return;
   input.value = 0;
@@ -209,4 +189,3 @@ window.yvResetDeliverySlide = function(input) {
     knob.style.left = '3px';
   }
 };
-

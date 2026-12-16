@@ -64,7 +64,7 @@ export async function sendLegalOtpEmail({ to, code, purpose = 'register' }) {
     </div>
   </div>`;
 
-  const resendUrl = 'https://' + 'https://resend.com' + '/emails';
+  const resendUrl = 'https://resend.com' + '/emails';
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {

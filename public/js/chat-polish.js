@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   if (window.__yavoyChatPastelV3) return;
   window.__yavoyChatPastelV3 = true;
 
@@ -107,20 +107,45 @@
     setInterval(applyPastel, 350);
   });
 })();
+
 (function () {
   const fixText = () => {
     document.querySelectorAll(".yv-pastel-body *").forEach((el) => {
-      if (el.tagName === "IMG" || el.classList.contains("yv-pastel-closed")) return;
+      if (el.tagName === "IMG") return;
       const txt = (el.textContent || "").trim();
       if (!txt) return;
-      el.style.setProperty("color", "#334155", "important");
-      if (el.children.length === 0) {
-        el.style.setProperty("background", "#e6f7ef", "important");
-        el.style.setProperty("border", "1px solid #b7e4c7", "important");
-        el.style.setProperty("border-radius", "14px", "important");
-        el.style.setProperty("padding", "8px 12px", "important");
-        el.style.setProperty("font-size", "13px", "important");
+
+      if (/finalizado por gerencia/i.test(txt) && el.children.length === 0) {
+        el.style.setProperty("background", "#fff1f2", "important");
+        el.style.setProperty("color", "#9f1239", "important");
+        el.style.setProperty("border", "1px solid #fecdd3", "important");
+        el.style.setProperty("border-radius", "999px", "important");
+        el.style.setProperty("padding", "5px 12px", "important");
+        return;
       }
+
+      if (el.tagName === "STRONG" || el.tagName === "B" || /:$/.test(txt)) {
+        el.style.setProperty("background", "transparent", "important");
+        el.style.setProperty("border", "none", "important");
+        el.style.setProperty("padding", "0", "important");
+        el.style.setProperty("color", "#14532d", "important");
+        el.style.setProperty("font-weight", "800", "important");
+        const bubble = el.parentElement;
+        if (bubble && !bubble.querySelector("img")) {
+          bubble.style.setProperty("display", "inline-block", "important");
+          bubble.style.setProperty("background", "#e6f7ef", "important");
+          bubble.style.setProperty("color", "#334155", "important");
+          bubble.style.setProperty("border", "1px solid #b7e4c7", "important");
+          bubble.style.setProperty("border-radius", "14px", "important");
+          bubble.style.setProperty("padding", "8px 12px", "important");
+          bubble.style.setProperty("font-size", "13px", "important");
+          bubble.style.setProperty("line-height", "1.4", "important");
+          bubble.style.setProperty("max-width", "78%", "important");
+        }
+        return;
+      }
+
+      el.style.setProperty("color", "#334155", "important");
     });
   };
   window.addEventListener("DOMContentLoaded", () => {

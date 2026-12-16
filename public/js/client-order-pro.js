@@ -390,7 +390,7 @@
     }
   }
 
-  function scanCourierCards() {
+  function scanCourierCards() { if (document.querySelector(".yv-dc")) return;
     if (document.hidden) return;
     const legacy = document.getElementById("yvDomiChatBox");
     if (legacy) legacy.remove();

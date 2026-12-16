@@ -1304,8 +1304,13 @@ function saveConfirmedOrderToSystem(session, tgUser, chatId = null) {
     paymentMethod: session.draft.paymentMethod,
     paymentNotes: session.draft.paymentNotes || '',
     paymentDisplay: paymentLabel,
-    orderTotal: 0,
-    deliveryFee: 0,
+    storeId: store.storeId,
+    courierId: null,
+    orderTotal: Number(session.draft.subtotal || 0),
+    deliveryFee: Number(session.draft.deliveryFee || 0),
+    rainFee: Number(session.draft.rainFee || 0),
+    nightFee: Number(session.draft.nightFee || 0),
+    auditLog: [],
     dispatchStatus: 'En preparación (5 min)',
     deliveryPin,
   };
@@ -2702,7 +2707,7 @@ app.listen(PORT, '0.0.0.0', () => {
   saveDb(db);
   initMongoSync();
   startTelegramPolling();
-  console.log(`Orejeas volando ðŸ‡ en http://0.0.0.0:${PORT}`);
+  console.log(`Orejeas volando 🐇 en http://0.0.0.0:${PORT}`);
 });
 
 

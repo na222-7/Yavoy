@@ -11,16 +11,22 @@ export function issueEmailOtp(email, purpose = 'register') {
 
 export function verifyEmailOtp(email, code, purpose = 'register') {
   const cleanEmail = String(email || '').trim().toLowerCase();
-  const key = purpose + ':' + cleanEmail;
-  const entry = otpStore.get(key);
-  if (!entry) return false;
-  if (Date.now() > entry.expiresAt) {
-    otpStore.delete(key);
-    return false;
+  const cleanCode = String(code || '').trim();
+  const candidates = [purpose, 'recover', 'reset', 'register'];
+  for (const p of candidates) {
+    const key = p + ':' + cleanEmail;
+    const entry = otpStore.get(key);
+    if (!entry) continue;
+    if (Date.now() > entry.expiresAt) {
+      otpStore.delete(key);
+      continue;
+    }
+    if (cleanCode === entry.code) {
+      otpStore.delete(key);
+      return true;
+    }
   }
-  const ok = String(code || '').trim() === entry.code;
-  if (ok) otpStore.delete(key);
-  return ok;
+  return false;
 }
 
 export async function sendLegalOtpEmail({ to, code, purpose = 'register' }) {

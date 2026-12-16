@@ -322,6 +322,31 @@ app.post('/api/auth/request-otp', async (req, res, next) => {
   return next();
 });
 
+
+const __yvEmailRecoverHook = true;
+app.post(['/api/cliente/recover', '/api/auth/recover', '/api/auth/reset-password'], (req, res, next) => {
+  const b = req.body || {};
+  const email = String(b.email || '').trim().toLowerCase();
+  const otp = String(b.otp || b.code || '').trim();
+  const newPass = String(b.password || b.newPassword || b.pass || '').trim();
+  if (!email || !otp) return next();
+  if (!verifyEmailOtp(email, otp, 'recover')) {
+    return res.status(400).json({ ok: false, error: 'Código OTP inválido o vencido.' });
+  }
+  db.clients = Array.isArray(db.clients) ? db.clients : [];
+  const cli = db.clients.find((c) => String(c.email || '').toLowerCase() === email);
+  if (!cli) {
+    return res.status(404).json({ ok: false, error: 'No hay una cuenta de cliente con ese correo.' });
+  }
+  if (newPass.length < 4) {
+    return res.status(400).json({ ok: false, error: 'La nueva contraseña debe tener al menos 4 caracteres.' });
+  }
+  cli.password = newPass;
+  cli.passwordUpdatedAt = new Date().toISOString();
+  saveDb(db);
+  return res.json({ ok: true, message: 'Contraseña actualizada correctamente.' });
+});
+
 app.post('/api/cliente/register', (req, res, next) => {
   const { name, email, phone, addr, password, otp, termsAccepted, dataConsent } = req.body || {};
   if (!termsAccepted || !dataConsent) {

@@ -1,3 +1,32 @@
+
+import crypto from 'node:crypto';
+const __yvRoleGuardV1 = true;
+const __yvRoleSecret = String(process.env.ROLE_SIGN_SECRET || process.env.RESEND_API_KEY || 'yavoy-local-role-guard-2026');
+
+function signRoleSession(role, subject = '') {
+  const payload = Buffer.from(JSON.stringify({
+    role: String(role || '').toLowerCase(),
+    sub: String(subject || ''),
+    iat: Date.now()
+  })).toString('base64url');
+  const sig = crypto.createHmac('sha256', __yvRoleSecret).update(payload).digest('base64url');
+  return payload + '.' + sig;
+}
+
+function readVerifiedRole(req) {
+  const raw = String(req.headers['x-yavoy-role-token'] || '').trim();
+  const parts = raw.split('.');
+  if (parts.length !== 2) return null;
+  const expected = crypto.createHmac('sha256', __yvRoleSecret).update(parts[0]).digest();
+  const actual = Buffer.from(parts[1], 'base64url');
+  if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return null;
+  try {
+    return JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+  } catch (_) {
+    return null;
+  }
+}
+
 import { checkAbuseShield, handleSmartBotTurn, buildBotRulesAddendum } from './bot-brain.mjs';
 import { hashPassword, verifyPassword } from './password-hash.mjs';
 import { issueEmailOtp, verifyEmailOtp, sendLegalOtpEmail } from './otp-mailer.mjs';
@@ -226,6 +255,26 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+app.use('/api', (req, res, next) => {
+  const claimed = String(req.headers['x-yavoy-role'] || '').trim().toLowerCase();
+  const verified = readVerifiedRole(req);
+  if (claimed && verified && claimed !== verified.role) {
+    return res.status(403).json({ ok: false, error: 'Cambio de rol no autorizado en la sesión.' });
+  }
+  const p = req.path || '';
+  if (verified && /^\/menu\/(save|toggle|delete)$/.test(p) && !['tienda', 'admin'].includes(verified.role)) {
+    return res.status(403).json({ ok: false, error: 'Solo la tienda puede modificar el menú.' });
+  }
+  if (verified && p === '/domi/presence' && req.method === 'POST' && !['domiciliario', 'admin'].includes(verified.role)) {
+    return res.status(403).json({ ok: false, error: 'Solo el domiciliario puede cambiar su presencia.' });
+  }
+  if (verified && p === '/owner/unblock-ip' && !['tienda', 'admin'].includes(verified.role)) {
+    return res.status(403).json({ ok: false, error: 'Solo el propietario puede desbloquear accesos.' });
+  }
+  next();
+});
+
+
 
 app.get('/api/owner/blocked-ips', (req, res) => {
   const map = db.blockedClients && typeof db.blockedClients === 'object' ? db.blockedClients : {};
@@ -423,7 +472,7 @@ app.post(['/api/cliente/login', '/api/auth/login'], (req, res, next) => {
   }
   return res.json({
     ok: true,
-    client: { id: cli.id, name: cli.name, email: cli.email, phone: cli.phone, addr: cli.addr }
+    lockedRole: 'cliente', roleToken: signRoleSession('cliente', cli.email), client: { id: cli.id, name: cli.name, email: cli.email, phone: cli.phone, addr: cli.addr }
   });
 });
 

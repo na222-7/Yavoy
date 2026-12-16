@@ -1,0 +1,201 @@
+(function () {
+  if (window.__yvClientOrderPro) return;
+  window.__yvClientOrderPro = true;
+
+  const SHORT_RE = /\bYV-[a-z0-9]+-([a-z0-9]{3,6})\b/gi;
+  const PAY_KEY = "yv_client_payment_method";
+  const CHAT_KEY_PREFIX = "yv_order_chat_";
+
+  function shortCode(id) {
+    const s = String(id || "").trim();
+    const m = s.match(/YV-[a-z0-9]+-([a-z0-9]{3,6})/i);
+    if (m) return "#" + m[1].toUpperCase();
+    return s.length > 8 ? "#" + s.slice(-4).toUpperCase() : s;
+  }
+
+  function compactVisibleIds(root) {
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const p = node.parentElement;
+      if (!p || p.tagName === "SCRIPT" || p.tagName === "STYLE" || p.tagName === "INPUT" || p.tagName === "TEXTAREA") continue;
+      if (SHORT_RE.test(node.nodeValue)) {
+        SHORT_RE.lastIndex = 0;
+        node.nodeValue = node.nodeValue.replace(SHORT_RE, (_, tail) => "#" + String(tail).toUpperCase());
+      }
+    }
+  }
+
+  function findOrderButton() {
+    return Array.from(document.querySelectorAll("button")).find((b) =>
+      /pedir y recibir pin/i.test(b.textContent || "")
+    );
+  }
+
+  function readCartTotalText() {
+    const els = Array.from(document.querySelectorAll("div,p,span,strong,b"));
+    const row = els.find((el) => /^total:\s*/i.test((el.textContent || "").trim()) && (el.textContent || "").length < 40);
+    if (row) return row.textContent.replace(/^total:\s*/i, "").trim();
+    return "$0";
+  }
+
+  function mountPaymentSelector() {
+    const btn = findOrderButton();
+    if (!btn || document.getElementById("yvPayBox")) return;
+
+    const saved = localStorage.getItem(PAY_KEY) || "Efectivo";
+    const box = document.createElement("div");
+    box.id = "yvPayBox";
+    box.style.cssText = "margin:10px 0;padding:10px 12px;border-radius:12px;border:1px solid #cbd5e1;background:#f8fafc;display:flex;flex-direction:column;gap:8px;";
+    box.innerHTML =
+      '<label for="yvPaySelect" style="font-size:12px;font-weight:700;color:#0f172a;">Medio de pago</label>' +
+      '<select id="yvPaySelect" style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid #94a3b8;background:#fff;font-size:13px;font-weight:600;color:#0f172a;">' +
+        '<option value="Efectivo">Efectivo contra entrega</option>' +
+        '<option value="Transferencia Llave">Transferencia (Llave / Bre-B)</option>' +
+      '</select>' +
+      '<div id="yvPayConfirm" style="font-size:12px;color:#0f172a;background:#ecfdf5;border:1px solid #86efac;border-radius:9px;padding:7px 9px;font-weight:600;"></div>';
+
+    btn.parentElement.insertBefore(box, btn);
+    const sel = document.getElementById("yvPaySelect");
+    sel.value = saved;
+
+    const refreshConfirm = () => {
+      const method = sel.value;
+      localStorage.setItem(PAY_KEY, method);
+      const total = readCartTotalText();
+      document.getElementById("yvPayConfirm").textContent =
+        "Confirmas pagar " + total + " por " + method + ".";
+    };
+    sel.addEventListener("change", refreshConfirm);
+    refreshConfirm();
+    setInterval(refreshConfirm, 1200);
+  }
+
+  function hideBikeAnimation() {
+    document.querySelectorAll(".yv-box-mover").forEach((el) => el.remove());
+  }
+
+  function loadChat(orderKey) {
+    try {
+      return JSON.parse(localStorage.getItem(CHAT_KEY_PREFIX + orderKey) || "[]");
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveChat(orderKey, list) {
+    localStorage.setItem(CHAT_KEY_PREFIX + orderKey, JSON.stringify(list.slice(-40)));
+  }
+
+  function mountClientTrackingPanel(order) {
+    const host = Array.from(document.querySelectorAll("h1,h2,h3,h4,div")).find((el) =>
+      /^seguimiento de tu orden$/i.test((el.textContent || "").trim())
+    );
+    if (!host) return;
+    const card = host.closest("section,article,div") || host.parentElement;
+    if (!card) return;
+
+    let panel = document.getElementById("yvClientOrderPanel");
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.id = "yvClientOrderPanel";
+      panel.style.cssText = "margin-top:10px;padding:12px;border-radius:12px;border:1px solid #cbd5e1;background:#ffffff;display:flex;flex-direction:column;gap:10px;";
+      card.appendChild(panel);
+    }
+
+    if (!order) {
+      panel.innerHTML = '<div style="font-size:12.5px;color:#475569;text-align:center;">Cuando confirmes tu pedido verás aquí su estado, tu PIN de entrega y el chat con el domiciliario.</div>';
+      return;
+    }
+
+    const code = shortCode(order.orderId || order.id);
+    const pin = String(order.deliveryPin || order.pin || "----");
+    const status = String(order.dispatchStatus || order.status || "Confirmado");
+    const pay = String(order.paymentDisplay || order.paymentMethod || localStorage.getItem(PAY_KEY) || "Efectivo");
+    const total = Number(order.totalAmount || order.amount || 0);
+    const totalTxt = total > 0 ? "$" + total.toLocaleString("es-CO") : readCartTotalText();
+    const courier = String(order.courierName || "Asignando domiciliario");
+    const key = String(order.orderId || code);
+
+    panel.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:700;color:#0f172a;">' +
+        '<span>Pedido ' + code + '</span>' +
+        '<span style="background:#dcfce7;color:#166534;padding:3px 8px;border-radius:999px;font-size:11px;">' + status + '</span>' +
+      '</div>' +
+      '<div style="font-size:12px;color:#334155;">Valor confirmado: <strong>' + totalTxt + '</strong> · Medio: <strong>' + pay + '</strong></div>' +
+      '<div style="padding:12px;border-radius:12px;background:#f8fafc;border:1.5px dashed #16a34a;text-align:center;">' +
+        '<div style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:.06em;">Tu PIN de entrega</div>' +
+        '<div style="font-size:28px;font-weight:900;letter-spacing:6px;color:#0f172a;margin-top:4px;">' + pin + '</div>' +
+        '<div style="font-size:11px;color:#64748b;margin-top:2px;">Entrégalo solo al recibir tu pedido</div>' +
+      '</div>' +
+      '<div style="border-top:1px solid #e2e8f0;padding-top:8px;">' +
+        '<div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:6px;">Chat con domiciliario (' + courier + ')</div>' +
+        '<div id="yvCourierMsgs" style="max-height:110px;overflow-y:auto;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;font-size:12px;display:flex;flex-direction:column;gap:4px;"></div>' +
+        '<div style="display:flex;gap:6px;margin-top:6px;">' +
+          '<input id="yvCourierInput" type="text" placeholder="Escribe al domiciliario..." style="flex:1;padding:7px 9px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;" />' +
+          '<button id="yvCourierSend" type="button" style="padding:7px 12px;border:0;border-radius:8px;background:#16a34a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Enviar</button>' +
+        '</div>' +
+      '</div>';
+
+    const msgBox = document.getElementById("yvCourierMsgs");
+    const renderMsgs = () => {
+      const msgs = loadChat(key);
+      msgBox.innerHTML = msgs.length
+        ? msgs.map((m) => '<div><strong>' + m.from + ':</strong> ' + m.text + '</div>').join("")
+        : '<div style="color:#64748b;">Aún no hay mensajes.</div>';
+      msgBox.scrollTop = msgBox.scrollHeight;
+    };
+    renderMsgs();
+
+    const sendBtn = document.getElementById("yvCourierSend");
+    const inp = document.getElementById("yvCourierInput");
+    sendBtn.onclick = () => {
+      const t = (inp.value || "").trim();
+      if (!t) return;
+      const list = loadChat(key);
+      list.push({ from: "Cliente", text: t });
+      saveChat(key, list);
+      inp.value = "";
+      renderMsgs();
+    };
+  }
+
+  const origFetch = window.fetch;
+  window.fetch = async function (...args) {
+    const res = await origFetch.apply(this, args);
+    try {
+      const clone = res.clone();
+      const ct = clone.headers.get("content-type") || "";
+      if (ct.includes("application/json")) {
+        const data = await clone.json();
+        const candidate = data?.order || data?.delivery || (data?.deliveryPin ? data : null);
+        if (candidate && (candidate.deliveryPin || candidate.orderId)) {
+          localStorage.setItem("yv_last_client_order", JSON.stringify(candidate));
+          mountClientTrackingPanel(candidate);
+        }
+      }
+    } catch (_) {}
+    return res;
+  };
+
+  function tick() {
+    mountPaymentSelector();
+    hideBikeAnimation();
+    compactVisibleIds(document.body);
+    let savedOrder = null;
+    try {
+      savedOrder = JSON.parse(localStorage.getItem("yv_last_client_order") || "null");
+    } catch (_) {}
+    if (savedOrder && !document.getElementById("yvClientOrderPanel")) {
+      mountClientTrackingPanel(savedOrder);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", tick);
+  } else {
+    tick();
+  }
+  setInterval(tick, 1500);
+})();

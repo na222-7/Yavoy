@@ -1908,7 +1908,7 @@ async function handleClientConversation(chatId, text, tgUser) {
     const saved = saveConfirmedOrderToSystem(session, tgUser, chatId);
     clientSessions.delete(chatId);
     if (!saved) return 'âš ï¸ Tuvimos un inconveniente técnico registrando tu orden. Regálame un segundito e intenta confirmar de nuevo.';
-    await notifyAdminsTelegram(`ðŸš¨ *NUEVO PEDIDO EN COCINA (EFECTIVO)*\nCódigo: *${saved.orderId}*\nCliente: *${tgUser?.first_name || 'Cliente TG'}*\nPedido: *${saved.itemsSummary}*\nDirección: *${saved.neighborhood}*\nTotal: *$${total.toLocaleString('es-CO')} COP*\nPago: *${saved.paymentDisplay}*\nPIN: *${saved.deliveryPin}*`);
+    await notifyAdminsTelegram(`ðŸš¨ *NUEVO PEDIDO EN COCINA (EFECTIVO)*\nCódigo: *${saved.orderId}*\nCliente: *${tgUser?.first_name || 'Cliente TG'}*\nPedido: *${saved.itemsSummary}*\nDirección: *${saved.neighborhood}*\nTotal: *$${total.toLocaleString('es-CO')} COP*\nPago: *${saved.paymentDisplay}*`);
     return `âœ… *¡Listo pues! Tu pedido ya quedó confirmado y pasó directo a cocina (5 min).* ðŸ”¥\n\n• *Código:* ${saved.orderId}\n• *Pedido:* ${saved.itemsSummary}\n• *Dirección:* ${saved.neighborhood}\n${sub > 0 ? `• *Subtotal:* $${sub.toLocaleString('es-CO')} COP\n` : ''}• *Domicilio:* $${fee.toLocaleString('es-CO')} COP\n• *Total a pagar en efectivo:* *$${total.toLocaleString('es-CO')} COP*\n• *Pago:* ${saved.paymentDisplay}\n• *PIN de entrega:* ${saved.deliveryPin}\n\nYa mismo empezamos a prepararlo y te aviso por aquí cuando salga el domiciliario. 🛵`;
   }
 

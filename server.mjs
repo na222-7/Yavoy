@@ -1403,7 +1403,7 @@ Si definitivamente NO es un comprobante de pago (ej. una selfie o paisaje), resp
     // 2. Respaldo con Gemini Vision
     if (yavoyAi) {
       const resp = await yavoyAi.models.generateContent({
-        model: 'gemini-3.5-flash-lite',
+        model: 'gemini-2.5-flash',
         contents: [prompt, { inlineData: { mimeType: 'image/jpeg', data: base64Data } }]
       });
       const raw = (resp?.text || '').replace(/```json|```/g, '').trim();
@@ -1643,7 +1643,7 @@ DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efe
     return cleanText || null;
   };
   if (yavoyAi) {
-    const modelos = [process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'];
+    const modelos = [process.env.GEMINI_MODEL || 'gemini-2.5-flash'];
     for (const modelName of [...new Set(modelos)]) {
       try {
         const resp = await yavoyAi.models.generateContent({ model: modelName, contents: `${systemPrompt}\n\nResponde al cliente:` });
@@ -1872,7 +1872,7 @@ async function handleClientConversation(chatId, text, tgUser) {
   let session = clientSessions.get(chatId);
   if (!session) { session = createFreshSession(); session.history = []; clientSessions.set(chatId, session); }
 
-  if (!session.legalConsentAccepted && /^(acepto|s[ií]\s+acepto|autorizo|de acuerdo|listo(\s+el\s+pedido)?|confirmo|dale|de\s+una)\b/i.test(clean)) {
+  if (!session.legalConsentAccepted && /(acepto|acept[oó]|s[ií]\s+acept[oó]|autorizo|de acuerdo|listo(\s+el\s+pedido)?|confirmo|dale|de\s+una)\b/i.test(clean)) {
     session.legalConsentAccepted = true;
     session.legalConsentAt = new Date().toISOString();
   }
@@ -1918,7 +1918,7 @@ async function handleClientConversation(chatId, text, tgUser) {
     }
     const saved = saveConfirmedOrderToSystem(session, tgUser, chatId);
     clientSessions.delete(chatId);
-    if (!saved) return 'âš ï¸ Tuvimos un inconveniente técnico registrando tu orden. Regálame un segundito e intenta confirmar de nuevo.';
+    if (!saved) return 'âš ï¸';
     await notifyAdminsTelegram(`ðŸš¨ *NUEVO PEDIDO EN COCINA (EFECTIVO)*\nCódigo: *${saved.orderId}*\nCliente: *${tgUser?.first_name || 'Cliente TG'}*\nPedido: *${saved.itemsSummary}*\nDirección: *${saved.neighborhood}*\nTotal: *$${total.toLocaleString('es-CO')} COP*\nPago: *${saved.paymentDisplay}*`);
     return `âœ… *¡Listo pues! Tu pedido ya quedó confirmado y pasó directo a cocina (5 min).* ðŸ”¥\n\n• *Código:* ${saved.orderId}\n• *Pedido:* ${saved.itemsSummary}\n• *Dirección:* ${saved.neighborhood}\n${sub > 0 ? `• *Subtotal:* $${sub.toLocaleString('es-CO')} COP\n` : ''}• *Domicilio:* $${fee.toLocaleString('es-CO')} COP\n• *Total a pagar en efectivo:* *$${total.toLocaleString('es-CO')} COP*\n• *Pago:* ${saved.paymentDisplay}\n• *PIN de entrega:* ${saved.deliveryPin}\n\nYa mismo empezamos a prepararlo y te aviso por aquí cuando salga el domiciliario. 🛵`;
   }
@@ -2222,6 +2222,14 @@ if (lower === 'orejas') {
         }
 
         if (telegramModeActive) {
+          globalThis.__yavoyAntiSpam = globalThis.__yavoyAntiSpam || new Map();
+          const _normTxt = String(text || '').trim().toLowerCase();
+          const _prevHit = globalThis.__yavoyAntiSpam.get(String(chatId));
+          const _nowHit = Date.now();
+          if (_prevHit && _prevHit.t === _normTxt && (_nowHit - _prevHit.ts) < 4500) {
+            continue;
+          }
+          globalThis.__yavoyAntiSpam.set(String(chatId), { t: _normTxt, ts: _nowHit });
           const reply = await handleClientConversation(chatId, text, msg.from);
           await sendTelegramMessage(chatId, reply);
           console.log(`[TG] Chat ${chatId} -> ${text}`);

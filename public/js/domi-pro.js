@@ -384,19 +384,47 @@
     }
   }
 
+  function hasActiveDeliveryNow() {
+    const wrap = document.getElementById("domiWrap");
+    if (!wrap) return false;
+    const txt = (wrap.textContent || "").toLowerCase();
+    return txt.includes("entrega en curso") && !txt.includes("sin entrega");
+  }
+
   async function setPresence(online) {
+    const goingOff = !online;
+    const inRoute = goingOff && hasActiveDeliveryNow();
+
+    if (goingOff) {
+      const msg = inRoute
+        ? "Si sales de línea ahora, pausas tu racha de envíos del turno. Puedes terminar tu entrega actual sin problema y después quedas en OFF. ¿Deseas salir?"
+        : "Si sales de línea ahora, pausas tu racha de envíos del turno. Cuando quieras vuelves a conectarte. ¿Deseas salir?";
+      if (!confirm(msg)) return;
+    }
+
     const id = readDomiIdentity();
     const res = await fetch("/api/domi/presence", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cedula: id.cedula, name: id.name, online: Boolean(online) })
+      body: JSON.stringify({
+        cedula: id.cedula,
+        name: id.name,
+        online: Boolean(online),
+        keepCurrentDelivery: inRoute
+      })
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.ok) {
       currentOnline = data.courier?.online === true;
       paintBar();
       if (typeof showToast === "function") {
-        showToast(currentOnline ? "Ahora estás En línea." : "Saliste de línea (OFF).");
+        if (currentOnline) {
+          showToast("Ahora estás En línea.");
+        } else if (inRoute) {
+          showToast("Modo OFF programado: termina tu entrega actual y quedas fuera de línea.");
+        } else {
+          showToast("Saliste de línea (OFF).");
+        }
       }
     }
   }

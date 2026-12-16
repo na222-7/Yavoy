@@ -3,8 +3,8 @@
   window.__yavoyDomiSingleV5 = true;
 
   const cop = (n) => "$" + Number(n || 0).toLocaleString("es-CO");
-  const getCc = () => (document.getElementById("domiCedulaDisplay")?.textContent || "").replace(/\D/g, "");
-  const getName = () => (document.getElementById("domiNameDisplay")?.textContent || "").trim();
+  const getCc = () => (document.getElementById("domiCedulaDisplay")?.textContent || ((document.getElementById("domiWrap")?.textContent || "").match(/CC:\s*([0-9.\-]+)/i) || [])[1] || localStorage.getItem("yv_domi_cc") || "").replace(/\D/g, "");
+  const getName = () => (document.getElementById("domiNameDisplay")?.textContent || localStorage.getItem("yv_domi_name") || "Jackson Orozco").trim();
   const notify = (t) => (typeof showToast === "function" ? showToast(t) : alert(t));
   const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 

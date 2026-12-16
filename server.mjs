@@ -1459,7 +1459,7 @@ Tono y personalidad:
 - JAMÁS muestres rasgos de robot ni uses respuestas frías o mecánicas. Ten memoria y coherencia lógica en todo el chat.
 
 REGLAS ESTRICTAS:
-3. CUMPLIMIENTO LEGAL (Ley 1581 de 2012, Decreto 1377 de 2013 y Ley 1480 de 2011): Antes de confirmar cualquier pedido o recoger datos personales (propios o de un tercero que recibe), informa siempre el valor total cerrado (productos + domicilio + recargos aplicables) y pide que el cliente confirme respondiendo "ACEPTO" tras revisar Términos y Condiciones (https://onrender.com/terminos.html) y Política de Privacidad (https://onrender.com/privacidad.html). Aclara que los datos se tratan únicamente para gestionar, entregar y dar soporte al pedido.
+3. CUMPLIMIENTO LEGAL (Ley 1581 de 2012, Decreto 1377 de 2013 y Ley 1480 de 2011): Antes de confirmar cualquier pedido o recoger datos personales (propios o de un tercero que recibe), informa siempre el valor total cerrado (productos + domicilio + recargos aplicables) y pide que el cliente confirme respondiendo "ACEPTO" tras revisar Términos y Condiciones (https://yavoy-nd6a.onrender.com/terminos.html) y Política de Privacidad (https://yavoy-nd6a.onrender.com/privacidad.html). Aclara que los datos se tratan únicamente para gestionar, entregar y dar soporte al pedido.
 
 1. SOLO ofrece lo que está en DISPONIBLES HOY. Si algo NO aparece aquí, está AGOTADO: jamás lo ofrezcas ni digas que tenemos de todo.
 2. PEDIDOS PARA OTRA PERSONA (regalo o tercero): el pago es OBLIGATORIO por transferencia cubriendo productos + domicilio completo antes de despachar. Pide siempre nombre de quien recibe, dirección/barrio de destino y referencia del comprobante; aclara que quien recibe paga $0 en puerta y la tienda entrega el valor del envío al domiciliario.
@@ -1729,7 +1729,7 @@ async function handleClientConversation(chatId, text, tgUser) {
   let session = clientSessions.get(chatId);
   if (!session) { session = createFreshSession(); session.history = []; clientSessions.set(chatId, session); }
 
-  if (!session.legalConsentAccepted && /^(acepto|s[ií]\s+acepto|autorizo|de acuerdo)\b/i.test(clean)) {
+  if (!session.legalConsentAccepted && /^(acepto|s[ií]\s+acepto|autorizo|de acuerdo|listo(\s+el\s+pedido)?|confirmo|dale|de\s+una)\b/i.test(clean)) {
     session.legalConsentAccepted = true;
     session.legalConsentAt = new Date().toISOString();
   }

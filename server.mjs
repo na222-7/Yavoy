@@ -3356,3 +3356,7 @@ function purgeStuckDeliveries() {
 setTimeout(() => { try { purgeStuckDeliveries(); } catch (_) {} }, 5000);
 
 app.get('/api/couriers', (req, res) => { res.json({ ok: true, couriers: Array.isArray(db.couriers) ? db.couriers : [] }); });
+
+const __yvPurgeDeliveredHistory = true;
+function purgeDeliveredAndLegacy() { if (!db || !db.shifts) return 0; const rx = /ko6n|ia5u|9756|laguitos\s*dosquebrdas/i; let r = 0; for (const sh of Object.values(db.shifts)) { if (!Array.isArray(sh.deliveries)) continue; const before = sh.deliveries.length; sh.deliveries = sh.deliveries.filter(d => { const st = String((d && (d.dispatchStatus || d.status)) || '').toLowerCase(); return !rx.test(JSON.stringify(d || '')) && !['done', 'entregado', 'completado', 'cancelled'].includes(st); }); r += before - sh.deliveries.length; } if (r > 0 && typeof saveDb === 'function') saveDb(db); return r; }
+setTimeout(() => { try { purgeDeliveredAndLegacy(); } catch (_) {} }, 3000);

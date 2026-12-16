@@ -100,8 +100,8 @@
     grid.innerHTML = list.map((m) => {
       const ok = m.available !== false;
       return '<div class="food-card' + (ok ? "" : " sold-out") + '">' +
-        '<div>' +
-          '<div class="food-store">' + esc(m.store || "Tienda") + '</div>' +
+        ((m.image ? '<img src="' + m.image + '" alt="' + esc(m.name) + '" style="width:100%;height:122px;object-fit:cover;border-radius:10px;margin-bottom:8px;display:block;" />' : '') + '<div>' +
+          '<div class="food-store">') + esc(m.store || "Tienda") + '</div>' +
           '<div class="food-name">' + esc(m.name) + '</div>' +
           '<div class="food-desc">' + esc(m.desc) + '</div>' +
         '</div>' +

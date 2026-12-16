@@ -2838,6 +2838,7 @@ app.get('/api/menu', (req, res) => {
         name: it.name || it.nombre || 'Producto',
         desc: it.desc || it.descripcion || '',
         price: Math.max(0, Number(it.price ?? it.precio ?? 0)),
+        image: typeof it.image === 'string' ? it.image : (typeof it.imagen === 'string' ? it.imagen : ''),
         available: !soldOut
       };
     });
@@ -2879,6 +2880,65 @@ app.post('/api/menu/toggle', (req, res) => {
     const out = isArr ? list : { ...raw, [key]: list };
     fs.writeFileSync(file, JSON.stringify(out, null, 2), 'utf8');
     return res.json({ ok: true, item: updated });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+
+app.post('/api/menu/save', (req, res) => {
+  try {
+    const id = String(req.body?.id || '').trim();
+    const name = String(req.body?.name || '').trim();
+    const cat = String(req.body?.cat || 'hamburguesas').trim().toLowerCase();
+    const desc = String(req.body?.desc || '').trim();
+    const price = Math.max(0, Number(req.body?.price || 0));
+    const store = String(req.body?.store || 'Tienda Ferre').trim();
+    const rawImg = typeof req.body?.image === 'string' ? req.body.image.trim() : '';
+    const validImg = /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(rawImg) && rawImg.length <= 360000 ? rawImg : '';
+
+    if (!name || price <= 0) {
+      return res.status(400).json({ ok: false, error: 'Escribe nombre y un precio mayor a 0.' });
+    }
+
+    const file = path.join(__dirname, 'menu_rapido.json');
+    const raw = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
+    const isArr = Array.isArray(raw);
+    const key = !isArr ? (raw.items ? 'items' : raw.menu ? 'menu' : 'productos') : null;
+    const list = isArr ? raw : (raw[key] || []);
+
+    let saved = null;
+    if (id) {
+      const idx = list.findIndex((it, i) => String(it.id || ('item-' + (i + 1))) === id);
+      if (idx >= 0) {
+        list[idx].name = name;
+        list[idx].cat = cat;
+        list[idx].desc = desc;
+        list[idx].price = price;
+        list[idx].store = store;
+        if (validImg) list[idx].image = validImg;
+        saved = list[idx];
+      }
+    }
+    if (!saved) {
+      saved = {
+        id: 'item-' + Date.now().toString(36),
+        name,
+        cat,
+        desc,
+        price,
+        store,
+        image: validImg,
+        available: true,
+        disponible: true,
+        agotado: false
+      };
+      list.push(saved);
+    }
+
+    const out = isArr ? list : { ...raw, [key]: list };
+    fs.writeFileSync(file, JSON.stringify(out, null, 2), 'utf8');
+    return res.json({ ok: true, item: saved });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }

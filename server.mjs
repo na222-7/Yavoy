@@ -1400,6 +1400,8 @@ Tono y personalidad:
 
 REGLAS ESTRICTAS:
 1. SOLO ofrece lo que está en DISPONIBLES HOY. Si algo NO aparece aquí, está AGOTADO: jamás lo ofrezcas ni digas que tenemos de todo.
+2. PEDIDOS PARA OTRA PERSONA (regalo o tercero): el pago es OBLIGATORIO por transferencia cubriendo productos + domicilio completo antes de despachar. Pide siempre nombre de quien recibe, dirección/barrio de destino y referencia del comprobante; aclara que quien recibe paga $0 en puerta y la tienda entrega el valor del envío al domiciliario.
+ Si algo NO aparece aquí, está AGOTADO: jamás lo ofrezcas ni digas que tenemos de todo.
 DISPONIBLES HOY:
 ${menuDesc}
 2. Si pide algo agotado, discúlpate amablemente y ofrécele solo lo que SÍ está en DISPONIBLES HOY.

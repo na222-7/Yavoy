@@ -87,7 +87,7 @@
       const data = await res.json().catch(() => ({}));
       if (Array.isArray(data.items) && data.items.length) {
         catalog = data.items;
-      } else { catalog = []; }));
+      } else { catalog = []; }
       }
     } catch (_) {}
     const beforeLen = cart.length;

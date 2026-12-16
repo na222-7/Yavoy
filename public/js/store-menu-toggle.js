@@ -71,6 +71,7 @@
   };
 
   window.yvChangeItemPhoto = async function (id, name, price, cat, desc, inputEl) {
+                '<button type="button" class="mini-btn" style="color:#b91c1c;border-color:#fecaca;background:#fef2f2;font-size:10.5px;" onclick="yvDeleteMenuItem(\'' + esc(it.id) + '\', \'' + esc(it.name) + '\')">Eliminar</button>' +
     const file = inputEl?.files?.[0];
     if (!file) return;
     try {

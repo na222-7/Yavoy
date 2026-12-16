@@ -2943,3 +2943,33 @@ app.post('/api/menu/save', (req, res) => {
     return res.status(500).json({ ok: false, error: err.message });
   }
 });
+
+
+app.post('/api/menu/delete', (req, res) => {
+  try {
+    const targetId = String(req.body?.id || '').trim();
+    const targetName = String(req.body?.name || '').trim().toLowerCase();
+    const file = path.join(__dirname, 'menu_rapido.json');
+    const raw = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
+    const isArr = Array.isArray(raw);
+    const key = !isArr ? (raw.items ? 'items' : raw.menu ? 'menu' : 'productos') : null;
+    const list = isArr ? raw : (raw[key] || []);
+
+    const next = list.filter((it, i) => {
+      const itemId = String(it.id || ('item-' + (i + 1)));
+      const itemName = String(it.name || it.nombre || '').trim().toLowerCase();
+      if (targetId && itemId === targetId) return false;
+      if (!targetId && targetName && itemName === targetName) return false;
+      return true;
+    });
+
+    if (next.length === list.length) {
+      return res.status(404).json({ ok: false, error: 'Producto no encontrado.' });
+    }
+    const out = isArr ? next : { ...raw, [key]: next };
+    fs.writeFileSync(file, JSON.stringify(out, null, 2), 'utf8');
+    return res.json({ ok: true, remaining: next.length });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});

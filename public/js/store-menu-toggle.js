@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   if (window.__yavoyStoreMenuPhotosV2) return;
   window.__yavoyStoreMenuPhotosV2 = true;
 
@@ -28,6 +28,19 @@
       reader.readAsDataURL(file);
     });
   }
+
+  window.yvDeleteMenuItem = async function (id, name) {
+    if (!confirm("¿Eliminar \"" + name + "\" del menú?")) return;
+    const res = await fetch("/api/menu/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, name })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) return notify(data.error || "No se pudo eliminar.");
+    notify(name + " eliminado del menú.");
+    renderStoreMenuBox(true);
+  };
 
   window.yvToggleMenuItem = async function (id, name, nextAvailable) {
     const res = await fetch("/api/menu/toggle", {

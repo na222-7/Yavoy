@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   if (window.__yavoyClienteProV1) return;
   window.__yavoyClienteProV1 = true;
 
@@ -74,6 +74,17 @@
         catalog = MENU.map((m) => ({ ...m, available: m.available !== false && !m.agotado }));
       }
     } catch (_) {}
+    const beforeLen = cart.length;
+    cart = cart.filter((c) => {
+      const match = catalog.find((m) => String(m.id) === String(c.id));
+      return !match || match.available !== false;
+    });
+    if (cart.length !== beforeLen) {
+      renderCart();
+      if (typeof showToast === "function") {
+        showToast("Un producto de tu carrito se marcó como agotado y fue retirado.");
+      }
+    }
     renderMenu();
   }
   function renderMenu() {
@@ -293,6 +304,11 @@
       activeCat = String(btn.dataset.cat || "todos").toLowerCase();
       renderMenu();
     });
+
+    window.__yvCliAutoMenuTimer = setInterval(() => {
+      const wrap = document.getElementById("clienteWrap");
+      if (wrap && getComputedStyle(wrap).display !== "none") loadMenu();
+    }, 5000);
 
     setInterval(() => {
       injectColombiaConsent();

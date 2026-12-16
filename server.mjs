@@ -1,3 +1,4 @@
+import { issueEmailOtp, verifyEmailOtp, sendLegalOtpEmail } from './otp-mailer.mjs';
 import { calculateFairDeliveryQuote, readjustActiveOrders, computePlatformFee, reportLocalRain } from './fair-tariff.mjs';
 import mongoose from 'mongoose';
 import { GoogleGenAI } from '@google/genai';
@@ -297,6 +298,64 @@ function getTargetShift(storeId, shiftId) {
 }
 
 /* ==================== OTP, REGISTRO Y LOGIN SIN DUPLICADOS ==================== */
+
+
+const __yvEmailOtpMiddleware = true;
+app.post('/api/auth/request-otp', async (req, res, next) => {
+  const role = String(req.body?.role || '').toLowerCase();
+  const purpose = String(req.body?.purpose || 'register').toLowerCase();
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (role === 'cliente') {
+    if (!email || !email.includes('@')) {
+      return res.status(400).json({ ok: false, error: 'Escribe un correo electrónico válido.' });
+    }
+    const code = issueEmailOtp(email, purpose);
+    const mail = await sendLegalOtpEmail({ to: email, code, purpose });
+    if (!mail.sent) {
+      return res.status(500).json({ ok: false, error: mail.error });
+    }
+    return res.json({
+      ok: true,
+      message: 'Te enviamos un código de 6 dígitos a ' + email + ' (revisa bandeja principal o spam).'
+    });
+  }
+  return next();
+});
+
+app.post('/api/cliente/register', (req, res, next) => {
+  const { name, email, phone, addr, password, otp, termsAccepted, dataConsent } = req.body || {};
+  if (!termsAccepted || !dataConsent) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Debes aceptar los Términos y Condiciones y la autorización de datos personales.'
+    });
+  }
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!verifyEmailOtp(cleanEmail, otp, 'register')) {
+    return res.status(400).json({ ok: false, error: 'Código de correo inválido o vencido.' });
+  }
+  db.clients = Array.isArray(db.clients) ? db.clients : [];
+  if (db.clients.some((c) => String(c.email || '').toLowerCase() === cleanEmail)) {
+    return res.status(400).json({ ok: false, error: 'Ese correo ya está registrado.' });
+  }
+  const nowIso = new Date().toISOString();
+  const client = {
+    id: 'cli-' + Date.now().toString(36),
+    name: String(name || '').trim(),
+    email: cleanEmail,
+    phone: String(phone || '').trim(),
+    addr: String(addr || '').trim(),
+    password: String(password || ''),
+    termsAcceptedAt: nowIso,
+    dataConsentAt: nowIso
+  };
+  db.clients.push(client);
+  saveDb(db);
+  return res.json({
+    ok: true,
+    client: { id: client.id, name: client.name, email: client.email, phone: client.phone, addr: client.addr }
+  });
+});
 
 app.post('/api/auth/request-otp', async (req, res) => {
   const { role, purpose, email, phone } = req.body || {};

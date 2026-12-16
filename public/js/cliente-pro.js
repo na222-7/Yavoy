@@ -217,15 +217,56 @@
     const form = document.getElementById("regCliForm");
     if (!form || document.getElementById("regCliConsent")) return;
     const submitBtn = form.querySelector('button[type="submit"]');
-    const label = document.createElement("label");
-    label.className = "yv-consent";
-    label.innerHTML =
+
+    const termsLabel = document.createElement("label");
+    termsLabel.className = "yv-consent";
+    termsLabel.innerHTML =
+      '<input id="regCliTerms" type="checkbox" required style="margin-top:2px;" />' +
+      '<span>Acepto los <a href="/terminos.html" target="_blank" rel="noopener">Términos y Condiciones</a> del servicio de domicilios de ¡Ya voy!.</span>';
+
+    const dataLabel = document.createElement("label");
+    dataLabel.className = "yv-consent";
+    dataLabel.innerHTML =
       '<input id="regCliConsent" type="checkbox" required style="margin-top:2px;" />' +
-      '<span>Autorizo de forma previa e informada el tratamiento de mis datos personales para gestionar pedidos y entregas (Ley 1581 de 2012), según la ' +
-      '<a href="/privacidad.html" target="_blank" rel="noopener">Política de Privacidad</a> y los ' +
-      '<a href="/terminos.html" target="_blank" rel="noopener">Términos</a>.</span>';
-    if (submitBtn) form.insertBefore(label, submitBtn);
-    else form.appendChild(label);
+      '<span>Autorizo de forma previa e informada el tratamiento de mis datos personales (Ley 1581 de 2012), según la ' +
+      '<a href="/privacidad.html" target="_blank" rel="noopener">Política de Privacidad</a>.</span>';
+
+    if (submitBtn) {
+      form.insertBefore(termsLabel, submitBtn);
+      form.insertBefore(dataLabel, submitBtn);
+    } else {
+      form.appendChild(termsLabel);
+      form.appendChild(dataLabel);
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const errEl = document.getElementById("regCliErr");
+      if (errEl) errEl.textContent = "";
+      const res = await fetch("/api/cliente/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: document.getElementById("regCliName")?.value.trim(),
+          email: document.getElementById("regCliEmail")?.value.trim(),
+          phone: document.getElementById("regCliPhone")?.value.trim(),
+          addr: document.getElementById("regCliAddr")?.value.trim(),
+          password: document.getElementById("regCliPass")?.value.trim(),
+          otp: document.getElementById("regCliOtp")?.value.trim(),
+          termsAccepted: Boolean(document.getElementById("regCliTerms")?.checked),
+          dataConsent: Boolean(document.getElementById("regCliConsent")?.checked)
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        if (errEl) errEl.textContent = data.error || "No se pudo completar el registro.";
+        return;
+      }
+      if (typeof closeAuthModal === "function") closeAuthModal();
+      if (typeof showToast === "function") showToast("Cuenta confirmada y registrada.");
+      if (typeof enterClientePanel === "function") enterClientePanel(data.client);
+    }, true);
   }
 
   function bindClientButtons() {

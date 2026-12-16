@@ -107,3 +107,24 @@
     setInterval(applyPastel, 350);
   });
 })();
+(function () {
+  const fixText = () => {
+    document.querySelectorAll(".yv-pastel-body *").forEach((el) => {
+      if (el.tagName === "IMG" || el.classList.contains("yv-pastel-closed")) return;
+      const txt = (el.textContent || "").trim();
+      if (!txt) return;
+      el.style.setProperty("color", "#334155", "important");
+      if (el.children.length === 0) {
+        el.style.setProperty("background", "#e6f7ef", "important");
+        el.style.setProperty("border", "1px solid #b7e4c7", "important");
+        el.style.setProperty("border-radius", "14px", "important");
+        el.style.setProperty("padding", "8px 12px", "important");
+        el.style.setProperty("font-size", "13px", "important");
+      }
+    });
+  };
+  window.addEventListener("DOMContentLoaded", () => {
+    fixText();
+    setInterval(fixText, 300);
+  });
+})();

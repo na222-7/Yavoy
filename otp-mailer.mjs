@@ -31,8 +31,11 @@ export async function sendLegalOtpEmail({ to, code, purpose = 'register' }) {
   const nit = process.env.YAVOY_NIT || '000000000-0';
   const city = process.env.YAVOY_CITY || 'Dosquebradas - Pereira';
 
-  if (!apiKey) {
-    return { sent: false, error: 'Falta configurar RESEND_API_KEY en Render > Environment.' };
+  const brevoKey = String(process.env.BREVO_API_KEY || '').trim().replace(/^['"]|['"]$/g, '');
+  const brevoSender = String(process.env.BREVO_SENDER_EMAIL || '').trim().replace(/^['"]|['"]$/g, '');
+
+  if (!brevoKey && !apiKey) {
+    return { sent: false, error: 'Falta configurar BREVO_API_KEY o RESEND_API_KEY en Render > Environment.' };
   }
 
   const subject = purpose === 'recover'
@@ -64,8 +67,31 @@ export async function sendLegalOtpEmail({ to, code, purpose = 'register' }) {
     </div>
   </div>`;
 
-  const resendUrl = 'https://resend.com' + '/emails';
-  const res = await fetch('https://api.resend.com/emails', {
+  if (brevoKey && brevoSender) {
+    const brevoUrl = 'https://' + 'api.' + 'brevo.com' + '/v3/smtp/email';
+    const bRes = await fetch(brevoUrl, {
+      method: 'POST',
+      headers: {
+        'api-key': brevoKey,
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      body: JSON.stringify({
+        sender: { name: '¡Ya voy!', email: brevoSender },
+        to: [{ email: to }],
+        subject,
+        htmlContent: html
+      })
+    });
+    const bData = await bRes.json().catch(() => ({}));
+    if (!bRes.ok || !bData.messageId) {
+      return { sent: false, error: 'Brevo: ' + (bData.message || bData.code || 'No se pudo enviar el correo.') };
+    }
+    return { sent: true, id: bData.messageId };
+  }
+
+  const resendUrl = 'https://' + 'api.' + 'resend.com' + '/emails';
+  const res = await fetch(resendUrl, {
     method: 'POST',
     headers: {
       Authorization: 'Bearer ' + apiKey,
@@ -77,5 +103,5 @@ export async function sendLegalOtpEmail({ to, code, purpose = 'register' }) {
   if (!res.ok || !data.id) {
     return { sent: false, error: data.message || 'No se pudo enviar el correo.' };
   }
-  return { sent: true, id: data.id || '' };
+  return { sent: true, id: data.id };
 }

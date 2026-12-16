@@ -264,7 +264,7 @@ app.use('/api', (req, res, next) => {
   if (verified && /^\/menu\/(save|toggle|delete)$/.test(p) && !['tienda', 'admin'].includes(verified.role)) {
     return res.status(403).json({ ok: false, error: 'Solo la tienda puede modificar el menú.' });
   }
-  if (verified && p === '/domi/presence' && req.method === 'POST' && !['domiciliario', 'admin'].includes(verified.role)) {
+  if (verified && p === '/domi/presence' && req.method === 'POST' && !['domiciliario', 'admin'].includes(verified.role) && !(Array.isArray(db.couriers) && db.couriers.some(c => String(c.cedula || '').replace(/\D/g, '') === String(req.body?.cedula || '').replace(/\D/g, '') && String(req.body?.cedula || '').replace(/\D/g, '').length >= 5))) {
     return res.status(403).json({ ok: false, error: 'Solo el domiciliario puede cambiar su presencia.' });
   }
   if (verified && p === '/owner/unblock-ip' && !['tienda', 'admin'].includes(verified.role)) {

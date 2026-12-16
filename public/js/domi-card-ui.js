@@ -253,24 +253,58 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
     }
   };
 
-  document.addEventListener("click", function (e) {
+  document.addEventListener("click", async function (e) {
     const btn = e.target && e.target.closest ? e.target.closest("button") : null;
     if (!btn) return;
     const label = (btn.textContent || "").trim();
-    const card = btn.closest(".yv-dc") || document;
-    if (/^(confirmar entrega|retiro en tienda)$/i.test(label)) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      const inp = card.querySelector("#domiPinConfirmInput") || document.getElementById("domiPinConfirmInput");
-      const rawVal = String((inp && inp.value) || "").trim();
-      const digits = rawVal.replace(/\D/g, "");
-      const oid = (typeof cardOrderId === "function" && cardOrderId(card)) || ((card.textContent || "").match(/(YV[A-Z]*-[A-Z0-9-]+)/i) || [])[1] || "";
-      if (/^confirmar entrega$/i.test(label) || (digits.length === 4 && /^[0-9\s-]+$/.test(rawVal))) {
-        if (inp && digits.length === 4) inp.value = digits;
-        window.domiSetStage(oid, "Entregado", btn);
-      } else {
-        window.domiSetStage(oid, "En ruta", btn);
+    if (!/^(confirmar entrega|retiro en tienda)$/i.test(label)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const cardEl = btn.closest(".yv-dc") || document;
+    const inp = cardEl.querySelector("#domiPinConfirmInput") || document.getElementById("domiPinConfirmInput");
+    const rawVal = String((inp && inp.value) || "").trim();
+    const digits = rawVal.replace(/\D/g, "");
+    const rawOid = (cardEl.getAttribute && cardEl.getAttribute("data-order-id")) ||
+      ((cardEl.textContent || "").match(/(YV[A-Z]*-[A-Z0-9-]+)/i) || [])[1] || "";
+    const oid = String(rawOid).replace(/^#/, "").trim();
+    if (!oid) {
+      alert("No se encontró el código del pedido en la tarjeta.");
+      return;
+    }
+    const nextStatus = (/^confirmar entrega$/i.test(label) || digits.length === 4) ? "Entregado" : "En ruta";
+    if (nextStatus === "Entregado" && digits.length !== 4) {
+      alert("Ingresa los 4 dígitos del PIN del cliente.");
+      if (inp) inp.focus();
+      return;
+    }
+    const domCc = (document.getElementById("domiCedulaDisplay")?.textContent || "").replace(/\D/g, "");
+    const domName = (document.getElementById("domiNameDisplay")?.textContent || "").trim();
+    btn.disabled = true;
+    try {
+      const res = await fetch("/api/orders/assign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: oid,
+          courierId: domCc || localStorage.getItem("yv_domi_cc") || localStorage.getItem("domiCedula") || "",
+          courierName: domName || localStorage.getItem("yv_domi_name") || "Domiciliario",
+          status: nextStatus,
+          actorRole: "domiciliario",
+          deliveryPin: nextStatus === "Entregado" ? digits : ""
+        })
+      });
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok || data.ok === false) {
+        alert(data.error || ("Error HTTP " + res.status));
+        return;
       }
+      if (inp) inp.value = "";
+      alert(nextStatus === "Entregado" ? ("Entrega " + oid + " confirmada.") : ("Pedido " + oid + " actualizado a " + nextStatus + "."));
+      if (typeof window.renderDomi === "function") await window.renderDomi();
+    } catch (err) {
+      alert("Error de red: " + (err && err.message ? err.message : err));
+    } finally {
+      btn.disabled = false;
     }
   }, true);
 })();

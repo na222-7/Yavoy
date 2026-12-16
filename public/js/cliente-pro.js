@@ -215,35 +215,91 @@
 
   function injectColombiaConsent() {
     const form = document.getElementById("regCliForm");
-    if (!form || document.getElementById("regCliConsent")) return;
+    if (!form || form.dataset.yvLegalClean === "1") return;
+    form.dataset.yvLegalClean = "1";
+
     const submitBtn = form.querySelector('button[type="submit"]');
 
-    const termsLabel = document.createElement("label");
-    termsLabel.className = "yv-consent";
-    termsLabel.innerHTML =
-      '<input id="regCliTerms" type="checkbox" required style="margin-top:2px;" />' +
-      '<span>Acepto los <a href="/terminos.html" target="_blank" rel="noopener">Términos y Condiciones</a> del servicio de domicilios de ¡Ya voy!.</span>';
+    if (!document.getElementById("regCliTerms")) {
+      const termsLabel = document.createElement("label");
+      termsLabel.className = "yv-consent";
+      termsLabel.innerHTML =
+        '<input id="regCliTerms" type="checkbox" required style="margin-top:2px;" />' +
+        '<span>Acepto los <a href="/terminos.html" target="_blank" rel="noopener">Términos y Condiciones</a> del servicio de domicilios de ¡Ya voy!.</span>';
+      if (submitBtn) form.insertBefore(termsLabel, submitBtn);
+      else form.appendChild(termsLabel);
+    }
 
-    const dataLabel = document.createElement("label");
-    dataLabel.className = "yv-consent";
-    dataLabel.innerHTML =
-      '<input id="regCliConsent" type="checkbox" required style="margin-top:2px;" />' +
-      '<span>Autorizo de forma previa e informada el tratamiento de mis datos personales (Ley 1581 de 2012), según la ' +
-      '<a href="/privacidad.html" target="_blank" rel="noopener">Política de Privacidad</a>.</span>';
+    if (!document.getElementById("regCliConsent")) {
+      const dataLabel = document.createElement("label");
+      dataLabel.className = "yv-consent";
+      dataLabel.innerHTML =
+        '<input id="regCliConsent" type="checkbox" required style="margin-top:2px;" />' +
+        '<span>Autorizo de forma previa e informada el tratamiento de mis datos personales (Ley 1581 de 2012), según la ' +
+        '<a href="/privacidad.html" target="_blank" rel="noopener">Política de Privacidad</a>.</span>';
+      if (submitBtn) form.insertBefore(dataLabel, submitBtn);
+      else form.appendChild(dataLabel);
+    }
 
-    if (submitBtn) {
-      form.insertBefore(termsLabel, submitBtn);
-      form.insertBefore(dataLabel, submitBtn);
-    } else {
-      form.appendChild(termsLabel);
-      form.appendChild(dataLabel);
+    let statusBox = document.getElementById("yvRegOtpMsg");
+    if (!statusBox) {
+      statusBox = document.createElement("div");
+      statusBox.id = "yvRegOtpMsg";
+      statusBox.style.cssText = "font-size:12px;font-weight:700;margin:6px 0;min-height:16px;color:#0f172a;";
+      if (submitBtn) form.insertBefore(statusBox, submitBtn);
+      else form.appendChild(statusBox);
+    }
+
+    const sendCodeBtn = Array.from(form.querySelectorAll("button")).find((b) =>
+      /enviar c[oó]digo/i.test(b.textContent || "")
+    );
+    if (sendCodeBtn) {
+      sendCodeBtn.type = "button";
+      sendCodeBtn.addEventListener("click", async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+
+        const email = (document.getElementById("regCliEmail")?.value || "").trim();
+        if (!email || !email.includes("@")) {
+          statusBox.style.color = "#b91c1c";
+          statusBox.textContent = "Escribe primero tu correo electrónico válido.";
+          document.getElementById("regCliEmail")?.focus();
+          return;
+        }
+
+        sendCodeBtn.disabled = true;
+        statusBox.style.color = "#334155";
+        statusBox.textContent = "Enviando código a " + email + "...";
+        try {
+          const res = await fetch("/api/auth/request-otp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ role: "cliente", purpose: "register", email })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) {
+            statusBox.style.color = "#b91c1c";
+            statusBox.textContent = data.error || "No se pudo enviar el código al correo.";
+          } else {
+            statusBox.style.color = "#166534";
+            statusBox.textContent = data.message || "Código enviado a tu correo. Revisa bandeja o spam.";
+          }
+        } catch (_) {
+          statusBox.style.color = "#b91c1c";
+          statusBox.textContent = "Error de conexión al enviar el código.";
+        } finally {
+          sendCodeBtn.disabled = false;
+        }
+      }, true);
     }
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      e.stopImmediatePropagation();
-      const errEl = document.getElementById("regCliErr");
-      if (errEl) errEl.textContent = "";
+      e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+
+      statusBox.textContent = "";
       const res = await fetch("/api/cliente/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -260,7 +316,8 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
-        if (errEl) errEl.textContent = data.error || "No se pudo completar el registro.";
+        statusBox.style.color = "#b91c1c";
+        statusBox.textContent = data.error || "No se pudo completar el registro.";
         return;
       }
       if (typeof closeAuthModal === "function") closeAuthModal();

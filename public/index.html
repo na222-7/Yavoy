@@ -1226,7 +1226,7 @@ window.addEventListener("load", () => {
       `).join("");
     }
 
-    function initDispatchBoard() {
+    function initDispatchBoard() { const _lm = document.getElementById("liveMap"); if (_lm) { _lm.style.minHeight = "380px"; _lm.style.width = "100%"; }
       loadStoreDeliveries();
       if (!window.maplibregl) return;
       if (!dispatchMap && window.__yavoyLiveMap) dispatchMap = window.__yavoyLiveMap; if (!dispatchMap) { dispatchMap = window.__yavoyLiveMap = new maplibregl.Map({

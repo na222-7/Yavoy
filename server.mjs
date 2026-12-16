@@ -1266,28 +1266,19 @@ const pendingLlaveApprovals = new Map();
 
 function getStrictAvailableMenu() {
   try {
-    const fbMenu = path.join(__dirname, 'menu_rapido.json');
-    if (!fs.existsSync(fbMenu)) return [];
-    const parsedMenu = JSON.parse(fs.readFileSync(fbMenu, 'utf8'));
-    const prods = Array.isArray(parsedMenu.productos) ? parsedMenu.productos : [];
-    const available = [];
-    for (const prod of prods) {
-      if (prod.disponible === false) continue;
-      const vars = Array.isArray(prod.variantes) ? prod.variantes : [];
-      if (vars.length > 0) {
-        const activeVars = vars.filter(v => v.disponible === true).map(v => ({
-          nombre: v.nombre,
-          precio: Number(v.precio || prod.precio || 0)
-        }));
-        if (activeVars.length > 0) {
-          available.push({ id: prod.id, nombre: prod.nombre, precioBase: Number(prod.precio || 0), variantes: activeVars });
-        }
-      } else {
-        available.push({ id: prod.id, nombre: prod.nombre, precioBase: Number(prod.precio || 0), variantes: [] });
-      }
-    }
-    return available;
-  } catch (_) { return []; }
+    const file = path.join(__dirname, 'menu_rapido.json');
+    if (!fs.existsSync(file)) return [];
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const list = Array.isArray(raw) ? raw : (raw.items || raw.menu || raw.productos || []);
+    return list.filter((it) => {
+      if (!it) return false;
+      if (it.agotado === true || it.available === false || it.disponible === false) return false;
+      if (it.stock !== undefined && Number(it.stock) <= 0) return false;
+      return true;
+    });
+  } catch (_) {
+    return [];
+  }
 }
 
 function formatMenuForChat(menuList) {

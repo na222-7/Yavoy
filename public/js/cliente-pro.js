@@ -416,3 +416,166 @@
     }, 3500);
   });
 })();
+
+
+(function () {
+  if (window.__yvCliTrackAndGpsV2) return;
+  window.__yvCliTrackAndGpsV2 = true;
+
+  let gpsCoords = null;
+
+  const st = document.createElement("style");
+  st.textContent = `
+    .yv-cli-track{margin:12px 0 14px;padding:12px 12px 10px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0}
+    .yv-cli-rail{position:relative;height:7px;border-radius:999px;background:#e2e8f0;margin:14px 8px 10px}
+    .yv-cli-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#10b981,#22c55e,#86efac);background-size:200% 100%;animation:yvCliGlow 2.2s linear infinite;transition:width .65s cubic-bezier(.22,1,.36,1)}
+    .yv-cli-rider{position:absolute;top:-17px;transform:translateX(-50%);width:24px;height:20px;transition:left .7s cubic-bezier(.22,1,.36,1);animation:yvCliBob 1s ease-in-out infinite alternate}
+    .yv-cli-rider.idle{animation:none;opacity:.45}
+    .yv-cli-labels{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center;font-size:10.5px;font-weight:700;color:#94a3b8}
+    .yv-cli-labels span.on{color:#047857}
+    .yv-cli-labels span.now{color:#0f172a}
+    @keyframes yvCliBob{from{transform:translate(-50%,0)}to{transform:translate(-50%,-3px)}}
+    @keyframes yvCliGlow{0%{background-position:0% 50%}100%{background-position:200% 50%}}
+    @media (prefers-reduced-motion:reduce){.yv-cli-rider,.yv-cli-fill{animation:none !important;transition:none !important}}
+  `;
+  document.head.appendChild(st);
+
+  function stageIndex(statusText, hasOrder) {
+    if (!hasOrder) return -1;
+    const s = String(statusText || "").toLowerCase();
+    if (s.includes("entregado")) return 3;
+    if (s.includes("ruta") || s.includes("llegando") || s.includes("camino")) return 2;
+    if (s.includes("tienda") || s.includes("recog") || s.includes("prepar")) return 1;
+    return 0;
+  }
+
+  function updateTrackerAndZeroTotal() {
+    const wrap = document.getElementById("clienteWrap");
+    if (!wrap || getComputedStyle(wrap).display === "none") return;
+
+    const countText = (document.getElementById("cliCartCount")?.textContent || "").trim();
+    const totalEl = document.getElementById("cliCartTotal");
+    if (totalEl && /^0\b/.test(countText) && totalEl.textContent !== "$0") {
+      totalEl.textContent = "$0";
+    }
+
+    const tagText = (document.getElementById("cliOrderTag")?.textContent || "").trim();
+    const estadoText = (document.getElementById("cliEstadoKpi")?.textContent || "").trim();
+    const hasOrder = tagText.startsWith("#");
+    const step = stageIndex(estadoText, hasOrder);
+    const pctMap = { "-1": 0, 0: 14, 1: 38, 2: 72, 3: 100 };
+    const pct = pctMap[step];
+
+    const oldRow = Array.from(wrap.querySelectorAll("div")).find((el) => {
+      if (el.id === "yvCliModernTrack" || el.children.length !== 4) return false;
+      const txt = (el.textContent || "").toLowerCase();
+      return txt.includes("confirmado") && txt.includes("en tienda") && txt.includes("en ruta") && txt.includes("entregado");
+    });
+
+    let box = document.getElementById("yvCliModernTrack");
+    if (oldRow && !box) {
+      box = document.createElement("div");
+      box.id = "yvCliModernTrack";
+      box.className = "yv-cli-track";
+      oldRow.replaceWith(box);
+    }
+    if (!box) return;
+
+    const labels = ["Confirmado", "En tienda", "En ruta", "Entregado"];
+    const bikeSvg = '<svg viewBox="0 0 28 22" width="24" height="20" fill="none"><circle cx="6" cy="17" r="4" stroke="#0f172a" stroke-width="2.2" fill="#fff"/><circle cx="22" cy="17" r="4" stroke="#0f172a" stroke-width="2.2" fill="#fff"/><path d="M6 17l5-7h6l4 7M11 10l-2-4H6M17 10l2-4h3" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    box.innerHTML =
+      '<div class="yv-cli-rail">' +
+        '<div class="yv-cli-fill" style="width:' + pct + '%"></div>' +
+        '<span class="yv-cli-rider' + (hasOrder && step < 3 ? "" : " idle") + '" style="left:' + Math.max(4, pct) + '%">' + bikeSvg + '</span>' +
+      '</div>' +
+      '<div class="yv-cli-labels">' +
+        labels.map((lb, idx) =>
+          '<span class="' + (idx <= step ? "on" : "") + (idx === step ? " now" : "") + '">' + lb + '</span>'
+        ).join("") +
+      '</div>';
+  }
+
+  async function locateClientByGps(btn) {
+    const addrEl = document.getElementById("cliAddrText");
+    if (!navigator.geolocation) {
+      if (typeof showToast === "function") showToast("Tu dispositivo no permite GPS.");
+      return;
+    }
+    const prevLabel = btn ? btn.textContent : "";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Buscando GPS...";
+    }
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        gpsCoords = { lat, lng };
+        let resolved = "GPS " + lat.toFixed(4) + ", " + lng.toFixed(4);
+        try {
+          const geoUrl = "https://" + "nominatim." + "openstreetmap.org/reverse?format=jsonv2&accept-language=es&lat=" + lat + "&lon=" + lng;
+          const r = await fetch(geoUrl);
+          const g = await r.json().catch(() => ({}));
+          const a = g.address || {};
+          const parts = [
+            a.road ? (a.road + (a.house_number ? " #" + a.house_number : "")) : "",
+            a.neighbourhood || a.suburb || a.quarter || a.residential || "",
+            a.city || a.town || a.municipality || ""
+          ].filter(Boolean);
+          if (parts.length) resolved = parts.join(", ");
+          else if (g.display_name) resolved = String(g.display_name).split(",").slice(0, 3).join(", ");
+        } catch (_) {}
+
+        if (addrEl) addrEl.textContent = resolved;
+        if (typeof showToast === "function") showToast("Ubicación actualizada: " + resolved);
+        fetch("/api/tariff/quote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ storeId: "tienda-ferre", neighborhood: resolved, destLat: lat, destLng: lng })
+        }).catch(() => {});
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = prevLabel || "Cambiar dirección";
+        }
+      },
+      () => {
+        if (typeof showToast === "function") showToast("Activa el permiso de ubicación para detectar tu dirección.");
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = prevLabel || "Cambiar dirección";
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest("button") : null;
+    if (!btn) return;
+    if (/cambiar direcci[oó]n/i.test(btn.textContent || "")) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+      locateClientByGps(btn);
+    }
+  }, true);
+
+  const origFetch = window.fetch;
+  window.fetch = function (url, opts) {
+    if (String(url).includes("/assign-delivery") && opts && typeof opts.body === "string" && gpsCoords) {
+      try {
+        const parsed = JSON.parse(opts.body);
+        parsed.destLat = gpsCoords.lat;
+        parsed.destLng = gpsCoords.lng;
+        opts = { ...opts, body: JSON.stringify(parsed) };
+      } catch (_) {}
+    }
+    return origFetch.call(this, url, opts);
+  };
+
+  window.addEventListener("DOMContentLoaded", () => {
+    updateTrackerAndZeroTotal();
+    setInterval(updateTrackerAndZeroTotal, 1000);
+  });
+})();

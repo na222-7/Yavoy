@@ -1396,7 +1396,7 @@ Si definitivamente NO es un comprobante de pago (ej. una selfie o paisaje), resp
         if (oRes.ok) {
           const oJson = await oRes.json();
           const raw = (oJson?.choices?.[0]?.message?.content || '').replace(/```json|```/g, '').trim();
-          const parsed = JSON.parse(raw);
+          const parsed = JSON.parse(String(raw).replace(/^\uFEFF/, ''));
           if (parsed && typeof parsed.isReceipt === 'boolean') return parsed;
         }
       } catch (e) { console.error('OpenAI Vision fallback:', e?.message || e); }
@@ -1409,7 +1409,7 @@ Si definitivamente NO es un comprobante de pago (ej. una selfie o paisaje), resp
         contents: [prompt, { inlineData: { mimeType: 'image/jpeg', data: base64Data } }]
       });
       const raw = (resp?.text || '').replace(/```json|```/g, '').trim();
-      return JSON.parse(raw);
+      return JSON.parse(String(raw).replace(/^\uFEFF/, ''));
     }
     return null;
   } catch (err) {
@@ -1630,7 +1630,7 @@ DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efe
     let cleanText = cleanedRaw.replace(/DATA_JSON:\s*\{[\s\S]*?\}(?:\s*$|\n)/, '').trim();
     if (match) {
       try {
-        const parsed = JSON.parse(match[1]);
+        const parsed = JSON.parse(String(match[1]).replace(/^\uFEFF/, ''));
         if (parsed.items && parsed.items !== 'Pendiente') session.draft.items = String(parsed.items).trim();
         if (Number(parsed.subtotal) > 0) session.draft.subtotal = Number(parsed.subtotal);
         if (parsed.address && parsed.address !== 'Pendiente') {

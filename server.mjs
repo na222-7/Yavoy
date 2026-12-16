@@ -989,8 +989,8 @@ app.post('/api/domi/presence', (req, res) => {
 
   saveDb(db);
   return res.json({ ok: true, courier, assignedOrder, serverTime: getColombiaTimeStr(),
-        courierLat: ((db.couriers || []).find(c => String(c.cedula) === String(d.courierId) || String(c.name || '').toLowerCase() === String(d.courierName || '').toLowerCase()) || {}).lat || null,
-        courierLng: ((db.couriers || []).find(c => String(c.cedula) === String(d.courierId) || String(c.name || '').toLowerCase() === String(d.courierName || '').toLowerCase()) || {}).lng || null });
+        courierLat: (courier && courier.lat) || null,
+        courierLng: (courier && courier.lng) || null });
 });
 
 // === YAVOY_CANCEL_HISTORIAL_START ===
@@ -1057,8 +1057,8 @@ app.get('/api/domicilios', (req, res) => {
         storeId: shift.storeId,
         storeName: store.name || shift.storeId || 'Tienda Yavoy',
         serverTime: getColombiaTimeStr(),
-        courierLat: ((db.couriers || []).find(c => String(c.cedula) === String(d.courierId) || String(c.name || '').toLowerCase() === String(d.courierName || '').toLowerCase()) || {}).lat || null,
-        courierLng: ((db.couriers || []).find(c => String(c.cedula) === String(d.courierId) || String(c.name || '').toLowerCase() === String(d.courierName || '').toLowerCase()) || {}).lng || null
+        courierLat: (typeof courier !== "undefined" && courier && courier.lat) || null,
+        courierLng: (typeof courier !== "undefined" && courier && courier.lng) || null
       });
     }
   }

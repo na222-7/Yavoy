@@ -1036,8 +1036,7 @@ function processOrderLifecycle() {
   let changed = false;
   const now = Date.now();
 
-  const __directFound = __yvFindDelivery(orderId, deliveryPin);
-    for (const shift of [ { deliveries: __directFound ? [__directFound] : [] }, ...Object.values(db.shifts || {}) ]) {
+  for (const shift of Object.values(db.shifts || {})) {
     for (const d of (shift.deliveries || [])) {
       if (d.cancelled) continue;
       const stLower = String(d.dispatchStatus || '').toLowerCase();
@@ -2307,6 +2306,17 @@ function __yvFindDelivery(orderId, deliveryPin) {
   }
   return pinFallback;
 }
+function __yvUnifiedChatKey(rawKey, rawPin) {
+  const hit = __yvFindDelivery(rawKey, rawPin);
+  if (hit) {
+    const id = __yvNormId(hit.orderId || hit.id || hit.code);
+    if (id) return id;
+  }
+  const cleanK = __yvNormId(rawKey);
+  const cleanP = String(rawPin || '').replace(/\D/g, '');
+  const base = resolveCanonicalOrderChatKey(cleanK || rawKey, cleanP || rawPin);
+  return __yvNormId(base || cleanK);
+}
 
 app.post('/api/orders/assign', (req, res) => {
   try {
@@ -2314,8 +2324,9 @@ app.post('/api/orders/assign', (req, res) => {
     let updated = null;
     const nowStr = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
 
-    for (const shift of Object.values(db.shifts || {})) {
-      const found = (shift.deliveries || []).find(d => d === __yvFindDelivery(orderId, deliveryPin));
+    const __yvHit = __yvFindDelivery(orderId, deliveryPin);
+    for (const shift of [{ deliveries: __yvHit ? [__yvHit] : [] }, ...Object.values(db.shifts || {})]) {
+      const found = (shift.deliveries || []).find(d => d === __yvHit || __yvNormId(d.orderId || d.id) === __yvNormId(orderId));
       if (found) {
         if (!Array.isArray(found.auditLog)) found.auditLog = [];
         const changes = [];
@@ -3288,22 +3299,6 @@ function resolveCanonicalOrderChatKey(rawKey, rawPin) {
   if (k) return k;
   if (pin) return 'PIN-' + pin;
   return 'GENERAL';
-}
-
-function __yvUnifiedChatKey(rawKey, rawPin) {
-  const cleanK = String(rawKey || '').replace(/^#/, '').trim().toUpperCase();
-  const cleanP = String(rawPin || '').replace(/\D/g, '');
-  for (const shift of Object.values(db.shifts || {})) {
-    for (const d of (shift.deliveries || [])) {
-      const oid = String(d.orderId || d.id || '').replace(/^#/, '').trim().toUpperCase();
-      const dpin = String(d.deliveryPin || '').replace(/\D/g, '');
-      if ((cleanK && oid && oid === cleanK) || (cleanP.length === 4 && dpin && dpin === cleanP)) {
-        return oid || ('PIN-' + dpin);
-      }
-    }
-  }
-  const base = resolveCanonicalOrderChatKey(cleanK || rawKey, cleanP || rawPin);
-  return String(base || cleanK).replace(/^#/, '').trim().toUpperCase();
 }
 
 app.get('/api/order-chat/:orderKey', (req, res) => {

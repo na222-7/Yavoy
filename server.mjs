@@ -1912,7 +1912,7 @@ async function handleClientConversation(chatId, text, tgUser) {
     const aiCtx = await askGeminiAssistant(session, `${clean} [Nota interna: el cliente tiene activo el pedido ${ord.orderId} en "${ord.dispatchStatus}". Avísale con calidez que aún tiene esa orden pendiente/en ruta y que si desea realizar otro pedido claro que se puede, pero saldría aparte con diferencia en el tiempo de llegada]`);
     if (aiCtx) return aiCtx;
   }
-  const isConfirmWord = ['confirmar', 'confirmo', 'si', 'sí', 'dale', 'listo', 'ok', 'vale', 'perfecto', 'de una', 'hagale', 'hágale'].includes(lower);
+  const isConfirmWord = /^(confirmar|confirmo|confirmado|acepto|acept[oó]|aceptar|si|s[ií]|dale|listo|ok|okay|vale|perfecto|de una|hagale|h[aá]gale|claro|correcto|exacto|enviar|env[ií]alo|m[aá]ndalo|procede|todo bien|est[aá] bien)\b/.test(lower);
   if (session.step === 'confirm' && isConfirmWord) {
     const _q3 = await calculateFairDeliveryQuote({ store: db.stores?.['tienda-ferre'] || {}, neighborhood: session.draft.address }); const fee = _q3.deliveryFee; session.draft.deliveryFee = fee; session.draft.rainFee = _q3.rainFee; session.draft.rainPoint = _q3.rainPoint; session.draft.nightFee = _q3.nightFee;
     const sub = Number(session.draft.subtotal || 0);
@@ -1970,7 +1970,7 @@ async function sendTelegramMessage(chatId, text) { if (String(chatId) === String
 
 async function startTelegramPolling() {
   try {
-    await fetch(`https://telegram.org{TELEGRAM_BOT_TOKEN}/setMyCommands`, {
+    await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setMyCommands`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

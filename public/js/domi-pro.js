@@ -203,7 +203,7 @@
           const pay = netForCourier(activeOrder);
           const pct = stageProgress(activeOrder.dispatchStatus);
           const curSt = String(activeOrder.dispatchStatus || "").toLowerCase();
-          const isLlave = String(activeOrder.paymentMethod || activeOrder.paymentDisplay || "").toLowerCase().includes("llave");
+          const isLlave = /llave|transferencia|ya pago/i.test(String(activeOrder.paymentMethod || activeOrder.paymentDisplay || "")) || Boolean(activeOrder.prepaidTransfer || activeOrder.forThirdParty);
           const doorCash = isLlave ? 0 : Number(activeOrder.orderTotal || 0) + pay.gross;
           const phone = String(activeOrder.clientPhone || "").replace(/\D/g, "");
           const waPhone = phone ? (phone.startsWith("57") ? phone : "57" + phone) : "";

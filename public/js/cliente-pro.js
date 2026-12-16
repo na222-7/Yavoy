@@ -579,3 +579,74 @@
     setInterval(updateTrackerAndZeroTotal, 1000);
   });
 })();
+
+
+(function () {
+  if (window.__yvGiftTransferV1) return;
+  window.__yvGiftTransferV1 = true;
+
+  function ensureGiftBox() {
+    const confirmBtn = document.getElementById("cliConfirmOrderBtn");
+    if (!confirmBtn || document.getElementById("yvGiftWrap")) return;
+
+    const wrap = document.createElement("div");
+    wrap.id = "yvGiftWrap";
+    wrap.style.cssText = "margin:10px 0;padding:10px 12px;border-radius:12px;background:#f8fafc;border:1px solid #cbd5e1;font-size:12px;color:#0f172a;";
+    wrap.innerHTML =
+      '<label style="display:flex;align-items:center;gap:8px;font-weight:800;cursor:pointer;">' +
+        '<input id="yvGiftCheck" type="checkbox" />' +
+        '<span>Pedir para otra persona (transferencia obligatoria: producto + domi)</span>' +
+      '</label>' +
+      '<div id="yvGiftFields" style="display:none;margin-top:8px;gap:6px;">' +
+        '<input id="yvGiftRecipient" type="text" placeholder="Nombre de quien recibe" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;" />' +
+        '<input id="yvGiftAddress" type="text" placeholder="Dirección o barrio de quien recibe" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;" />' +
+        '<input id="yvGiftRef" type="text" placeholder="Comprobante / referencia de transferencia" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;" />' +
+        '<div style="font-size:11px;color:#047857;font-weight:700;">Se cobra producto + envío por transferencia. Quien recibe paga $0 y la tienda paga tu carrera al domiciliario.</div>' +
+      '</div>';
+
+    confirmBtn.parentNode.insertBefore(wrap, confirmBtn);
+    const chk = wrap.querySelector("#yvGiftCheck");
+    const fields = wrap.querySelector("#yvGiftFields");
+    chk.addEventListener("change", () => {
+      fields.style.display = chk.checked ? "grid" : "none";
+    });
+  }
+
+  const prevFetch = window.fetch;
+  window.fetch = function (url, opts) {
+    if (String(url).includes("/assign-delivery") && opts && typeof opts.body === "string") {
+      const isGift = Boolean(document.getElementById("yvGiftCheck")?.checked);
+      if (isGift) {
+        const recipient = (document.getElementById("yvGiftRecipient")?.value || "").trim();
+        const destAddr = (document.getElementById("yvGiftAddress")?.value || "").trim();
+        const ref = (document.getElementById("yvGiftRef")?.value || "").trim();
+        if (!recipient || !destAddr || !ref) {
+          if (typeof showToast === "function") {
+            showToast("Para otra persona debes completar nombre, dirección y comprobante de transferencia.");
+          }
+          return Promise.resolve(new Response(JSON.stringify({
+            ok: false,
+            error: "Completa nombre, dirección y referencia de transferencia (producto + domicilio)."
+          }), { status: 400, headers: { "Content-Type": "application/json" } }));
+        }
+        try {
+          const parsed = JSON.parse(opts.body);
+          parsed.forThirdParty = true;
+          parsed.prepaidTransfer = true;
+          parsed.paymentMethod = "Transferencia (YA PAGO)";
+          parsed.paymentDisplay = "YA PAGO · Transferencia (producto + domi)";
+          parsed.transferRef = ref;
+          parsed.clientName = recipient;
+          parsed.neighborhood = destAddr;
+          opts = { ...opts, body: JSON.stringify(parsed) };
+        } catch (_) {}
+      }
+    }
+    return prevFetch.call(this, url, opts);
+  };
+
+  window.addEventListener("DOMContentLoaded", () => {
+    ensureGiftBox();
+    setInterval(ensureGiftBox, 1500);
+  });
+})();

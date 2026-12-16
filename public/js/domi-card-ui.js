@@ -121,12 +121,15 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
       '<span class="yv-dc-pill">' + (pickedUp ? "Despacho: " + elapsedMin + " min" : "En espera de tienda") + '</span>' +
     '</div>' +
     alertHtml +
+    ((o.prepaidTransfer || o.forThirdParty || String(o.paymentMethod || "").toLowerCase().includes("transferencia") || String(o.paymentDisplay || "").toLowerCase().includes("ya pago"))
+      ? '<div class="yv-paid-badge" style="padding:8px 11px;border-radius:11px;background:#dcfce7;border:1.5px solid #16a34a;color:#14532d;font-size:12px;font-weight:800;">YA PAGO · No adelantes base ni cobres al cliente: la tienda te paga el domi (' + cop(ctx.pay.net + ctx.pay.tip) + ')</div>'
+      : '') +
     '<div class="yv-dc-meta">' +
       '<div><span>Cliente</span><strong>' + esc(clientName) + '</strong></div>' +
       '<div><span>Tienda origen</span><strong>' + esc(o.storeName || o.storeId) + '</strong></div>' +
     '</div>' +
     '<div class="yv-dc-kpis">' +
-      '<div class="yv-dc-kpi"><small>' + (ctx.isLlave ? "Pago Llave" : "Cobrar puerta") + '</small><strong>' + (ctx.isLlave ? "$0" : cop(ctx.doorCash)) + '</strong></div>' +
+      '<div class="yv-dc-kpi"><small>' + ((o.prepaidTransfer || o.forThirdParty) ? "YA PAGO" : (ctx.isLlave ? "Pago Llave" : "Cobrar puerta")) + '</small><strong>' + ((o.prepaidTransfer || o.forThirdParty || ctx.isLlave) ? "$0" : cop(ctx.doorCash)) + '</strong></div>' +
       '<div class="yv-dc-kpi hi"><small>Al validar PIN</small><strong>' + cop(ctx.pay.net + ctx.pay.tip) + '</strong></div>' +
       '<div class="yv-dc-kpi"><small>Valor pedido</small><strong>' + cop(o.orderTotal) + '</strong></div>' +
     '</div>' +

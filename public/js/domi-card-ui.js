@@ -124,7 +124,7 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
         '<button class="yv-dc-ok" type="button" onclick="domiSetStage(\'' + esc(o.orderId) + '\', \'Entregado\', this)">Confirmar entrega</button>' +
       '</div>';
 
-  return '<div class="yv-dc ' + (slaState === "ok" ? "" : slaState) + '">' +
+  return '<div class="yv-dc ' + (slaState === "ok" ? "" : slaState) + '" data-order-id="' + esc(o.orderId) + '">' +
     '<div class="yv-dc-head">' +
       '<div><div class="yv-dc-id">Pedir en tienda: ' + esc(o.orderId) + '</div><div class="yv-dc-dest">' + esc(o.neighborhood || "Sin dirección") + '</div></div>' +
       '<span class="yv-dc-pill">' + (pickedUp ? "Despacho: " + elapsedMin + " min" : "En espera de tienda") + '</span>' +
@@ -163,6 +163,7 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
   }
 
   function cardOrderId(scope) {
+    if (scope && scope.getAttribute && scope.getAttribute("data-order-id")) return scope.getAttribute("data-order-id").trim();
     const txt = (scope && scope.innerText) || document.body.innerText || "";
     const m = txt.match(/Pedir en tienda:\s*#?([A-Za-z0-9_-]{3,16})/i) || txt.match(/Chat pedido\s*#?([A-Za-z0-9_-]{3,16})/i);
     return m ? m[1].replace(/^#/, "").trim() : "";

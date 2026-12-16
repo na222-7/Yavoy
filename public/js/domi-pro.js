@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   if (window.__yavoyDomiSingleV5) return;
   window.__yavoyDomiSingleV5 = true;
 
@@ -28,6 +28,17 @@
     if (s.includes("ruta") || s.includes("camino")) return 55;
     return 20;
   }
+
+  window.domiConfirmPickup = async function (orderId) {
+    const inp = document.getElementById("domiPinConfirmInput");
+    const typed = String(inp?.value || "").trim().toLowerCase();
+    const expected = String(orderId || "").trim().toLowerCase();
+    if (typed && typed !== expected && !expected.endsWith(typed)) {
+      return notify("El código no coincide con el pedido " + orderId + ".");
+    }
+    if (inp) inp.value = "";
+    await window.domiSetStage(orderId, "En ruta");
+  };
 
   window.domiSetStage = async function (orderId, status) {
     if (busy) return;
@@ -200,7 +211,8 @@
           const prevPin = document.getElementById("domiPinConfirmInput")?.value || "";
           if (elStep) elStep.textContent = "Pedido " + activeOrder.orderId;
 
-          if (typeof window.renderYavoyDomiActiveCard === "function") {
+          const isTypingPin = document.activeElement && document.activeElement.id === "domiPinConfirmInput";
+          if (!isTypingPin && typeof window.renderYavoyDomiActiveCard === "function") {
             card.innerHTML = window.renderYavoyDomiActiveCard(activeOrder, {
               esc, cop, pay, pct, curSt, isLlave, doorCash, phone, waHref, prevPin
             });

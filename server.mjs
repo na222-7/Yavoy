@@ -2050,6 +2050,7 @@ app.post('/api/orders/assign', (req, res) => {
         }
         if (status && status !== found.dispatchStatus) {
           found.dispatchStatus = status;
+          if (String(status).toLowerCase().includes('ruta') && !found.pickedUpAtMs) found.pickedUpAtMs = Date.now();
           changes.push('Estado -> ' + status);
         }
 

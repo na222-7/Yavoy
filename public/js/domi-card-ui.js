@@ -73,3 +73,49 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
     '</div>' +
   '</div>';
 };
+window.renderYavoyDomiActiveCard = function (o, ctx) {
+  const esc = ctx.esc;
+  const cop = ctx.cop;
+  const clientName = String(
+    o.clientName || o.customerName || o.cliente || o.nombreCliente || (o.tgUser && o.tgUser.first_name) || "Cliente por confirmar"
+  ).trim();
+  const pickedUp = Boolean(o.pickedUpAtMs) || ctx.curSt.includes("ruta") || ctx.curSt.includes("llegando") || ctx.curSt.includes("entregado");
+  const elapsedMin = pickedUp && o.pickedUpAtMs ? Math.max(0, Math.floor((Date.now() - Number(o.pickedUpAtMs)) / 60000)) : 0;
+  const bikePct = pickedUp ? Math.max(55, ctx.pct) : 8;
+  const bikeSvg = '<svg viewBox="0 0 28 22" width="28" height="22" fill="none"><circle cx="6" cy="17" r="4" stroke="#0f172a" stroke-width="2.2" fill="#fff"/><circle cx="22" cy="17" r="4" stroke="#0f172a" stroke-width="2.2" fill="#fff"/><path d="M6 17l5-7h6l4 7M11 10l-2-4H6M17 10l2-4h3" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="5" width="7" height="5" rx="1.5" fill="#0f172a"/></svg>';
+  const waBtn = ctx.phone
+    ? '<div style="display:flex;gap:8px;"><a class="mini-btn" href="tel:' + ctx.phone + '">Llamar</a><a class="mini-btn ok" target="_blank" rel="noopener" href="' + ctx.waHref + '">WhatsApp</a></div>'
+    : "";
+
+  const actionRow = !pickedUp
+    ? '<div class="yv-dc-pinrow">' +
+        '<input id="domiPinConfirmInput" class="yv-dc-pin" type="text" value="' + esc(ctx.prevPin) + '" placeholder="Código pedido tienda" autocomplete="off" />' +
+        '<button class="yv-dc-ok" type="button" onclick="domiConfirmPickup(\'' + esc(o.orderId) + '\')">Retiro en tienda</button>' +
+      '</div>'
+    : '<div class="yv-dc-pinrow">' +
+        '<input id="domiPinConfirmInput" class="yv-dc-pin" type="text" inputmode="numeric" maxlength="4" value="' + esc(ctx.prevPin) + '" placeholder="PIN cliente (4)" autocomplete="off" />' +
+        '<button class="yv-dc-ok" type="button" onclick="domiSetStage(\'' + esc(o.orderId) + '\', \'Entregado\')">Confirmar entrega</button>' +
+      '</div>';
+
+  return '<div class="yv-dc">' +
+    '<div class="yv-dc-head">' +
+      '<div><div class="yv-dc-id">Pedir en tienda: ' + esc(o.orderId) + '</div><div class="yv-dc-dest">' + esc(o.neighborhood || "Sin dirección") + '</div></div>' +
+      '<span class="yv-dc-pill">' + (pickedUp ? "Despacho: " + elapsedMin + " min" : "En espera de tienda") + '</span>' +
+    '</div>' +
+    '<div class="yv-dc-meta">' +
+      '<div><span>Cliente</span><strong>' + esc(clientName) + '</strong></div>' +
+      '<div><span>Tienda origen</span><strong>' + esc(o.storeName || o.storeId) + '</strong></div>' +
+    '</div>' +
+    '<div class="yv-dc-kpis">' +
+      '<div class="yv-dc-kpi"><small>' + (ctx.isLlave ? "Pago Llave" : "Cobrar puerta") + '</small><strong>' + (ctx.isLlave ? "$0" : cop(ctx.doorCash)) + '</strong></div>' +
+      '<div class="yv-dc-kpi hi"><small>Tu ganancia neta</small><strong>' + cop(ctx.pay.net + ctx.pay.tip) + '</strong></div>' +
+      '<div class="yv-dc-kpi"><small>Valor pedido</small><strong>' + cop(o.orderTotal) + '</strong></div>' +
+    '</div>' +
+    waBtn +
+    '<div class="yv-dc-road">' +
+      '<div class="yv-dc-road-fill" style="width:' + bikePct + '%"></div>' +
+      '<span class="yv-dc-bike" style="left:' + bikePct + '%;' + (pickedUp ? '' : 'animation:none;') + '">' + bikeSvg + '</span>' +
+    '</div>' +
+    actionRow +
+  '</div>';
+};

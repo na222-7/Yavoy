@@ -1181,8 +1181,9 @@ app.get('/api/domicilios', (req, res) => {
     for (const d of (shift.deliveries || [])) {
       // Ocultar en TODOS los roles operativos los pedidos cancelados/eliminados desde /administrador
       if (d.cancelled || d.dispatchStatus === 'cancelled') continue;
+      const { deliveryPin: _hiddenPin, ...safeDelivery } = d;
       list.push({
-        ...d,
+        ...safeDelivery,
         storeId: shift.storeId,
         storeName: store.name || shift.storeId || 'Tienda Yavoy',
         serverTime: getColombiaTimeStr(),
@@ -1643,7 +1644,6 @@ DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efe
         }
         if (parsed.paymentMethod === 'Llave' || parsed.paymentMethod === 'Efectivo') session.draft.paymentMethod = parsed.paymentMethod;
         if (parsed.paymentNotes) session.draft.paymentNotes = String(parsed.paymentNotes).trim();
-        console.log('[BOT-JSON]', JSON.stringify({ items: session.draft.items, address: session.draft.address, pay: session.draft.paymentMethod, ready: parsed.readyToConfirm }));
         if (session.draft.items && session.draft.address && session.draft.paymentMethod) {
           session.step = 'confirm';
         }
@@ -1916,7 +1916,6 @@ async function handleClientConversation(chatId, text, tgUser) {
     if (aiCtx) return aiCtx;
   }
   const isConfirmWord = /^(confirmar|confirmo|confirmado|acepto|acept[oó]|aceptar|si|s[ií]|dale|listo|ok|okay|vale|perfecto|de una|hagale|h[aá]gale|claro|correcto|exacto|enviar|env[ií]alo|m[aá]ndalo|procede|todo bien|est[aá] bien)\b/.test(lower);
-  console.log('[BOT-STEP]', { step: session.step, isConfirmWord, lower });
   const hasAllDraft = Boolean(session.draft?.items && session.draft?.address && session.draft?.paymentMethod);
   if (hasAllDraft && isConfirmWord && session.step !== 'awaiting_receipt') session.step = 'confirm';
   if (session.step === 'confirm' && isConfirmWord) {
@@ -2371,10 +2370,19 @@ app.post('/api/orders/assign', (req, res) => {
           changes.push('Asignado a ' + courierName);
         }
         if (courierId !== undefined) found.courierId = courierId;
-        if (actorRole === 'domiciliario' && String(status || '').toLowerCase() === 'entregado' && found.deliveryPin) {
+        if (found.cancelled || found.pinVerifiedAtMs) {
+          return res.status(409).json({ ok: false, error: 'Este pedido ya está cerrado.' });
+        }
+        if (String(status || '').toLowerCase() === 'entregado' && found.deliveryPin) {
+          if (Number(found.pinAttempts || 0) >= 5) {
+            return res.status(429).json({ ok: false, error: 'Demasiados intentos de PIN. Contacta a Gerencia.' });
+          }
           if (String(deliveryPin || '').replace(/\D/g, '') !== String(found.deliveryPin).trim()) {
+            found.pinAttempts = Number(found.pinAttempts || 0) + 1;
+            saveDb(db);
             return res.status(400).json({ ok: false, error: 'PIN incorrecto. Pídele el código de 4 dígitos al cliente.' });
           }
+          found.pinAttempts = 0;
           const cc = String(courierId || found.courierId || '').replace(/\D/g, '');
           const cObj = (db.couriers || []).find(c => String(c.cedula) === cc || String(c.name || '').toLowerCase() === String(found.courierName || '').toLowerCase());
           found.pinVerifiedAtMs = Date.now();

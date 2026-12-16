@@ -318,3 +318,103 @@
     if (dBox) pullMessages(k, dBox);
   }, 2500);
 })();
+
+
+(function () {
+  if (window.__yvMultiCardChat) return;
+  window.__yvMultiCardChat = true;
+
+  function normKey(raw) {
+    const s = String(raw || "").trim().toUpperCase().replace(/^#/, "");
+    const m = s.match(/^YV-[A-Z0-9]+-([A-Z0-9]{3,6})$/);
+    return (m ? m[1] : s).replace(/[^A-Z0-9_-]/g, "").slice(0, 32);
+  }
+
+  function esc(t) {
+    return String(t || "").replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+
+  function extractCardKey(card) {
+    const txt = (card && (card.innerText || card.textContent)) || "";
+    const m = txt.match(/\bYV-[A-Z0-9]+-([A-Z0-9]{3,6})\b/i)
+      || txt.match(/#([A-Z0-9]{4,6})\b/i)
+      || txt.match(/\bPIN[:\s]+(\d{4})\b/i);
+    return m ? normKey(m[1]) : "";
+  }
+
+  async function refreshBox(key, msgBox) {
+    if (!key || !msgBox) return;
+    try {
+      const r = await fetch("/api/order-chat/" + encodeURIComponent(key));
+      if (!r.ok) return;
+      const data = await r.json();
+      const msgs = Array.isArray(data.messages) ? data.messages : [];
+      msgBox.innerHTML = msgs.length
+        ? msgs.map((m) =>
+            '<div style="padding:3px 0;border-bottom:1px solid #f1f5f9;"><strong>' +
+              esc(m.from) + ':</strong> ' + esc(m.text) +
+              (m.time ? ' <span style="color:#94a3b8;font-size:10px;">' + esc(m.time) + '</span>' : '') +
+            '</div>'
+          ).join("")
+        : '<div style="color:#64748b;">Aún no hay mensajes.</div>';
+      msgBox.scrollTop = msgBox.scrollHeight;
+    } catch (_) {}
+  }
+
+  function scanCourierCards() {
+    const legacy = document.getElementById("yvDomiChatBox");
+    if (legacy) legacy.remove();
+
+    const buttons = Array.from(document.querySelectorAll("button")).filter((b) =>
+      /confirmar entrega/i.test(b.textContent || "")
+    );
+
+    buttons.forEach((btn, idx) => {
+      const card = btn.closest("section,article") || btn.parentElement?.parentElement || btn.parentElement;
+      if (!card) return;
+      const key = extractCardKey(card) || ("ORD" + (idx + 1));
+      let wrap = card.querySelector("[data-order-key]");
+
+      if (!wrap) {
+        wrap = document.createElement("div");
+        wrap.className = "yv-card-chat";
+        wrap.dataset.orderKey = key;
+        wrap.style.cssText = "margin-top:10px;padding:10px;border-radius:12px;border:1px solid #cbd5e1;background:#f8fafc;";
+        wrap.innerHTML =
+          '<div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:6px;">Chat pedido #' + esc(key) + '</div>' +
+          '<div class="yv-card-msgs" style="max-height:110px;overflow-y:auto;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;font-size:12px;"></div>' +
+          '<div style="display:flex;gap:6px;margin-top:6px;">' +
+            '<input class="yv-card-input" type="text" placeholder="Responder al cliente..." style="flex:1;padding:7px 9px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;" />' +
+            '<button class="yv-card-send" type="button" style="padding:7px 12px;border:0;border-radius:8px;background:#0f172a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Enviar</button>' +
+          '</div>';
+        card.appendChild(wrap);
+
+        const sendBtn = wrap.querySelector(".yv-card-send");
+        const inp = wrap.querySelector(".yv-card-input");
+        const msgBox = wrap.querySelector(".yv-card-msgs");
+        sendBtn.onclick = async () => {
+          const k = wrap.dataset.orderKey;
+          const t = (inp.value || "").trim();
+          if (!k || !t) return;
+          inp.value = "";
+          try {
+            await fetch("/api/order-chat/" + encodeURIComponent(k), {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ from: "Domiciliario", text: t })
+            });
+            await refreshBox(k, msgBox);
+          } catch (_) {}
+        };
+      } else if (wrap.dataset.orderKey !== key) {
+        wrap.dataset.orderKey = key;
+      }
+
+      refreshBox(wrap.dataset.orderKey, wrap.querySelector(".yv-card-msgs"));
+    });
+  }
+
+  setInterval(scanCourierCards, 2500);
+})();

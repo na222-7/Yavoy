@@ -404,45 +404,79 @@
 
 
 (function () {
-  if (window.__yvAdminRealPresenceV1) return;
-  window.__yvAdminRealPresenceV1 = true;
+  if (window.__yvAdminRealPresenceV2) return;
+  window.__yvAdminRealPresenceV2 = true;
 
-  async function updateFleetPresence() {
-    const fleetBox = Array.from(document.querySelectorAll("div, section, article")).find((el) => {
+  const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let lastRowsHtml = "";
+  let lastTurnText = "Fuera de turno";
+
+  function findFleetBox() {
+    return Array.from(document.querySelectorAll("div, section, article")).find((el) => {
       if (el.children.length < 2 || el.children.length > 5) return false;
       return (el.firstElementChild?.textContent || "").trim().toLowerCase().includes("estado de flota");
-    });
-    if (!fleetBox) return;
+    }) || null;
+  }
 
+  function paintDom(fleetBox) {
+    if (!fleetBox || !lastRowsHtml) return;
+    const headBadge = fleetBox.firstElementChild?.querySelector("span:last-child, div:last-child, button:last-child");
+    if (headBadge && headBadge.textContent !== lastTurnText) {
+      headBadge.textContent = lastTurnText;
+    }
+    const listWrap = fleetBox.children[1];
+    if (listWrap && listWrap.innerHTML !== lastRowsHtml) {
+      listWrap.innerHTML = lastRowsHtml;
+    }
+    if (!fleetBox.dataset.yvGuard) {
+      fleetBox.dataset.yvGuard = "1";
+      new MutationObserver(() => {
+        if (/Andr[eé]s R.|Juan P.|Mateo G.|Carlos M./i.test(fleetBox.textContent || "")) {
+          paintDom(fleetBox);
+        }
+      }).observe(fleetBox, { childList: true, subtree: true });
+    }
+  }
+
+  async function updateFleetPresence() {
+    const fleetBox = findFleetBox();
+    if (!fleetBox) return;
     try {
       const [presRes, domRes] = await Promise.all([
         fetch("/api/domi/presence", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
         fetch("/api/domicilios", { cache: "no-store" }).then((r) => r.json()).catch(() => [])
       ]);
-      const couriers = Array.isArray(presRes.couriers) ? presRes.couriers : [];
-      const jackson = couriers.find((c) => String(c.name || "").toLowerCase().includes("jackson"));
-      const isOnline = Boolean(jackson && jackson.online === true);
-
+      const couriers = (Array.isArray(presRes.couriers) ? presRes.couriers : []).filter(
+        (c) => !/Andr[eé]s R.|Juan P.|Mateo G.|Carlos M./i.test(String(c.name || ""))
+      );
       const open = (Array.isArray(domRes) ? domRes : []).filter((d) => {
         if (d.cancelled) return false;
         const st = String(d.dispatchStatus || "").toLowerCase();
         return st !== "cancelled" && !st.includes("entregado");
       });
-      const inRoute = open.some((d) => String(d.courierName || "").toLowerCase().includes("jackson"));
 
-      const leaves = Array.from(fleetBox.querySelectorAll("span, div, p, button")).filter(
-        (el) => el.children.length === 0
-      );
-      leaves.forEach((el) => {
-        const t = (el.textContent || "").trim();
-        if (/^(en turno|fuera de turno)$/i.test(t)) {
-          el.textContent = isOnline ? "En turno" : "Fuera de turno";
-        } else if (/en l[ií]nea|desconectado/i.test(t) && t.includes("Moto")) {
-          el.textContent = t.replace(/^(En l[ií]nea|Desconectado)/i, isOnline ? "En línea" : "Desconectado");
-        } else if (/^(libre|en ruta|ocupado|off)$/i.test(t)) {
-          el.textContent = inRoute ? "En ruta" : (isOnline ? "Libre" : "OFF");
-        }
-      });
+      const anyOnline = couriers.some((c) => c.online === true);
+      lastTurnText = anyOnline ? "En turno" : "Fuera de turno";
+
+      if (!couriers.length) {
+        lastRowsHtml = '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Sin domiciliarios registrados.</div>';
+      } else {
+        lastRowsHtml = couriers.map((c) => {
+          const isOnline = c.online === true;
+          const inRoute = open.some((d) =>
+            String(d.courierName || "").toLowerCase() === String(c.name || "").toLowerCase()
+          );
+          const pill = inRoute ? "En ruta" : (isOnline ? "Libre" : "OFF");
+          const pillBg = inRoute ? "#fef3c7;color:#92400e" : (isOnline ? "#dcfce7;color:#166534" : "#f1f5f9;color:#334155");
+          const sub = inRoute ? "En ruta activa" : (isOnline ? "En línea" : "Desconectado");
+          return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(148,163,184,.16);">' +
+            '<div><div style="font-weight:700;font-size:13px;color:#f8fafc;">' + esc(c.name) + '</div>' +
+            '<div style="font-size:11.5px;color:#94a3b8;">' + sub + '</div></div>' +
+            '<span style="padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;background:' + pillBg + ';">' + pill + '</span>' +
+          '</div>';
+        }).join("");
+      }
+      paintDom(fleetBox);
     } catch (_) {}
   }
 

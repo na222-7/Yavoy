@@ -415,7 +415,7 @@
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.ok) {
-      currentOnline = data.courier?.online === true;
+      currentOnline = (typeof data.courier?.online === "boolean" && !inRoute) ? data.courier.online : Boolean(online); localStorage.setItem("yv_domi_manual_online", String(currentOnline));
       window.__yvDomiOnline = currentOnline;
       paintBar();
       if (typeof showToast === "function") {

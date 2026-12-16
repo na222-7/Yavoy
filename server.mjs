@@ -224,6 +224,55 @@ const db = loadDb();
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+app.get('/api/domi/presence', (req, res) => {
+  const list = (Array.isArray(db.couriers) ? db.couriers : []).map((c) => ({
+    cedula: String(c.cedula || ''),
+    name: String(c.name || ''),
+    plate: String(c.plate || ''),
+    online: c.online === true,
+    lastSeenAt: c.lastSeenAt || null
+  }));
+  res.json({ ok: true, couriers: list });
+});
+
+app.post('/api/domi/presence', (req, res) => {
+  const cc = String(req.body?.cedula || '').replace(/\D/g, '');
+  const rawName = String(req.body?.name || '').trim();
+  const firstWord = rawName.toLowerCase().split(/\s+/)[0] || '';
+  const online = req.body?.online === true;
+  db.couriers = Array.isArray(db.couriers) ? db.couriers : [];
+
+  let matched = db.couriers.filter((x) => {
+    const xCc = String(x.cedula || '').replace(/\D/g, '');
+    const xName = String(x.name || '').trim().toLowerCase();
+    return (cc && xCc && xCc === cc) ||
+           (firstWord && (xName === firstWord || xName.includes(firstWord) || rawName.toLowerCase().includes(xName)));
+  });
+
+  if (!matched.length) {
+    const created = {
+      cedula: cc || '0',
+      name: rawName || 'jackson',
+      online,
+      lastSeenAt: new Date().toISOString()
+    };
+    db.couriers.push(created);
+    matched = [created];
+  } else {
+    matched.forEach((x) => {
+      x.online = online;
+      x.lastSeenAt = new Date().toISOString();
+    });
+  }
+  saveDb(db);
+  const c = matched[0];
+  res.json({
+    ok: true,
+    courier: { cedula: String(c.cedula || ''), name: String(c.name || ''), online: c.online === true, lastSeenAt: c.lastSeenAt }
+  });
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.static(__dirname));
 
@@ -2523,44 +2572,6 @@ app.post("/api/chat/:channelId", (req, res) => {
     res.status(500).json({ ok: false, error: err.message });
   }
 });
-
-app.get('/api/domi/presence', (req, res) => {
-  const list = (Array.isArray(db.couriers) ? db.couriers : []).map((c) => ({
-    cedula: String(c.cedula || ''),
-    name: String(c.name || ''),
-    plate: String(c.plate || ''),
-    online: c.online === true,
-    lastSeenAt: c.lastSeenAt || null
-  }));
-  res.json({ ok: true, couriers: list });
-});
-
-app.post('/api/domi/presence', (req, res) => {
-  const cc = String(req.body?.cedula || '').replace(/\D/g, '');
-  const name = String(req.body?.name || '').trim().toLowerCase();
-  const online = req.body?.online === true;
-  db.couriers = Array.isArray(db.couriers) ? db.couriers : [];
-
-  let c = db.couriers.find(
-    (x) => (cc && String(x.cedula || '').replace(/\D/g, '') === cc) ||
-           (name && String(x.name || '').trim().toLowerCase() === name)
-  );
-  if (!c) {
-    c = {
-      cedula: cc || '0',
-      name: String(req.body?.name || 'Domiciliario').trim(),
-      online,
-      lastSeenAt: new Date().toISOString()
-    };
-    db.couriers.push(c);
-  } else {
-    c.online = online;
-    c.lastSeenAt = new Date().toISOString();
-  }
-  saveDb(db);
-  res.json({ ok: true, courier: { cedula: c.cedula, name: c.name, online: c.online, lastSeenAt: c.lastSeenAt } });
-});
-
 app.listen(PORT, '0.0.0.0', () => {
   saveDb(db);
   initMongoSync();

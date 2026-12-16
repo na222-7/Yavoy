@@ -121,6 +121,7 @@
       const data = await fetch("/api/domi/presence", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
       const cc = getCc();
       const myName = getName().toLowerCase();
+      const firstW = id.name.toLowerCase().split(/\s+/)[0] || "";
       const me = (data.couriers || []).find(
         (c) => (cc && String(c.cedula).replace(/\D/g, "") === cc) ||
                (myName && String(c.name || "").toLowerCase() === myName)
@@ -343,13 +344,14 @@
     const ccMatch = txt.match(/CC:\s*([0-9.\-]+)/i);
     const cedula = ccMatch ? ccMatch[1].replace(/\D/g, "") : "";
     const nameEl = wrap ? wrap.querySelector("h2, h3, strong") : null;
-    const name = (nameEl && !/panel domiciliario/i.test(nameEl.textContent || ""))
+    const name = (nameEl && !/panel domiciliario|entregas hoy/i.test(nameEl.textContent || ""))
       ? (nameEl.textContent || "").trim()
       : "jackson";
     return { cedula, name };
   }
 
   function paintBar() {
+    document.getElementById("domiPresenceToggleBtn")?.remove();
     const bar = document.getElementById("yvDomiPresenceBar");
     if (!bar) return;
     const onBtn = bar.querySelector("#yvDomiGoOnlineBtn");
@@ -423,7 +425,7 @@
       const id = readDomiIdentity();
       const me = (data.couriers || []).find(
         (c) => (id.cedula && String(c.cedula || "").replace(/\D/g, "") === id.cedula) ||
-               String(c.name || "").toLowerCase() === id.name.toLowerCase()
+               (firstW && String(c.name || "").toLowerCase().includes(firstW))
       );
       if (me) currentOnline = me.online === true;
     } catch (_) {}

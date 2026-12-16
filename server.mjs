@@ -1298,7 +1298,7 @@ function saveConfirmedOrderToSystem(session, tgUser, chatId = null) {
     : session.draft.paymentMethod;
 
   const delivery = {
-    orderId: session.draft.provisionalCode,
+    orderId: session.draft.provisionalCode || ('YVY-' + Math.floor(100000 + Math.random() * 900000)),
     assignedAt: getColombiaTimeStr(), createdAtMs: Date.now(), telegramChatId: chatId,
     neighborhood: session.draft.address || 'Barrio por confirmar',
     courierName: 'Por asignar',
@@ -1311,6 +1311,8 @@ function saveConfirmedOrderToSystem(session, tgUser, chatId = null) {
     courierId: null,
     orderTotal: Number(session.draft.subtotal || 0),
     deliveryFee: Number(session.draft.deliveryFee || 0),
+    amount: Number(session.draft.subtotal || 0) + Number(session.draft.deliveryFee || 0),
+    totalAmount: Number(session.draft.subtotal || 0) + Number(session.draft.deliveryFee || 0),
     rainFee: Number(session.draft.rainFee || 0),
     nightFee: Number(session.draft.nightFee || 0),
     auditLog: [],

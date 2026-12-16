@@ -362,7 +362,7 @@ app.get('/api/admin/clients', (req, res) => {
   res.json({ ok: true, total: list.length, clients: list });
 });
 
-app.post(['/api/cliente/recover', '/api/auth/recover', '/api/auth/reset-password'], (req, res, next) => {
+app.post(['/api/cliente/recover', '/api/cliente/reset-password', '/api/auth/recover', '/api/auth/reset-password'], (req, res, next) => {
   const b = req.body || {};
   const email = String(b.email || '').trim().toLowerCase();
   const otp = String(b.otp || b.code || '').trim();
@@ -380,6 +380,7 @@ app.post(['/api/cliente/recover', '/api/auth/recover', '/api/auth/reset-password
     return res.status(400).json({ ok: false, error: 'La nueva contraseña debe tener al menos 4 caracteres.' });
   }
   cli.password = hashPassword(newPass);
+  if (typeof hashSecret === 'function') cli.passHash = hashSecret(newPass);
   cli.passwordUpdatedAt = new Date().toISOString();
   saveDb(db);
   return res.json({ ok: true, message: 'Contraseña actualizada correctamente.' });

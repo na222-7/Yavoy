@@ -86,6 +86,7 @@ window.renderYavoyStageBar = function (statusText) {
         bearing: -15,
         antialias: true
       });
+      liveMap.on("styleimagemissing", (e) => { if (!liveMap.hasImage(e.id)) liveMap.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) }); });
       liveMap.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
       new maplibregl.Marker({ color: "#00A859" })
         .setLngLat(DOSQUEBRADAS_POS)

@@ -29,15 +29,23 @@
     return 20;
   }
 
-  window.domiConfirmPickup = async function (orderId) {
-    const inp = document.getElementById("domiPinConfirmInput");
-    const typed = String(inp?.value || "").trim().toLowerCase();
+  window.domiConfirmPickup = async function (orderId, btnEl) {
+    const scope = btnEl && btnEl.closest ? (btnEl.closest(".yv-dc") || document) : document;
+    const inp = scope.querySelector("#domiPinConfirmInput") || document.getElementById("domiPinConfirmInput");
+    const raw = String(inp?.value || "").trim();
+    const digits = raw.replace(/\D/g, "");
+    if (digits.length === 4 && /^[0-9\s-]+$/.test(raw)) {
+      if (inp) inp.value = digits;
+      await window.domiSetStage(orderId, "Entregado", btnEl);
+      return;
+    }
+    const typed = raw.toLowerCase();
     const expected = String(orderId || "").trim().toLowerCase();
     if (typed && typed !== expected && !expected.endsWith(typed)) {
-      return notify("El código no coincide con el pedido " + orderId + ".");
+      return notify("Ingresa el PIN de 4 dígitos del cliente o el código del pedido " + orderId + ".");
     }
     if (inp) inp.value = "";
-    await window.domiSetStage(orderId, "En ruta");
+    await window.domiSetStage(orderId, "En ruta", btnEl);
   };
 
   window.domiSetStage = async function (orderId, status, btnEl) {

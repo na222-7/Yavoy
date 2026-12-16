@@ -2373,8 +2373,8 @@ app.post('/api/orders/assign', (req, res) => {
           }
           const cc = String(courierId || found.courierId || '').replace(/\D/g, '');
           const cObj = (db.couriers || []).find(c => String(c.cedula) === cc || String(c.name || '').toLowerCase() === String(found.courierName || '').toLowerCase());
+          found.pinVerifiedAtMs = Date.now();
           if (cObj && String(found.dispatchStatus || '').toLowerCase() !== 'entregado') {
-            found.pinVerifiedAtMs = Date.now();
             cObj.deliveredToday = Number(cObj.deliveredToday || 0) + 1;
             cObj.earnedToday = Number(cObj.earnedToday || 0) + Number(found.deliveryFee || 0);
           }

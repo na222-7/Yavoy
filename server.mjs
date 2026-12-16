@@ -2283,7 +2283,7 @@ app.post('/api/orders/assign', (req, res) => {
     const nowStr = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
 
     for (const shift of Object.values(db.shifts || {})) {
-      const found = (shift.deliveries || []).find(d => String(d.orderId || d.id) === String(orderId));
+      const found = (shift.deliveries || []).find(d => String(d.orderId || d.id || '').replace(/^#/, '').trim().toUpperCase() === String(orderId || '').replace(/^#/, '').trim().toUpperCase());
       if (found) {
         if (!Array.isArray(found.auditLog)) found.auditLog = [];
         const changes = [];
@@ -3043,7 +3043,7 @@ app.post('/api/orders/incident', async (req, res) => {
 
   let target = null;
   for (const shift of Object.values(db.shifts || {})) {
-    const found = (shift.deliveries || []).find((d) => String(d.orderId || d.id) === orderId);
+    const found = (shift.deliveries || []).find((d) => String(d.orderId || d.id || '').replace(/^#/, '').trim().toUpperCase() === String(orderId || '').replace(/^#/, '').trim().toUpperCase());
     if (found) { target = found; break; }
   }
   if (!target) {
@@ -3262,15 +3262,31 @@ function resolveCanonicalOrderChatKey(rawKey, rawPin) {
   return 'GENERAL';
 }
 
+function __yvUnifiedChatKey(rawKey, rawPin) {
+  const cleanK = String(rawKey || '').replace(/^#/, '').trim().toUpperCase();
+  const cleanP = String(rawPin || '').replace(/\D/g, '');
+  for (const shift of Object.values(db.shifts || {})) {
+    for (const d of (shift.deliveries || [])) {
+      const oid = String(d.orderId || d.id || '').replace(/^#/, '').trim().toUpperCase();
+      const dpin = String(d.deliveryPin || '').replace(/\D/g, '');
+      if ((cleanK && oid && oid === cleanK) || (cleanP.length === 4 && dpin && dpin === cleanP)) {
+        return oid || ('PIN-' + dpin);
+      }
+    }
+  }
+  const base = resolveCanonicalOrderChatKey(cleanK || rawKey, cleanP || rawPin);
+  return String(base || cleanK).replace(/^#/, '').trim().toUpperCase();
+}
+
 app.get('/api/order-chat/:orderKey', (req, res) => {
-  const key = resolveCanonicalOrderChatKey(req.params.orderKey, req.query?.pin);
+  const key = __yvUnifiedChatKey(req.params.orderKey, req.query?.pin);
   db.orderChats = db.orderChats || {};
   const list = Array.isArray(db.orderChats[key]) ? db.orderChats[key] : [];
   res.json({ ok: true, key, count: list.length, messages: list });
 });
 
 app.post('/api/order-chat/:orderKey', (req, res) => {
-  const key = resolveCanonicalOrderChatKey(req.params.orderKey, req.body?.pin || req.query?.pin);
+  const key = __yvUnifiedChatKey(req.params.orderKey, req.body?.pin || req.query?.pin);
   const text = String(req.body?.text || '').trim().slice(0, 400);
   const fromRaw = String(req.body?.from || 'Cliente').trim();
   const from = /domi|repartidor|courier/i.test(fromRaw) ? 'Domiciliario' : 'Cliente';

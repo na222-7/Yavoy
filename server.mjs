@@ -1427,28 +1427,28 @@ function loadRolesState() {
   try {
     const rPath = path.join(__dirname, 'estado_roles.json');
     if (fs.existsSync(rPath)) return JSON.parse(fs.readFileSync(rPath, 'utf8'));
-  } catch (_) {}
+  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
   return { rolPorChat: [], perfilesAcceso: [], pinesActivos: [], solicitudesPendientes: [], contadorSolicitudes: 1, historialCambios: [] };
 }
 
 function saveRolesState(state) {
   try {
     fs.writeFileSync(path.join(__dirname, 'estado_roles.json'), JSON.stringify(state, null, 2), 'utf8');
-  } catch (_) {}
+  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
 }
 
 function loadRawMenu() {
   try {
     const mPath = path.join(__dirname, 'menu_rapido.json');
     if (fs.existsSync(mPath)) return JSON.parse(fs.readFileSync(mPath, 'utf8'));
-  } catch (_) {}
+  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
   return { productos: [] };
 }
 
 function saveRawMenu(menuObj) {
   try {
     fs.writeFileSync(path.join(__dirname, 'menu_rapido.json'), JSON.stringify(menuObj, null, 2), 'utf8');
-  } catch (_) {}
+  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
 }
 
 async function sendTelegramKeyboard(chatId, text, inlineKeyboard) {
@@ -1466,7 +1466,7 @@ async function sendTelegramKeyboard(chatId, text, inlineKeyboard) {
       })
     });
     if (r.ok) return;
-  } catch (_) {}
+  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
 
   await fetch(apiUrl, {
     method: 'POST',
@@ -1623,8 +1623,9 @@ Al final agrega SIEMPRE en una última línea oculta:
 DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efectivo|","paymentNotes":"...","readyToConfirm":false}`;
 
   const applyParsedJson = async (rawReply) => {
-    const match = rawReply.match(/DATA_JSON:\s*(\{.*\})/s);
-    let cleanText = rawReply.replace(/DATA_JSON:\s*\{.*\}/s, '').trim();
+    const cleanedRaw = String(rawReply || '').replace(/```json|```/gi, '');
+    const match = cleanedRaw.match(/DATA_JSON:\s*(\{[\s\S]*?\})(?:\s*$|\n)/);
+    let cleanText = cleanedRaw.replace(/DATA_JSON:\s*\{[\s\S]*?\}(?:\s*$|\n)/, '').trim();
     if (match) {
       try {
         const parsed = JSON.parse(match[1]);
@@ -1632,12 +1633,22 @@ DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efe
         if (Number(parsed.subtotal) > 0) session.draft.subtotal = Number(parsed.subtotal);
         if (parsed.address && parsed.address !== 'Pendiente') {
           session.draft.address = String(parsed.address).trim();
-          const _q2 = await calculateFairDeliveryQuote({ store: db.stores?.['tienda-ferre'] || {}, neighborhood: session.draft.address }); session.draft.deliveryFee = _q2.deliveryFee; session.draft.rainFee = _q2.rainFee; session.draft.rainPoint = _q2.rainPoint; session.draft.nightFee = _q2.nightFee;
+          const _q2 = await calculateFairDeliveryQuote({ store: db.stores?.['tienda-ferre'] || {}, neighborhood: session.draft.address });
+          session.draft.deliveryFee = _q2.deliveryFee;
+          session.draft.rainFee = _q2.rainFee;
+          session.draft.rainPoint = _q2.rainPoint;
+          session.draft.nightFee = _q2.nightFee;
         }
         if (parsed.paymentMethod === 'Llave' || parsed.paymentMethod === 'Efectivo') session.draft.paymentMethod = parsed.paymentMethod;
         if (parsed.paymentNotes) session.draft.paymentNotes = String(parsed.paymentNotes).trim();
-        if (parsed.readyToConfirm && session.draft.items && session.draft.address && session.draft.paymentMethod) session.step = 'confirm';
-      } catch (_) {}
+        if (parsed.readyToConfirm && session.draft.items && session.draft.address && session.draft.paymentMethod) {
+          session.step = 'confirm';
+        }
+      } catch (err) {
+        console.error('Error parseando DATA_JSON del bot:', err?.message || err, match[1]);
+      }
+    } else {
+      console.warn('Gemini respondió sin bloque DATA_JSON válido');
     }
     if (cleanText) session.history.push({ role: 'Asesor', text: cleanText });
     return cleanText || null;
@@ -1647,12 +1658,12 @@ DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efe
     for (const modelName of [...new Set(modelos)]) {
       try {
         const resp = await yavoyAi.models.generateContent({ model: modelName, contents: `${systemPrompt}\n\nResponde al cliente:` });
-        const out = applyParsedJson(resp?.text || '');
+        const out = await applyParsedJson(resp?.text || '');
         if (out) return out;
       } catch (err) { console.error('Error modelo Gemini', modelName, err?.message || err); }
     }
   }
-}
+  }
 
 // === BRIDGE WEB /ADMINISTRADOR <-> TELEGRAM ===
 async function showFlotaPanel(chatId) {
@@ -1709,7 +1720,7 @@ async function handleAdminWebBridge(chatId, text) {
   const _shield = checkAbuseShield(db, _shieldKey, clean);
   if (_shield.changed && typeof saveDb === 'function') saveDb(db);
   if (_shield.blocked) return _shield.reply;
-  const _smartReply = handleSmartBotTurn(session, clean);
+  const _smartReply = (typeof session !== 'undefined' && session) ? handleSmartBotTurn(session, clean) : null;
   if (_smartReply) return _smartReply;
   if (['/chats', 'chats', '/chat', 'chat', '/abrirchat', 'abrir chat', '/notificaciones', 'notificaciones'].includes(lower)) {
     await showChatsInbox(chatId);
@@ -1977,9 +1988,9 @@ async function startTelegramPolling() {
         ]
       })
     });
-  } catch (_) {}
+  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
   if (!TELEGRAM_BOT_TOKEN) return;
-  try { await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/deleteWebhook?drop_pending_updates=false`); } catch (_) {}
+  try { await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/deleteWebhook?drop_pending_updates=false`); } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
 
   while (true) {
     try {
@@ -2601,7 +2612,7 @@ app.get("/api/chat/all-channels", (req, res) => {
           const slug = String(st.nombre || st.name || st.storeId || st.id || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
           add(slug, st.nombre || st.name || slug, "tienda", "Comercio Aliado");
         }
-      } catch (_) {}
+      } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
     }
 
     // Domiciliarios (ingles y espanol)
@@ -2887,7 +2898,7 @@ app.post("/api/chat/:channelId", (req, res) => {
     };
     db.chats[ch].push(msg);
     if (typeof saveDb === "function") {
-      try { saveDb(db); } catch (_) {}
+      try { saveDb(db); } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
     }
     return res.json({ ok: true, message: msg, messages: db.chats[ch] });
   } catch (err) {
@@ -2981,7 +2992,7 @@ app.get('/api/admin/liquidacion.pdf', (req, res) => {
   if (fs.existsSync(mascotPath)) {
     try {
       doc.image(mascotPath, 34, 12, { height: 74 });
-    } catch (_) {}
+    } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
   }
 
   doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(15)
@@ -3152,7 +3163,7 @@ function writePersistentMenuList(list) {
   try {
     const file = path.join(__dirname, 'menu_rapido.json');
     fs.writeFileSync(file, JSON.stringify(clean, null, 2), 'utf8');
-  } catch (_) {}
+  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
 }
 
 app.get('/api/menu', (req, res) => {
@@ -3314,7 +3325,7 @@ function resolveCanonicalOrderChatKey(rawKey, rawPin) {
         }
       }
     }
-  } catch (_) {}
+  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
   if (k) return k;
   if (pin) return 'PIN-' + pin;
   return 'GENERAL';
@@ -3368,7 +3379,7 @@ function cleanupFinishedOrderChats() {
         if (dPin) statusByKey.set('PIN-' + dPin, isClosed);
       }
     }
-  } catch (_) {}
+  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
 
   let removed = 0;
   for (const [key, list] of Object.entries(db.orderChats)) {
@@ -3388,8 +3399,8 @@ function cleanupFinishedOrderChats() {
   return removed;
 }
 
-setTimeout(() => { try { cleanupFinishedOrderChats(); } catch (_) {} }, 15000);
-setInterval(() => { try { cleanupFinishedOrderChats(); } catch (_) {} }, 30 * 60 * 1000);
+setTimeout(() => { try { cleanupFinishedOrderChats(); } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); } }, 15000);
+setInterval(() => { try { cleanupFinishedOrderChats(); } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); } }, 30 * 60 * 1000);
 
 // === PURGA AUTOMATICA DE PEDIDOS PEGADOS O DUPLICADOS ===
 function purgeStuckDeliveries() {
@@ -3411,10 +3422,10 @@ function purgeStuckDeliveries() {
   if (removed > 0 && typeof saveDb === 'function') saveDb(db);
   return removed;
 }
-setTimeout(() => { try { purgeStuckDeliveries(); } catch (_) {} }, 5000);
+setTimeout(() => { try { purgeStuckDeliveries(); } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); } }, 5000);
 
 app.get('/api/couriers', (req, res) => { res.json({ ok: true, couriers: Array.isArray(db.couriers) ? db.couriers : [] }); });
 
 const __yvPurgeDeliveredHistory = true;
 function purgeDeliveredAndLegacy() { if (!db || !db.shifts) return 0; const rx = /ko6n|ia5u|9756|laguitos\s*dosquebrdas/i; let r = 0; for (const sh of Object.values(db.shifts)) { if (!Array.isArray(sh.deliveries)) continue; const before = sh.deliveries.length; sh.deliveries = sh.deliveries.filter(d => { const st = String((d && (d.dispatchStatus || d.status)) || '').toLowerCase(); return !rx.test(JSON.stringify(d || '')) && !['done', 'entregado', 'completado', 'cancelled'].includes(st); }); r += before - sh.deliveries.length; } if (r > 0 && typeof saveDb === 'function') saveDb(db); return r; }
-setTimeout(() => { try { purgeDeliveredAndLegacy(); } catch (_) {} }, 3000);
+setTimeout(() => { try { purgeDeliveredAndLegacy(); } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); } }, 3000);

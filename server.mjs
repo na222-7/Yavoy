@@ -2245,7 +2245,7 @@ app.post('/api/orders/assign', (req, res) => {
         }
         if (courierId !== undefined) found.courierId = courierId;
         if (actorRole === 'domiciliario' && String(status || '').toLowerCase() === 'entregado' && found.deliveryPin) {
-          if (String(deliveryPin || '').trim() !== String(found.deliveryPin).trim()) {
+          if (String(deliveryPin || '').replace(/\D/g, '') !== String(found.deliveryPin).trim()) {
             return res.status(400).json({ ok: false, error: 'PIN incorrecto. Pídele el código de 4 dígitos al cliente.' });
           }
           const cc = String(courierId || found.courierId || '').replace(/\D/g, '');

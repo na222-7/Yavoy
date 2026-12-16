@@ -60,7 +60,7 @@
           courierName: getName(),
           status,
           actorRole: "domiciliario",
-          deliveryPin: pin
+          deliveryPin: String(pin || "").replace(/\D/g, "")
         })
       });
       const data = await res.json().catch(() => ({}));

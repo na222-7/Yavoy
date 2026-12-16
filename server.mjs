@@ -1644,7 +1644,7 @@ DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efe
         if (parsed.paymentMethod === 'Llave' || parsed.paymentMethod === 'Efectivo') session.draft.paymentMethod = parsed.paymentMethod;
         if (parsed.paymentNotes) session.draft.paymentNotes = String(parsed.paymentNotes).trim();
         console.log('[BOT-JSON]', JSON.stringify({ items: session.draft.items, address: session.draft.address, pay: session.draft.paymentMethod, ready: parsed.readyToConfirm }));
-        if (parsed.readyToConfirm && session.draft.items && session.draft.address && session.draft.paymentMethod) {
+        if (session.draft.items && session.draft.address && session.draft.paymentMethod) {
           session.step = 'confirm';
         }
       } catch (err) {
@@ -1917,6 +1917,8 @@ async function handleClientConversation(chatId, text, tgUser) {
   }
   const isConfirmWord = /^(confirmar|confirmo|confirmado|acepto|acept[oó]|aceptar|si|s[ií]|dale|listo|ok|okay|vale|perfecto|de una|hagale|h[aá]gale|claro|correcto|exacto|enviar|env[ií]alo|m[aá]ndalo|procede|todo bien|est[aá] bien)\b/.test(lower);
   console.log('[BOT-STEP]', { step: session.step, isConfirmWord, lower });
+  const hasAllDraft = Boolean(session.draft?.items && session.draft?.address && session.draft?.paymentMethod);
+  if (hasAllDraft && isConfirmWord && session.step !== 'awaiting_receipt') session.step = 'confirm';
   if (session.step === 'confirm' && isConfirmWord) {
     const _q3 = await calculateFairDeliveryQuote({ store: db.stores?.['tienda-ferre'] || {}, neighborhood: session.draft.address }); const fee = _q3.deliveryFee; session.draft.deliveryFee = fee; session.draft.rainFee = _q3.rainFee; session.draft.rainPoint = _q3.rainPoint; session.draft.nightFee = _q3.nightFee;
     const sub = Number(session.draft.subtotal || 0);

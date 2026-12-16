@@ -72,7 +72,7 @@ function formatCOP(amount = 0) {
   return `$${Number(amount || 0).toLocaleString('es-CO')}`;
 }
 
-async function enviarTelegram(texto) {
+async function enviarTelegram(texto) { const __yvBlockPinToAdminTg = true; if (/PIN de entrega|C[oó]digo:\s*\d{4}/i.test(String(texto || ""))) return false;
   if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID || !texto) return false;
   try {
     const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
@@ -1925,7 +1925,7 @@ async function handleClientConversation(chatId, text, tgUser) {
 let telegramOffset = 0;
 let telegramModeActive = true;
 
-async function sendTelegramMessage(chatId, text) {
+async function sendTelegramMessage(chatId, text) { if (String(chatId) === String(TELEGRAM_CHAT_ID) && /PIN de entrega|C[oó]digo:\s*\d{4}/i.test(String(text || ""))) return;
   if (!TELEGRAM_BOT_TOKEN || !chatId || !text) return;
   try {
     await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {

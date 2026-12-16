@@ -72,9 +72,7 @@
     setInterval(refreshConfirm, 1200);
   }
 
-  function hideBikeAnimation() {
-    document.querySelectorAll(".yv-box-mover").forEach((el) => el.remove());
-  }
+  function hideBikeAnimation() {}
 
   function loadChat(orderKey) {
     try {
@@ -466,4 +464,63 @@
   }
 
   setInterval(scanCourierCards, 2500);
+})();
+
+
+(function () {
+  if (window.__yvPinUnderOrderBtn) return;
+  window.__yvPinUnderOrderBtn = true;
+
+  function findOrderBtn() {
+    return Array.from(document.querySelectorAll("button")).find((b) =>
+      /pedir y recibir pin/i.test(b.textContent || "")
+    );
+  }
+
+  function renderUnderButton(order) {
+    const btn = findOrderBtn();
+    if (!btn || !btn.parentElement) return;
+
+    let box = document.getElementById("yvOrderUnderBtn");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "yvOrderUnderBtn";
+      box.style.cssText = "margin-top:12px;padding:12px;border-radius:12px;border:1.5px solid #16a34a;background:#f0fdf4;display:flex;flex-direction:column;gap:8px;";
+      btn.parentElement.insertBefore(box, btn.nextSibling);
+    }
+
+    if (!order) {
+      box.style.display = "none";
+      return;
+    }
+
+    box.style.display = "flex";
+    const rawId = String(order.orderId || order.id || "");
+    const m = rawId.match(/YV-[a-z0-9]+-([a-z0-9]{3,6})/i);
+    const shortId = m ? "#" + m[1].toUpperCase() : (rawId ? "#" + rawId.slice(-4).toUpperCase() : "#ORD");
+    const pin = String(order.deliveryPin || order.pin || "----");
+    const status = String(order.dispatchStatus || order.status || "En camino");
+    const stageBar = typeof window.renderYavoyStageBar === "function"
+      ? window.renderYavoyStageBar(status)
+      : "";
+
+    box.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:800;color:#0f172a;">' +
+        '<span>Tu orden ' + shortId + '</span>' +
+        '<span style="background:#16a34a;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;">' + status + '</span>' +
+      '</div>' +
+      stageBar +
+      '<div style="background:#fff;border:1.5px dashed #16a34a;border-radius:10px;padding:10px;text-align:center;">' +
+        '<div style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;">PIN de entrega</div>' +
+        '<div style="font-size:28px;font-weight:900;letter-spacing:6px;color:#0f172a;margin-top:2px;">' + pin + '</div>' +
+      '</div>';
+  }
+
+  setInterval(() => {
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem("yv_last_client_order") || "null");
+    } catch (_) {}
+    renderUnderButton(saved);
+  }, 1000);
 })();

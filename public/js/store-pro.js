@@ -392,3 +392,65 @@ window.renderYavoyStageBar = function (statusText) {
   });
 
 })();
+
+
+(function () {
+  if (window.__yvStorePaidBadgeV1) return;
+  window.__yvStorePaidBadgeV1 = true;
+
+  const cop = (n) => "$" + Number(n || 0).toLocaleString("es-CO");
+  const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  async function paintStorePaidBadges() {
+    const home = document.getElementById("homeWrap");
+    if (!home || getComputedStyle(home).display === "none") return;
+
+    try {
+      const [resCfg, resDom] = await Promise.all([
+        fetch("/api/admin/commission", { cache: "no-store" }),
+        fetch("/api/domicilios", { cache: "no-store" })
+      ]);
+      const cfg = (await resCfg.json().catch(() => ({}))).config || { enabled: true, feePerDelivery: 1000 };
+      const raw = await resDom.json().catch(() => []);
+      const orders = Array.isArray(raw) ? raw : [];
+
+      const prepaid = orders.filter((d) =>
+        !d.cancelled &&
+        String(d.dispatchStatus || "").toLowerCase() !== "cancelled" &&
+        (
+          d.prepaidTransfer ||
+          d.forThirdParty ||
+          /transferencia|ya pago/i.test(String(d.paymentMethod || d.paymentDisplay || ""))
+        )
+      );
+
+      prepaid.forEach((d) => {
+        const oid = String(d.orderId || "");
+        if (!oid) return;
+        const card = Array.from(home.querySelectorAll(".order-item, .order-card, div")).find((el) =>
+          el.children.length >= 2 &&
+          el.children.length <= 8 &&
+          (el.textContent || "").includes(oid) &&
+          !el.querySelector(".yv-store-paid-badge")
+        );
+        if (!card || card.querySelector(".yv-store-paid-badge")) return;
+
+        const gross = Math.max(0, Number(d.deliveryFee || 0));
+        const internalMargin = cfg.enabled && gross > 0 ? Math.min(gross, Number(cfg.feePerDelivery ?? 1000)) : 0;
+        const payCourier = Math.max(0, gross - internalMargin) + Math.max(0, Number(d.tip || 0));
+        const refTxt = d.transferRef ? " · Ref: " + esc(d.transferRef) : "";
+
+        const badge = document.createElement("div");
+        badge.className = "yv-store-paid-badge";
+        badge.style.cssText = "margin:6px 0;padding:7px 10px;border-radius:10px;background:#dcfce7;border:1.5px solid #16a34a;color:#14532d;font-size:12px;font-weight:800;line-height:1.35;";
+        badge.textContent = "YA PAGO · Entregar valor del envío al domiciliario: " + cop(payCourier) + refTxt;
+        card.insertBefore(badge, card.children[1] || null);
+      });
+    } catch (_) {}
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    paintStorePaidBadges();
+    setInterval(paintStorePaidBadges, 4000);
+  });
+})();

@@ -457,7 +457,7 @@
                (firstW && String(c.name || "").toLowerCase().includes(firstW))
       );
       if (me) {
-        currentOnline = me.online === true;
+        const _man = localStorage.getItem("yv_domi_manual_online"); currentOnline = (_man === "true" || _man === "false") ? (_man === "true") : (me.online === true);
         window.__yvDomiOnline = currentOnline;
       }
     } catch (_) {}

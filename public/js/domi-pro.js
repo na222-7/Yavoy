@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   if (window.__yavoyDomiSingleV4) return;
   window.__yavoyDomiSingleV4 = true;
 
@@ -214,27 +214,7 @@
           const prevPin = document.getElementById("domiPinConfirmInput")?.value || "";
           if (elStep) elStep.textContent = "Pedido " + activeOrder.orderId;
 
-          card.innerHTML =
-            '<div class="route-card">' +
-              '<div class="order-top"><span class="order-client">' + esc(activeOrder.orderId) + ' · ' + esc(activeOrder.neighborhood || "Sin dirección") + '</span><span class="status-pill st-llegando">' + esc(activeOrder.dispatchStatus) + '</span></div>' +
-              '<p style="font-size:13px;margin:6px 0 2px;"><strong>Tienda:</strong> ' + esc(activeOrder.storeName || activeOrder.storeId) + '</p>' +
-              '<div style="margin:8px 0;padding:8px 10px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12.5px;line-height:1.45;">' +
-                '<strong>' + (isLlave ? "Cobrar en puerta: $0 (pagado por Llave)" : "Cobrar en puerta (efectivo): " + cop(doorCash)) + '</strong>' +
-                (isWaiting ? '<br>Espera actual: <strong>' + waitMins + ' min</strong>' + (extraMins > 0 ? ' (+' + cop(extraMins * 250) + ' por ' + extraMins + ' min extra)' : ' (tolerancia 10 min)') : '') +
-                (phone ? '<div style="display:flex;gap:8px;margin-top:6px;"><a class="mini-btn" href="tel:' + phone + '">Llamar cliente</a><a class="mini-btn ok" target="_blank" rel="noopener" href="' + waHref + '">WhatsApp</a></div>' : '') +
-              '</div>' +
-              '<p style="font-size:13px;margin:2px 0;"><strong>Tu ganancia neta:</strong> ' + cop(pay.net) + (pay.tip > 0 ? ' + Propina ' + cop(pay.tip) : '') + ' · <strong>Pedido:</strong> ' + cop(activeOrder.orderTotal) + '</p>' +
-              '<div style="height:6px;border-radius:999px;background:#e2e8f0;margin:10px 0 8px;overflow:hidden;"><div style="height:100%;width:' + pct + '%;background:#16a34a;border-radius:999px;transition:width .4s ease;"></div></div>' +
-              '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;">' +
-                '<button class="mini-btn' + (curSt.includes("recog") ? " ok" : "") + '" type="button" onclick="domiSetStage(\'' + esc(activeOrder.orderId) + '\', \'Recogiendo\')">Recogiendo</button>' +
-                '<button class="mini-btn' + (curSt.includes("ruta") ? " ok" : "") + '" type="button" onclick="domiSetStage(\'' + esc(activeOrder.orderId) + '\', \'En ruta\')">En ruta</button>' +
-                '<button class="mini-btn' + (curSt.includes("llegando") ? " ok" : "") + '" type="button" onclick="domiSetStage(\'' + esc(activeOrder.orderId) + '\', \'Llegando\')">Llegando</button>' +
-              '</div>' +
-              '<div style="display:flex;gap:8px;align-items:center;margin-top:8px;">' +
-                '<input id="domiPinConfirmInput" type="text" inputmode="numeric" maxlength="4" value="' + esc(prevPin) + '" placeholder="PIN 4 dígitos del cliente" style="flex:1;padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;" />' +
-                '<button class="act-btn green" type="button" onclick="domiSetStage(\'' + esc(activeOrder.orderId) + '\', \'Entregado\')">Confirmar entrega</button>' +
-              '</div>' +
-            '</div>';
+          card.innerHTML = window.renderYavoyDomiActiveCard(activeOrder, { esc, cop, pay, pct, curSt, isLlave, doorCash, phone, waHref, prevPin });
         }
       }
 
@@ -279,7 +259,7 @@
         e.preventDefault();
         e.stopImmediatePropagation();
         const dest = (activeOrder && activeOrder.neighborhood) ? activeOrder.neighborhood + ", Risaralda, Colombia" : "Dosquebradas, Risaralda, Colombia";
-        window.open("https://" + "https://google.com" + encodeURIComponent(dest), "_blank");
+        window.open("https://google.com" + encodeURIComponent(dest), "_blank");
       }, true);
     }
   }
@@ -293,3 +273,113 @@
     }, 4000);
   });
 })();
+  function ensureRainButton() {
+    const actions = document.querySelector("#domiWrap .action-group");
+    if (!actions || document.getElementById("domiRainReportBtn")) return;
+    const btn = document.createElement("button");
+    btn.id = "domiRainReportBtn";
+    btn.type = "button";
+    btn.className = "act-btn";
+    btn.textContent = "Llueve aquí";
+    btn.addEventListener("click", () => {
+      if (!navigator.geolocation) return notify("Tu navegador no soporta GPS.");
+      btn.disabled = true;
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            const res = await fetch("/api/domi/rain-report", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ cedula: getCc(), lat: pos.coords.latitude, lng: pos.coords.longitude })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.ok) {
+              notify(data.active ? "Lluvia confirmada en tu zona (+$1.500 por 45 min)." : "Reporte guardado (" + data.confirmations + "/2 para activar recargo).");
+            } else {
+              notify(data.error || "No se pudo registrar el reporte.");
+            }
+          } finally {
+            btn.disabled = false;
+          }
+        },
+        () => {
+          btn.disabled = false;
+          notify("Permite el acceso a ubicación para reportar lluvia.");
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    });
+    actions.prepend(btn);
+  }
+
+  async function syncDomiUnified() {
+    const panel = document.getElementById("domiWrap");
+    if (!panel || getComputedStyle(panel).display === "none") return;
+    ensureRainButton();
+
+    const cc = getCc();
+    const myName = getName().toLowerCase();
+
+    try {
+      const [resCfg, resList] = await Promise.all([
+        fetch("/api/admin/commission", { cache: "no-store" }),
+        fetch("/api/domicilios", { cache: "no-store" })
+      ]);
+      const cfgJson = await resCfg.json().catch(() => ({}));
+      if (cfgJson.ok && cfgJson.config) commCfg = cfgJson.config;
+
+      const raw = await resList.json().catch(() => []);
+      const orders = (Array.isArray(raw) ? raw : []).filter(
+        (d) => !d.cancelled && String(d.dispatchStatus || "").toLowerCase() !== "cancelled"
+      );
+
+      const isMine = (d) =>
+        (cc && String(d.courierId || "").replace(/\D/g, "") === cc) ||
+        (myName && String(d.courierName || "").toLowerCase() === myName);
+
+      const isUnassigned = (d) => {
+        const c = String(d.courierName || "").trim().toLowerCase();
+        return !c || c.includes("por asignar") || c === "domiciliario asignado" || c === "sin rt";
+      };
+
+      const delivered = orders.filter(
+        (d) => isMine(d) && String(d.dispatchStatus || "").toLowerCase().includes("entregado")
+      );
+      let cashCollected = 0;
+      let netRuns = 0;
+      let tipsTotal = 0;
+      delivered.forEach((d) => {
+        const pay = netForCourier(d);
+        const isLlave = String(d.paymentMethod || d.paymentDisplay || "").toLowerCase().includes("llave");
+        if (!isLlave) cashCollected += Number(d.orderTotal || 0) + pay.gross;
+        netRuns += pay.net;
+        tipsTotal += pay.tip;
+      });
+
+      const openOrders = orders.filter(
+        (d) => !String(d.dispatchStatus || "").toLowerCase().includes("entregado")
+      );
+      activeOrder = openOrders.find((d) => isMine(d)) || null;
+      const available = openOrders.filter(
+        (d) => (!activeOrder || String(d.orderId) !== String(activeOrder.orderId)) && (isUnassigned(d) || !isMine(d))
+      );
+
+      if (document.getElementById("domiDoneKpi")) document.getElementById("domiDoneKpi").textContent = String(delivered.length);
+      if (document.getElementById("domiEarnKpi")) document.getElementById("domiEarnKpi").textContent = cop(netRuns + tipsTotal);
+      if (document.getElementById("domiActiveKpi")) document.getElementById("domiActiveKpi").textContent = activeOrder ? "1" : "0";
+      if (document.getElementById("domiAvailKpi")) document.getElementById("domiAvailKpi").textContent = String(available.length);
+      if (document.getElementById("domiAvailCount")) document.getElementById("domiAvailCount").textContent = String(available.length);
+
+      const availBox = document.getElementById("domiAvailList");
+      if (availBox) {
+        availBox.innerHTML = !available.length
+          ? '<p style="font-size:13px;color:var(--muted);padding:6px 0;">No hay otros pedidos libres en este momento.</p>'
+          : available.map((o) => {
+              const pay = netForCourier(o);
+              return '<div class="order-item">' +
+                '<div class="order-top"><span class="order-client">' + esc(o.orderId) + ' · ' + esc(o.neighborhood || "Sin dirección") + '</span><span class="status-pill st-ruta">Neto ' + cop(pay.totalEarn) + '</span></div>' +
+                '<div class="order-meta"><span>Tienda: ' + esc(o.storeName || o.storeId) + '</span><strong>Pedido: ' + cop(o.orderTotal) + '</strong></div>' +
+                '<div class="order-actions"><button class="mini-btn ok" type="button" onclick="selectDomiOrder(\'' + esc(o.orderId) + '\')">' + (activeOrder ? "Entrega en curso" : "Tomar ruta") + '</button></div>' +
+              '</div>';
+            }).join("");
+      }

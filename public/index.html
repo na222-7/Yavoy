@@ -1229,8 +1229,7 @@ window.addEventListener("load", () => {
     function initDispatchBoard() {
       loadStoreDeliveries();
       if (!window.maplibregl) return;
-      if (!dispatchMap) {
-        dispatchMap = new maplibregl.Map({
+      if (!dispatchMap && window.__yavoyLiveMap) dispatchMap = window.__yavoyLiveMap; if (!dispatchMap) { dispatchMap = window.__yavoyLiveMap = new maplibregl.Map({
           container: "liveMap",
           style: MAP_STYLE,
           center: [STORE_POS[1], STORE_POS[0]],

@@ -77,8 +77,7 @@ window.renderYavoyStageBar = function (statusText) {
     container.style.width = "100%";
     if (!window.maplibregl) return;
 
-    if (!liveMap) {
-      liveMap = new maplibregl.Map({
+    if (!liveMap && window.__yavoyLiveMap) liveMap = window.__yavoyLiveMap; if (!liveMap) { liveMap = window.__yavoyLiveMap = new maplibregl.Map({
         container: "liveMap",
         style: MAP_STYLE_URL,
         center: DOSQUEBRADAS_POS,

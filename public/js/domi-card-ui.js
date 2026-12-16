@@ -148,17 +148,7 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
       '<span class="yv-dc-bike" style="left:' + bikePct + '%;' + (pickedUp ? '' : 'animation:none;') + '">' + bikeSvg + '</span>' +
     '</div>' +
     actionRow +
-    '<div class="yv-dc-pinrow" style="margin-top:2px;">' +
-      '<select id="domiIncidentSelect" style="flex:1;padding:9px 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:12px;background:#f8fafc;color:#0f172a;">' +
-        '<option value="">¿Te pasó algo? Avisar al cliente…</option>' +
-        '<option value="pinchazo">Pinchazo / falla mecánica</option>' +
-        '<option value="trancon">Trancón / vía cerrada</option>' +
-        '<option value="lluvia">Lluvia fuerte en el sector</option>' +
-        '<option value="tienda">Demora en tienda</option>' +
-        '<option value="emergencia">Accidente / emergencia</option>' +
-      '</select>' +
-      '<button class="yv-dc-step" type="button" onclick="domiSendIncident(\'' + esc(o.orderId) + '\', \'' + esc(ctx.phone || "") + '\', this)">Avisar</button>' +
-    '</div>' +
+    '' +
   '</div>';
 };
 
@@ -273,17 +263,13 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
       const inp = card.querySelector("#domiPinConfirmInput") || document.getElementById("domiPinConfirmInput");
       const rawVal = String((inp && inp.value) || "").trim();
       const digits = rawVal.replace(/\D/g, "");
-      const oid = cardOrderId(card);
+      const oid = (typeof cardOrderId === "function" && cardOrderId(card)) || ((card.textContent || "").match(/(YV[A-Z]*-[A-Z0-9-]+)/i) || [])[1] || "";
       if (/^confirmar entrega$/i.test(label) || (digits.length === 4 && /^[0-9\s-]+$/.test(rawVal))) {
         if (inp && digits.length === 4) inp.value = digits;
         window.domiSetStage(oid, "Entregado", btn);
       } else {
         window.domiSetStage(oid, "En ruta", btn);
       }
-    } else if (/^avisar$/i.test(label) && card.querySelector("#domiIncidentSelect")) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      window.domiSendIncident(cardOrderId(card), "", btn);
     }
   }, true);
 })();

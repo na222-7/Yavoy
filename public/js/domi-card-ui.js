@@ -1,4 +1,21 @@
-﻿(function () {
+
+  (function () {
+    const st = document.getElementById("yvDomiModernCss");
+    if (!st) return;
+    st.textContent += `
+      .yv-dc.warn{border-color:#f59e0b;box-shadow:0 10px 28px rgba(245,158,11,.22)}
+      .yv-dc.warn .yv-dc-pill{background:#fef3c7;color:#92400e}
+      .yv-dc.warn .yv-dc-road-fill{background:linear-gradient(90deg,#f59e0b,#fbbf24,#fde68a)}
+      .yv-dc.late{border-color:#dc2626;box-shadow:0 10px 28px rgba(220,38,38,.26)}
+      .yv-dc.late .yv-dc-pill{background:#fee2e2;color:#991b1b}
+      .yv-dc.late .yv-dc-road-fill{background:linear-gradient(90deg,#dc2626,#ef4444,#fca5a5)}
+      .yv-dc-alert{padding:9px 11px;border-radius:11px;font-size:12px;font-weight:800;line-height:1.35}
+      .yv-dc-alert.warn{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
+      .yv-dc-alert.late{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}
+    `;
+  })();
+  
+(function () {
   if (document.getElementById("yvDomiModernCss")) return;
   const st = document.createElement("style");
   st.id = "yvDomiModernCss";
@@ -38,54 +55,29 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
   const clientName = String(
     o.clientName || o.customerName || o.cliente || o.nombreCliente || (o.tgUser && o.tgUser.first_name) || "Cliente por confirmar"
   ).trim();
-  const bikeSvg = '<svg viewBox="0 0 28 22" width="28" height="22" fill="none"><circle cx="6" cy="17" r="4" stroke="#0f172a" stroke-width="2.2" fill="#fff"/><circle cx="22" cy="17" r="4" stroke="#0f172a" stroke-width="2.2" fill="#fff"/><path d="M6 17l5-7h6l4 7M11 10l-2-4H6M17 10l2-4h3" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="5" width="7" height="5" rx="1.5" fill="#0f172a"/></svg>';
-  const waBtn = ctx.phone
-    ? '<div style="display:flex;gap:8px;"><a class="mini-btn" href="tel:' + ctx.phone + '">Llamar</a><a class="mini-btn ok" target="_blank" rel="noopener" href="' + ctx.waHref + '">WhatsApp</a></div>'
-    : "";
-
-  return '<div class="yv-dc">' +
-    '<div class="yv-dc-head">' +
-      '<div><div class="yv-dc-id">' + esc(o.orderId) + '</div><div class="yv-dc-dest">' + esc(o.neighborhood || "Sin dirección") + '</div></div>' +
-      '<span class="yv-dc-pill">' + esc(o.dispatchStatus) + '</span>' +
-    '</div>' +
-    '<div class="yv-dc-meta">' +
-      '<div><span>Cliente</span><strong>' + esc(clientName) + '</strong></div>' +
-      '<div><span>Tienda origen</span><strong>' + esc(o.storeName || o.storeId) + '</strong></div>' +
-    '</div>' +
-    '<div class="yv-dc-kpis">' +
-      '<div class="yv-dc-kpi"><small>' + (ctx.isLlave ? "Pago Llave" : "Cobrar puerta") + '</small><strong>' + (ctx.isLlave ? "$0" : cop(ctx.doorCash)) + '</strong></div>' +
-      '<div class="yv-dc-kpi hi"><small>Tu ganancia neta</small><strong>' + cop(ctx.pay.net + ctx.pay.tip) + '</strong></div>' +
-      '<div class="yv-dc-kpi"><small>Valor pedido</small><strong>' + cop(o.orderTotal) + '</strong></div>' +
-    '</div>' +
-    waBtn +
-    '<div class="yv-dc-road">' +
-      '<div class="yv-dc-road-fill" style="width:' + ctx.pct + '%"></div>' +
-      '<span class="yv-dc-bike" style="left:' + ctx.pct + '%">' + bikeSvg + '</span>' +
-    '</div>' +
-    '<div class="yv-dc-steps">' +
-      '<button class="yv-dc-step' + (ctx.curSt.includes("recog") ? " on" : "") + '" type="button" onclick="domiSetStage(\'' + esc(o.orderId) + '\', \'Recogiendo\')">Recogiendo</button>' +
-      '<button class="yv-dc-step' + (ctx.curSt.includes("ruta") ? " on" : "") + '" type="button" onclick="domiSetStage(\'' + esc(o.orderId) + '\', \'En ruta\')">En ruta</button>' +
-      '<button class="yv-dc-step' + (ctx.curSt.includes("llegando") ? " on" : "") + '" type="button" onclick="domiSetStage(\'' + esc(o.orderId) + '\', \'Llegando\')">Llegando</button>' +
-    '</div>' +
-    '<div class="yv-dc-pinrow">' +
-      '<input id="domiPinConfirmInput" class="yv-dc-pin" type="text" inputmode="numeric" maxlength="4" value="' + esc(ctx.prevPin) + '" placeholder="PIN 4" />' +
-      '<button class="yv-dc-ok" type="button" onclick="domiSetStage(\'' + esc(o.orderId) + '\', \'Entregado\')">Confirmar entrega</button>' +
-    '</div>' +
-  '</div>';
-};
-window.renderYavoyDomiActiveCard = function (o, ctx) {
-  const esc = ctx.esc;
-  const cop = ctx.cop;
-  const clientName = String(
-    o.clientName || o.customerName || o.cliente || o.nombreCliente || (o.tgUser && o.tgUser.first_name) || "Cliente por confirmar"
-  ).trim();
   const pickedUp = Boolean(o.pickedUpAtMs) || ctx.curSt.includes("ruta") || ctx.curSt.includes("llegando") || ctx.curSt.includes("entregado");
   const elapsedMin = pickedUp && o.pickedUpAtMs ? Math.max(0, Math.floor((Date.now() - Number(o.pickedUpAtMs)) / 60000)) : 0;
+  const agreedMin = Math.max(10, Number(o.agreedMinutes || 20));
+  const slaState = !pickedUp ? "ok" : elapsedMin > 30 ? "late" : elapsedMin >= agreedMin ? "warn" : "ok";
+
+  if (slaState === "late" && window.__yvLastLateOrder !== o.orderId) {
+    window.__yvLastLateOrder = o.orderId;
+    if (typeof showToast === "function") {
+      showToast("Vas tarde (" + elapsedMin + " min): si no entregas pronto perderás tus ganancias de este pedido.");
+    }
+  }
+
   const bikePct = pickedUp ? Math.max(55, ctx.pct) : 8;
   const bikeSvg = '<svg viewBox="0 0 28 22" width="28" height="22" fill="none"><circle cx="6" cy="17" r="4" stroke="#0f172a" stroke-width="2.2" fill="#fff"/><circle cx="22" cy="17" r="4" stroke="#0f172a" stroke-width="2.2" fill="#fff"/><path d="M6 17l5-7h6l4 7M11 10l-2-4H6M17 10l2-4h3" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="5" width="7" height="5" rx="1.5" fill="#0f172a"/></svg>';
   const waBtn = ctx.phone
     ? '<div style="display:flex;gap:8px;"><a class="mini-btn" href="tel:' + ctx.phone + '">Llamar</a><a class="mini-btn ok" target="_blank" rel="noopener" href="' + ctx.waHref + '">WhatsApp</a></div>'
     : "";
+
+  const alertHtml = slaState === "late"
+    ? '<div class="yv-dc-alert late">Vas tarde (' + elapsedMin + ' min, más de 30 min): entrega ya y pide el PIN al cliente o perderás tus ganancias de esta carrera.</div>'
+    : slaState === "warn"
+      ? '<div class="yv-dc-alert warn">Tiempo acordado superado (' + elapsedMin + ' min / ' + agreedMin + ' min). Acelera la entrega.</div>'
+      : "";
 
   const actionRow = !pickedUp
     ? '<div class="yv-dc-pinrow">' +
@@ -97,18 +89,19 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
         '<button class="yv-dc-ok" type="button" onclick="domiSetStage(\'' + esc(o.orderId) + '\', \'Entregado\')">Confirmar entrega</button>' +
       '</div>';
 
-  return '<div class="yv-dc">' +
+  return '<div class="yv-dc ' + (slaState === "ok" ? "" : slaState) + '">' +
     '<div class="yv-dc-head">' +
       '<div><div class="yv-dc-id">Pedir en tienda: ' + esc(o.orderId) + '</div><div class="yv-dc-dest">' + esc(o.neighborhood || "Sin dirección") + '</div></div>' +
       '<span class="yv-dc-pill">' + (pickedUp ? "Despacho: " + elapsedMin + " min" : "En espera de tienda") + '</span>' +
     '</div>' +
+    alertHtml +
     '<div class="yv-dc-meta">' +
       '<div><span>Cliente</span><strong>' + esc(clientName) + '</strong></div>' +
       '<div><span>Tienda origen</span><strong>' + esc(o.storeName || o.storeId) + '</strong></div>' +
     '</div>' +
     '<div class="yv-dc-kpis">' +
       '<div class="yv-dc-kpi"><small>' + (ctx.isLlave ? "Pago Llave" : "Cobrar puerta") + '</small><strong>' + (ctx.isLlave ? "$0" : cop(ctx.doorCash)) + '</strong></div>' +
-      '<div class="yv-dc-kpi hi"><small>Tu ganancia neta</small><strong>' + cop(ctx.pay.net + ctx.pay.tip) + '</strong></div>' +
+      '<div class="yv-dc-kpi hi"><small>Al validar PIN</small><strong>' + cop(ctx.pay.net + ctx.pay.tip) + '</strong></div>' +
       '<div class="yv-dc-kpi"><small>Valor pedido</small><strong>' + cop(o.orderTotal) + '</strong></div>' +
     '</div>' +
     waBtn +

@@ -153,7 +153,7 @@
       };
 
       const delivered = orders.filter(
-        (d) => isMine(d) && String(d.dispatchStatus || "").toLowerCase().includes("entregado")
+        (d) => isMine(d) && (String(d.dispatchStatus || "").toLowerCase().includes("entregado") && Boolean(d.pinVerifiedAtMs || d.deliveryPin))
       );
       let cashCollected = 0;
       let netRuns = 0;

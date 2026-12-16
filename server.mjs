@@ -1427,28 +1427,28 @@ function loadRolesState() {
   try {
     const rPath = path.join(__dirname, 'estado_roles.json');
     if (fs.existsSync(rPath)) return JSON.parse(fs.readFileSync(rPath, 'utf8'));
-  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
+  } catch (err) { console.error('Error en bloque interno:', err?.message || err); }
   return { rolPorChat: [], perfilesAcceso: [], pinesActivos: [], solicitudesPendientes: [], contadorSolicitudes: 1, historialCambios: [] };
 }
 
 function saveRolesState(state) {
   try {
     fs.writeFileSync(path.join(__dirname, 'estado_roles.json'), JSON.stringify(state, null, 2), 'utf8');
-  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
+  } catch (err) { console.error('Error en bloque interno:', err?.message || err); }
 }
 
 function loadRawMenu() {
   try {
     const mPath = path.join(__dirname, 'menu_rapido.json');
     if (fs.existsSync(mPath)) return JSON.parse(fs.readFileSync(mPath, 'utf8'));
-  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
+  } catch (err) { console.error('Error en bloque interno:', err?.message || err); }
   return { productos: [] };
 }
 
 function saveRawMenu(menuObj) {
   try {
     fs.writeFileSync(path.join(__dirname, 'menu_rapido.json'), JSON.stringify(menuObj, null, 2), 'utf8');
-  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
+  } catch (err) { console.error('Error en bloque interno:', err?.message || err); }
 }
 
 async function sendTelegramKeyboard(chatId, text, inlineKeyboard) {
@@ -1466,7 +1466,7 @@ async function sendTelegramKeyboard(chatId, text, inlineKeyboard) {
       })
     });
     if (r.ok) return;
-  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
+  } catch (err) { console.error('Error en bloque interno:', err?.message || err); }
 
   await fetch(apiUrl, {
     method: 'POST',
@@ -1988,9 +1988,9 @@ async function startTelegramPolling() {
         ]
       })
     });
-  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
+  } catch (err) { console.error('Error en bloque interno:', err?.message || err); }
   if (!TELEGRAM_BOT_TOKEN) return;
-  try { await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/deleteWebhook?drop_pending_updates=false`); } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
+  try { await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/deleteWebhook?drop_pending_updates=false`); } catch (err) { console.error('Error en bloque interno:', err?.message || err); }
 
   while (true) {
     try {
@@ -2612,7 +2612,7 @@ app.get("/api/chat/all-channels", (req, res) => {
           const slug = String(st.nombre || st.name || st.storeId || st.id || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
           add(slug, st.nombre || st.name || slug, "tienda", "Comercio Aliado");
         }
-      } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
+      } catch (err) { console.error('Error en bloque interno:', err?.message || err); }
     }
 
     // Domiciliarios (ingles y espanol)
@@ -2898,7 +2898,7 @@ app.post("/api/chat/:channelId", (req, res) => {
     };
     db.chats[ch].push(msg);
     if (typeof saveDb === "function") {
-      try { saveDb(db); } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
+      try { saveDb(db); } catch (err) { console.error('Error en bloque interno:', err?.message || err); }
     }
     return res.json({ ok: true, message: msg, messages: db.chats[ch] });
   } catch (err) {
@@ -2992,7 +2992,7 @@ app.get('/api/admin/liquidacion.pdf', (req, res) => {
   if (fs.existsSync(mascotPath)) {
     try {
       doc.image(mascotPath, 34, 12, { height: 74 });
-    } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
+    } catch (err) { console.error('Error en bloque interno:', err?.message || err); }
   }
 
   doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(15)
@@ -3163,7 +3163,7 @@ function writePersistentMenuList(list) {
   try {
     const file = path.join(__dirname, 'menu_rapido.json');
     fs.writeFileSync(file, JSON.stringify(clean, null, 2), 'utf8');
-  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
+  } catch (err) { console.error('Error en bloque interno:', err?.message || err); }
 }
 
 app.get('/api/menu', (req, res) => {
@@ -3325,7 +3325,7 @@ function resolveCanonicalOrderChatKey(rawKey, rawPin) {
         }
       }
     }
-  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
+  } catch (err) { console.error('Error en bloque interno:', err?.message || err); }
   if (k) return k;
   if (pin) return 'PIN-' + pin;
   return 'GENERAL';
@@ -3379,7 +3379,7 @@ function cleanupFinishedOrderChats() {
         if (dPin) statusByKey.set('PIN-' + dPin, isClosed);
       }
     }
-  } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); }
+  } catch (err) { console.error('Error en bloque interno:', err?.message || err); }
 
   let removed = 0;
   for (const [key, list] of Object.entries(db.orderChats)) {
@@ -3399,8 +3399,8 @@ function cleanupFinishedOrderChats() {
   return removed;
 }
 
-setTimeout(() => { try { cleanupFinishedOrderChats(); } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); } }, 15000);
-setInterval(() => { try { cleanupFinishedOrderChats(); } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); } }, 30 * 60 * 1000);
+setTimeout(() => { try { cleanupFinishedOrderChats(); } catch (err) { console.error('Error en bloque interno:', err?.message || err); } }, 15000);
+setInterval(() => { try { cleanupFinishedOrderChats(); } catch (err) { console.error('Error en bloque interno:', err?.message || err); } }, 30 * 60 * 1000);
 
 // === PURGA AUTOMATICA DE PEDIDOS PEGADOS O DUPLICADOS ===
 function purgeStuckDeliveries() {
@@ -3422,10 +3422,10 @@ function purgeStuckDeliveries() {
   if (removed > 0 && typeof saveDb === 'function') saveDb(db);
   return removed;
 }
-setTimeout(() => { try { purgeStuckDeliveries(); } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); } }, 5000);
+setTimeout(() => { try { purgeStuckDeliveries(); } catch (err) { console.error('Error en bloque interno:', err?.message || err); } }, 5000);
 
 app.get('/api/couriers', (req, res) => { res.json({ ok: true, couriers: Array.isArray(db.couriers) ? db.couriers : [] }); });
 
 const __yvPurgeDeliveredHistory = true;
 function purgeDeliveredAndLegacy() { if (!db || !db.shifts) return 0; const rx = /ko6n|ia5u|9756|laguitos\s*dosquebrdas/i; let r = 0; for (const sh of Object.values(db.shifts)) { if (!Array.isArray(sh.deliveries)) continue; const before = sh.deliveries.length; sh.deliveries = sh.deliveries.filter(d => { const st = String((d && (d.dispatchStatus || d.status)) || '').toLowerCase(); return !rx.test(JSON.stringify(d || '')) && !['done', 'entregado', 'completado', 'cancelled'].includes(st); }); r += before - sh.deliveries.length; } if (r > 0 && typeof saveDb === 'function') saveDb(db); return r; }
-setTimeout(() => { try { purgeDeliveredAndLegacy(); } catch (err) { console.error('Error parseando DATA_JSON:', err?.message || err, match?.[1]); } }, 3000);
+setTimeout(() => { try { purgeDeliveredAndLegacy(); } catch (err) { console.error('Error en bloque interno:', err?.message || err); } }, 3000);

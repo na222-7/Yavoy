@@ -331,3 +331,107 @@
     }, 4000);
   });
 })();
+(function () {
+  if (window.__yavoyDomiOnlineOffBarV1) return;
+  window.__yavoyDomiOnlineOffBarV1 = true;
+
+  let currentOnline = false;
+
+  function readDomiIdentity() {
+    const wrap = document.getElementById("domiWrap");
+    const txt = wrap ? (wrap.textContent || "") : "";
+    const ccMatch = txt.match(/CC:\s*([0-9.\-]+)/i);
+    const cedula = ccMatch ? ccMatch[1].replace(/\D/g, "") : "";
+    const nameEl = wrap ? wrap.querySelector("h2, h3, strong") : null;
+    const name = (nameEl && !/panel domiciliario/i.test(nameEl.textContent || ""))
+      ? (nameEl.textContent || "").trim()
+      : "jackson";
+    return { cedula, name };
+  }
+
+  function paintBar() {
+    const bar = document.getElementById("yvDomiPresenceBar");
+    if (!bar) return;
+    const onBtn = bar.querySelector("#yvDomiGoOnlineBtn");
+    const offBtn = bar.querySelector("#yvDomiGoOfflineBtn");
+    const badge = bar.querySelector("#yvDomiStateBadge");
+
+    if (badge) {
+      badge.textContent = currentOnline ? "En línea" : "Fuera de línea (OFF)";
+      badge.style.background = currentOnline ? "#dcfce7" : "#fee2e2";
+      badge.style.color = currentOnline ? "#166534" : "#991b1b";
+    }
+    if (onBtn) {
+      onBtn.disabled = currentOnline;
+      onBtn.style.opacity = currentOnline ? "0.55" : "1";
+    }
+    if (offBtn) {
+      offBtn.disabled = !currentOnline;
+      offBtn.style.opacity = !currentOnline ? "0.55" : "1";
+    }
+
+    const wrap = document.getElementById("domiWrap");
+    if (wrap) {
+      wrap.querySelectorAll("span, div, p").forEach((el) => {
+        if (el.id === "yvDomiStateBadge" || el.children.length > 0) return;
+        const t = (el.textContent || "").trim();
+        if (/^(en l[ií]nea|desconectado|fuera de l[ií]nea.*)$/i.test(t)) {
+          el.textContent = currentOnline ? "En línea" : "Desconectado";
+        }
+      });
+    }
+  }
+
+  async function setPresence(online) {
+    const id = readDomiIdentity();
+    const res = await fetch("/api/domi/presence", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cedula: id.cedula, name: id.name, online: Boolean(online) })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok) {
+      currentOnline = data.courier?.online === true;
+      paintBar();
+      if (typeof showToast === "function") {
+        showToast(currentOnline ? "Ahora estás En línea." : "Saliste de línea (OFF).");
+      }
+    }
+  }
+
+  async function syncPresence() {
+    const wrap = document.getElementById("domiWrap");
+    if (!wrap || getComputedStyle(wrap).display === "none") return;
+
+    if (!document.getElementById("yvDomiPresenceBar")) {
+      const bar = document.createElement("div");
+      bar.id = "yvDomiPresenceBar";
+      bar.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 12px;padding:10px 12px;border-radius:12px;background:#f8fafc;border:1px solid #cbd5e1;";
+      bar.innerHTML =
+        '<span id="yvDomiStateBadge" style="padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;">Fuera de línea (OFF)</span>' +
+        '<button id="yvDomiGoOnlineBtn" type="button" style="padding:7px 12px;border:none;border-radius:10px;background:#16a34a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Ponerse En línea</button>' +
+        '<button id="yvDomiGoOfflineBtn" type="button" style="padding:7px 12px;border:none;border-radius:10px;background:#dc2626;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Salir de línea (OFF)</button>';
+      wrap.insertBefore(bar, wrap.children[1] || wrap.firstChild);
+
+      bar.querySelector("#yvDomiGoOnlineBtn").addEventListener("click", () => setPresence(true));
+      bar.querySelector("#yvDomiGoOfflineBtn").addEventListener("click", () => setPresence(false));
+    }
+
+    try {
+      const res = await fetch("/api/domi/presence", { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      const id = readDomiIdentity();
+      const me = (data.couriers || []).find(
+        (c) => (id.cedula && String(c.cedula || "").replace(/\D/g, "") === id.cedula) ||
+               String(c.name || "").toLowerCase() === id.name.toLowerCase()
+      );
+      if (me) currentOnline = me.online === true;
+    } catch (_) {}
+    paintBar();
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    syncPresence();
+    setInterval(syncPresence, 4000);
+  });
+})();

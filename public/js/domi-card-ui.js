@@ -1,4 +1,30 @@
 
+window.domiSendIncident = async function (orderId, phone) {
+  const sel = document.getElementById("domiIncidentSelect");
+  const reason = sel ? sel.value : "";
+  if (!reason) {
+    if (typeof showToast === "function") showToast("Elige qué te pasó antes de avisar.");
+    return;
+  }
+  const res = await fetch("/api/orders/incident", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orderId, reason })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    if (typeof showToast === "function") showToast(data.error || "No se pudo enviar el aviso.");
+    return;
+  }
+  if (typeof showToast === "function") {
+    showToast(data.telegramSent ? "Aviso automático enviado al cliente por Telegram." : "Novedad guardada y mensaje listo para el cliente.");
+  }
+  if (!data.telegramSent && phone) {
+    const wa = phone.startsWith("57") ? phone : "57" + phone;
+    window.open("https://wa.me" + wa + "?text=" + encodeURIComponent(data.clientMessage), "_blank");
+  }
+};
+
   (function () {
     const st = document.getElementById("yvDomiModernCss");
     if (!st) return;
@@ -110,5 +136,16 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
       '<span class="yv-dc-bike" style="left:' + bikePct + '%;' + (pickedUp ? '' : 'animation:none;') + '">' + bikeSvg + '</span>' +
     '</div>' +
     actionRow +
+    '<div class="yv-dc-pinrow" style="margin-top:2px;">' +
+      '<select id="domiIncidentSelect" style="flex:1;padding:9px 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:12px;background:#f8fafc;color:#0f172a;">' +
+        '<option value="">¿Te pasó algo? Avisar al cliente…</option>' +
+        '<option value="pinchazo">Pinchazo / falla mecánica</option>' +
+        '<option value="trancon">Trancón / vía cerrada</option>' +
+        '<option value="lluvia">Lluvia fuerte en el sector</option>' +
+        '<option value="tienda">Demora en tienda</option>' +
+        '<option value="emergencia">Accidente / emergencia</option>' +
+      '</select>' +
+      '<button class="yv-dc-step" type="button" onclick="domiSendIncident(\'' + esc(o.orderId) + '\', \'' + esc(ctx.phone || "") + '\')">Avisar</button>' +
+    '</div>' +
   '</div>';
 };

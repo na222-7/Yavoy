@@ -2768,3 +2768,49 @@ app.post('/api/domi/rain-report', (req, res) => {
   const result = reportLocalRain({ courierId: req.body?.cedula || req.ip, lat, lng });
   res.json({ ok: true, ...result });
 });
+
+
+const INCIDENT_MESSAGES = {
+  pinchazo: (id) => 'Hola, te informamos desde ¡Ya voy! que tu domiciliario tuvo un pinchazo o falla mecánica con el pedido ' + id + '. Ya estamos gestionando la solución para entregarte lo antes posible.',
+  trancon: (id) => 'Hola, hay congestión vehicular o vía cerrada en la ruta de tu pedido ' + id + '. Tu domiciliario sigue en camino y llegará en unos minutos adicionales.',
+  lluvia: (id) => 'Hola, está cayendo lluvia fuerte en el sector de tu pedido ' + id + '. Por seguridad vial, tu domiciliario avanza con precaución.',
+  tienda: (id) => 'Hola, tu pedido ' + id + ' sigue en preparación o empaque en la tienda. Apenas sea entregado al domiciliario sale directo hacia tu dirección.',
+  emergencia: (id) => 'Hola, tu domiciliario reportó un incidente vial con el pedido ' + id + '. Gerencia ya está revisando tu caso para reasignarlo de inmediato.'
+};
+
+app.post('/api/orders/incident', async (req, res) => {
+  const orderId = String(req.body?.orderId || '').trim();
+  const reason = String(req.body?.reason || '').trim().toLowerCase();
+  const buildMsg = INCIDENT_MESSAGES[reason];
+  if (!orderId || !buildMsg) {
+    return res.status(400).json({ ok: false, error: 'Selecciona un motivo válido.' });
+  }
+
+  let target = null;
+  for (const shift of Object.values(db.shifts || {})) {
+    const found = (shift.deliveries || []).find((d) => String(d.orderId || d.id) === orderId);
+    if (found) { target = found; break; }
+  }
+  if (!target) {
+    return res.status(404).json({ ok: false, error: 'Pedido no encontrado.' });
+  }
+
+  const clientMessage = buildMsg(target.orderId);
+  const nowStr = new Date().toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' });
+  target.incidentReason = reason;
+  target.incidentAt = nowStr;
+  if (['pinchazo', 'tienda', 'lluvia', 'emergencia'].includes(reason)) {
+    target.slaExcused = true;
+  }
+  if (!Array.isArray(target.auditLog)) target.auditLog = [];
+  target.auditLog.push({ time: nowStr, role: 'Domiciliario (novedad)', detail: reason + ' -> aviso enviado al cliente' });
+  saveDb(db);
+
+  let telegramSent = false;
+  if (target.telegramChatId && typeof sendTelegramMessage === 'function') {
+    await sendTelegramMessage(target.telegramChatId, clientMessage);
+    telegramSent = true;
+  }
+
+  return res.json({ ok: true, clientMessage, telegramSent, slaExcused: Boolean(target.slaExcused) });
+});

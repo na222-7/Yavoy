@@ -161,3 +161,114 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
     '</div>' +
   '</div>';
 };
+
+/* === YAVOY FIX DEFINITIVO V2: PIN + AVISAR + WA.ME === */
+(function () {
+  if (window.__yvDomiFixV2) return;
+  window.__yvDomiFixV2 = true;
+
+  function say(msg) {
+    if (typeof window.showToast === "function") window.showToast(msg);
+    else alert(msg);
+  }
+
+  function cardOrderId(scope) {
+    const txt = (scope && scope.innerText) || document.body.innerText || "";
+    const m = txt.match(/Pedir en tienda:\s*#?([A-Za-z0-9_-]{3,16})/i) || txt.match(/Chat pedido\s*#?([A-Za-z0-9_-]{3,16})/i);
+    return m ? m[1].replace(/^#/, "").trim() : "";
+  }
+
+  let stageBusy = false;
+  let stageTimer = null;
+
+  window.domiSetStage = async function (orderId, status, btnEl) {
+    const scope = (btnEl && btnEl.closest && btnEl.closest(".yv-dc")) || document;
+    const oid = String(orderId || cardOrderId(scope)).replace(/^#/, "").trim();
+    const pinInput = scope.querySelector("#domiPinConfirmInput") || document.getElementById("domiPinConfirmInput");
+    const pin = status === "Entregado" ? String((pinInput && pinInput.value) || "").replace(/\D/g, "") : "";
+    if (status === "Entregado" && pin.length !== 4) {
+      say("Ingresa el PIN de 4 dígitos que te entrega el cliente.");
+      if (pinInput) pinInput.focus();
+      return;
+    }
+    if (stageBusy) return;
+    stageBusy = true;
+    clearTimeout(stageTimer);
+    stageTimer = setTimeout(function () { stageBusy = false; }, 8000);
+    try {
+      const courierId = typeof getCc === "function" ? getCc() : (localStorage.getItem("yv_domi_cc") || localStorage.getItem("domiCedula") || "");
+      const courierName = typeof getName === "function" ? getName() : (localStorage.getItem("yv_domi_name") || "Domiciliario");
+      const res = await fetch("/api/orders/assign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: oid,
+          courierId: courierId,
+          courierName: courierName,
+          status: status,
+          actorRole: "domiciliario",
+          deliveryPin: pin
+        })
+      });
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok || data.ok === false) {
+        say(data.error || ("No se pudo confirmar (HTTP " + res.status + ")."));
+        return;
+      }
+      say(status === "Entregado" ? ("Entrega #" + oid + " confirmada.") : ("Pedido #" + oid + " actualizado."));
+    } catch (err) {
+      say("Error de conexión al confirmar la entrega.");
+    } finally {
+      clearTimeout(stageTimer);
+      stageBusy = false;
+    }
+  };
+
+  window.domiSendIncident = async function (orderId, phone, btnEl) {
+    const scope = (btnEl && btnEl.closest && btnEl.closest(".yv-dc")) || document;
+    const oid = String(orderId || cardOrderId(scope)).replace(/^#/, "").trim();
+    const sel = scope.querySelector("#domiIncidentSelect") || document.getElementById("domiIncidentSelect");
+    const reason = sel ? sel.value : "";
+    if (!reason) {
+      say("Elige qué te pasó antes de avisar.");
+      if (sel) sel.focus();
+      return;
+    }
+    try {
+      const res = await fetch("/api/orders/incident", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: oid, reason: reason })
+      });
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok || data.ok === false) {
+        say(data.error || ("No se pudo enviar el aviso (HTTP " + res.status + ")."));
+        return;
+      }
+      say(data.telegramSent ? "Aviso automático enviado al cliente por Telegram." : "Novedad guardada y mensaje listo para el cliente.");
+      const cleanPhone = String(phone || "").replace(/\D/g, "");
+      if (!data.telegramSent && cleanPhone) {
+        const wa = cleanPhone.startsWith("57") ? cleanPhone : "57" + cleanPhone;
+        window.open("https://wa.me" + wa + "?text=" + encodeURIComponent(data.clientMessage || ""), "_blank");
+      }
+    } catch (err) {
+      say("Error de conexión al enviar el aviso.");
+    }
+  };
+
+  document.addEventListener("click", function (e) {
+    const btn = e.target && e.target.closest ? e.target.closest("button") : null;
+    if (!btn) return;
+    const label = (btn.textContent || "").trim();
+    const card = btn.closest(".yv-dc") || document;
+    if (/^confirmar entrega$/i.test(label)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      window.domiSetStage(cardOrderId(card), "Entregado", btn);
+    } else if (/^avisar$/i.test(label) && card.querySelector("#domiIncidentSelect")) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      window.domiSendIncident(cardOrderId(card), "", btn);
+    }
+  }, true);
+})();

@@ -848,8 +848,11 @@ app.post('/api/stores/:storeId/assign-delivery', async (req, res) => {
     deliveryPin,
   };
 
+  if (!Array.isArray(shift.deliveries)) shift.deliveries = [];
   shift.deliveries.push(delivery);
+  store.currentShiftId = shift.shiftId;
   saveDb(db);
+  console.log('[PEDIDO-BOT] Guardado:', delivery.orderId, 'store:', store.storeId, 'shift:', shift.shiftId, 'total:', delivery.orderTotal, 'domi:', delivery.deliveryFee);
 
   await dispatchChannelCode({
     email: req.body.clientEmail || '',
@@ -1266,7 +1269,7 @@ function normalizePaymentMethod(rawText = '') {
 }
 
 function saveConfirmedOrderToSystem(session, tgUser, chatId = null) {
-  const storeKey = db.stores['tienda-ferre'] ? 'tienda-ferre' : Object.keys(db.stores || {})[0];
+  const storeEntries = Object.entries(db.stores || {}); const preferredId = session?.draft?.storeId || 'tienda-ferre'; const foundEntry = storeEntries.find(([k, v]) => k === preferredId || v?.storeId === preferredId) || storeEntries.find(([, v]) => v?.status === 'open') || storeEntries[0]; const storeKey = foundEntry ? foundEntry[0] : null;
   const store = storeKey ? db.stores[storeKey] : null;
   if (!store) return null;
 
@@ -1315,8 +1318,11 @@ function saveConfirmedOrderToSystem(session, tgUser, chatId = null) {
     deliveryPin,
   };
 
+  if (!Array.isArray(shift.deliveries)) shift.deliveries = [];
   shift.deliveries.push(delivery);
+  store.currentShiftId = shift.shiftId;
   saveDb(db);
+  console.log('[PEDIDO-BOT] Guardado:', delivery.orderId, 'store:', store.storeId, 'shift:', shift.shiftId, 'total:', delivery.orderTotal, 'domi:', delivery.deliveryFee);
   return delivery;
 }
 
@@ -1447,7 +1453,7 @@ function saveRawMenu(menuObj) {
 
 async function sendTelegramKeyboard(chatId, text, inlineKeyboard) {
   if (!TELEGRAM_BOT_TOKEN || !chatId) return;
-  const apiUrl = `https://telegram.org{TELEGRAM_BOT_TOKEN}/sendMessage`;
+  const apiUrl = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
   try {
     const r = await fetch(apiUrl, {
       method: 'POST',

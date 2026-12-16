@@ -1,4 +1,21 @@
 (function () {
+  if (window.__yvKillOldCliMenu) return;
+  window.__yvKillOldCliMenu = true;
+  const noop = function () {};
+  ["renderCliMenu", "renderClientMenu", "renderMenuCliente"].forEach((fn) => {
+    try {
+      Object.defineProperty(window, fn, {
+        configurable: true,
+        get: () => noop,
+        set: () => {}
+      });
+    } catch (_) {
+      window[fn] = noop;
+    }
+  });
+})();
+
+(function () {
   if (window.__yavoyClienteProV1) return;
   window.__yavoyClienteProV1 = true;
 
@@ -70,8 +87,7 @@
       const data = await res.json().catch(() => ({}));
       if (Array.isArray(data.items) && data.items.length) {
         catalog = data.items;
-      } else if (typeof MENU !== "undefined" && Array.isArray(MENU)) {
-        catalog = MENU.map((m) => ({ ...m, available: m.available !== false && !m.agotado }));
+      } else { catalog = []; }));
       }
     } catch (_) {}
     const beforeLen = cart.length;
@@ -84,6 +100,9 @@
       if (typeof showToast === "function") {
         showToast("Un producto de tu carrito se marcó como agotado y fue retirado.");
       }
+    }
+    if (Array.isArray(catalog) && catalog.length) {
+      catalog = catalog.filter((m) => !/burger barrio/i.test(String(m.store || "")));
     }
     renderMenu();
   }

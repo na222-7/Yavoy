@@ -42,6 +42,22 @@
     renderStoreMenuBox(true);
   };
 
+  window.yvEditItemPrice = async function (id, name, currentPrice, cat, desc) {
+    const raw = prompt("Nuevo precio en COP para \"" + name + "\":", String(currentPrice || 0));
+    if (raw === null) return;
+    const price = Math.max(0, Number(String(raw).replace(/\D/g, "") || 0));
+    const store = (document.getElementById("storeHeading")?.textContent || "Tienda Ferre").trim();
+    const res = await fetch("/api/menu/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, name, price, cat, desc, store })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) return notify(data.error || "No se pudo actualizar el precio.");
+    notify("Precio actualizado en " + name + ": " + cop(price));
+    renderStoreMenuBox(true);
+  };
+
   window.yvToggleMenuItem = async function (id, name, nextAvailable) {
     const res = await fetch("/api/menu/toggle", {
       method: "POST",

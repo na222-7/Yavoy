@@ -404,8 +404,8 @@
 
 
 (function () {
-  if (window.__yvAdminRealPresenceV2) return;
-  window.__yvAdminRealPresenceV2 = true;
+  if (window.__yvAdminRealPresenceV3) return;
+  window.__yvAdminRealPresenceV3 = true;
 
   const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let lastRowsHtml = "";
@@ -428,11 +428,11 @@
     if (listWrap && listWrap.innerHTML !== lastRowsHtml) {
       listWrap.innerHTML = lastRowsHtml;
     }
-    if (!fleetBox.dataset.yvGuard) {
-      fleetBox.dataset.yvGuard = "1";
+    if (!fleetBox.dataset.yvGuardV3) {
+      fleetBox.dataset.yvGuardV3 = "1";
       new MutationObserver(() => {
-        if (/Andr[eé]s R.|Juan P.|Mateo G.|Carlos M./i.test(fleetBox.textContent || "")) {
-          paintDom(fleetBox);
+        if (lastRowsHtml && listWrap && listWrap.innerHTML !== lastRowsHtml) {
+          listWrap.innerHTML = lastRowsHtml;
         }
       }).observe(fleetBox, { childList: true, subtree: true });
     }
@@ -442,40 +442,49 @@
     const fleetBox = findFleetBox();
     if (!fleetBox) return;
     try {
-      const [presRes, domRes] = await Promise.all([
+      const [presRes, fallbackRes, domRes] = await Promise.all([
         fetch("/api/domi/presence", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
+        fetch("/api/couriers", { cache: "no-store" }).then((r) => r.json()).catch(() => []),
         fetch("/api/domicilios", { cache: "no-store" }).then((r) => r.json()).catch(() => [])
       ]);
-      const couriers = (Array.isArray(presRes.couriers) ? presRes.couriers : []).filter(
-        (c) => !/Andr[eé]s R.|Juan P.|Mateo G.|Carlos M./i.test(String(c.name || ""))
+
+      const fromPresence = Array.isArray(presRes.couriers) ? presRes.couriers : [];
+      const fromFallback = Array.isArray(fallbackRes)
+        ? fallbackRes
+        : (Array.isArray(fallbackRes?.couriers) ? fallbackRes.couriers : []);
+      const source = fromPresence.length ? fromPresence : fromFallback;
+
+      const couriers = source.filter(
+        (c) => c && c.name && !/Andr[eé]s R.|Juan P.|Mateo G.|Carlos M./i.test(String(c.name))
       );
+
       const open = (Array.isArray(domRes) ? domRes : []).filter((d) => {
         if (d.cancelled) return false;
         const st = String(d.dispatchStatus || "").toLowerCase();
         return st !== "cancelled" && !st.includes("entregado");
       });
 
+      if (!couriers.length) return;
+
       const anyOnline = couriers.some((c) => c.online === true);
       lastTurnText = anyOnline ? "En turno" : "Fuera de turno";
 
-      if (!couriers.length) {
-        lastRowsHtml = '<div style="font-size:12px;color:#94a3b8;padding:8px 0;">Sin domiciliarios registrados.</div>';
-      } else {
-        lastRowsHtml = couriers.map((c) => {
-          const isOnline = c.online === true;
-          const inRoute = open.some((d) =>
-            String(d.courierName || "").toLowerCase() === String(c.name || "").toLowerCase()
-          );
-          const pill = inRoute ? "En ruta" : (isOnline ? "Libre" : "OFF");
-          const pillBg = inRoute ? "#fef3c7;color:#92400e" : (isOnline ? "#dcfce7;color:#166534" : "#f1f5f9;color:#334155");
-          const sub = inRoute ? "En ruta activa" : (isOnline ? "En línea" : "Desconectado");
-          return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(148,163,184,.16);">' +
-            '<div><div style="font-weight:700;font-size:13px;color:#f8fafc;">' + esc(c.name) + '</div>' +
-            '<div style="font-size:11.5px;color:#94a3b8;">' + sub + '</div></div>' +
-            '<span style="padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;background:' + pillBg + ';">' + pill + '</span>' +
-          '</div>';
-        }).join("");
-      }
+      lastRowsHtml = couriers.map((c) => {
+        const isOnline = c.online === true;
+        const inRoute = open.some((d) =>
+          String(d.courierName || "").toLowerCase() === String(c.name || "").toLowerCase()
+        );
+        const plate = c.plate ? " · Moto (" + esc(c.plate) + ")" : "";
+        const pill = inRoute ? "En ruta" : (isOnline ? "Libre" : "OFF");
+        const pillBg = inRoute ? "#fef3c7;color:#92400e" : (isOnline ? "#dcfce7;color:#166534" : "#f1f5f9;color:#334155");
+        const sub = (inRoute ? "En ruta activa" : (isOnline ? "En línea" : "Desconectado")) + plate;
+        return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(148,163,184,.16);">' +
+          '<div><div style="font-weight:700;font-size:13px;color:#f8fafc;">' + esc(c.name) + '</div>' +
+          '<div style="font-size:11.5px;color:#94a3b8;">' + sub + '</div></div>' +
+          '<span style="padding:3px 10px;border-radius:999px;font-size:11px;font-weight:800;background:' + pillBg + ';">' + pill + '</span>' +
+        '</div>';
+      }).join("");
+
       paintDom(fleetBox);
     } catch (_) {}
   }

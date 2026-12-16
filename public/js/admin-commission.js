@@ -39,11 +39,11 @@
     let node;
     while ((node = walker.nextNode())) {
       const t = node.nodeValue;
-      if (t && (t.includes("Ã") || t.includes("Â"))) {
+      if (t && (t.includes("�") || t.includes("�"))) {
         node.nodeValue = t
-          .replace(/Ã¡/g, "á").replace(/Ã©/g, "é").replace(/Ã­/g, "í")
-          .replace(/Ã³/g, "ó").replace(/Ãº/g, "ú").replace(/Ã±/g, "ñ")
-          .replace(/Â·/g, "·").replace(/Â/g, "");
+          .replace(/á/g, "�").replace(/é/g, "�").replace(/í/g, "�")
+          .replace(/ó/g, "�").replace(/ú/g, "�").replace(/ñ/g, "�")
+          .replace(/·/g, "�").replace(/�/g, "");
       }
     }
   }
@@ -84,11 +84,11 @@
         return !c || c.includes("por asignar") || c.includes("asignado");
       }).length;
 
-      const commCard = findCard("comisión gerencia") || findCard("comision gerencia");
+      const commCard = findCard("comisi�n gerencia") || findCard("comision gerencia");
       if (commCard) {
         const nextTitle = cfg.enabled
-          ? `Comisión Gerencia (${equivPct}% · $${Number(cfg.feePerDelivery).toLocaleString("es-CO")}/domi)`
-          : "Comisión Gerencia (Desactivada)";
+          ? `Comisi�n Gerencia (${equivPct}% � $${Number(cfg.feePerDelivery).toLocaleString("es-CO")}/domi)`
+          : "Comisi�n Gerencia (Desactivada)";
         const nextVal = cop(totalComm);
         if (commCard.firstElementChild && commCard.firstElementChild.textContent !== nextTitle) {
           commCard.firstElementChild.textContent = nextTitle;
@@ -101,7 +101,7 @@
           commCard.style.cursor = "pointer";
           commCard.title = "Clic para cambiar el valor fijo por domicilio (0 desactiva)";
           commCard.addEventListener("click", async () => {
-            const val = prompt("Comisión fija por domicilio en COP (0 para desactivar):", String(cfg.enabled ? cfg.feePerDelivery : 0));
+            const val = prompt("Comisi�n fija por domicilio en COP (0 para desactivar):", String(cfg.enabled ? cfg.feePerDelivery : 0));
             if (val === null) return;
             const num = Math.max(0, Number(String(val).replace(/\D/g, "") || 0));
             await fetch("/api/admin/commission", {
@@ -132,10 +132,10 @@
       });
 
       const thComm = Array.from(document.querySelectorAll("th")).find((th) =>
-        /comisi[oó]n/i.test(th.textContent || "")
+        /comisi[o�]n/i.test(th.textContent || "")
       );
       if (thComm) {
-        thComm.textContent = "COMISIÓN (% equiv.)";
+        thComm.textContent = "COMISI�N (% equiv.)";
         const tbody = thComm.closest("table")?.querySelector("tbody");
         if (tbody) {
           tbody.innerHTML = orders.map((d) => {
@@ -182,11 +182,11 @@
           return;
         }
         let cleanVal = val;
-        if (typeof cleanVal === 'string' && (cleanVal.includes('Ã') || cleanVal.includes('Â'))) {
+        if (typeof cleanVal === 'string' && (cleanVal.includes('�') || cleanVal.includes('�'))) {
           cleanVal = cleanVal
-            .replace(/Ã¡/g, 'á').replace(/Ã©/g, 'é').replace(/Ã­/g, 'í')
-            .replace(/Ã³/g, 'ó').replace(/Ãº/g, 'ú').replace(/Ã±/g, 'ñ')
-            .replace(/Â·/g, '·').replace(/Â/g, '');
+            .replace(/á/g, '�').replace(/é/g, '�').replace(/í/g, '�')
+            .replace(/ó/g, '�').replace(/ú/g, '�').replace(/ñ/g, '�')
+            .replace(/·/g, '�').replace(/�/g, '');
         }
         lockedValues.set(this, cleanVal);
         return desc.set.call(this, cleanVal);
@@ -195,7 +195,7 @@
   }
 
   function tagCards() {
-    const needles = ['comisión gerencia', 'comision gerencia', 'total domicilios hoy', 'pedidos registrados', 'en tienda / en ruta', 'por asignar'];
+    const needles = ['comisi�n gerencia', 'comision gerencia', 'total domicilios hoy', 'pedidos registrados', 'en tienda / en ruta', 'por asignar'];
     document.querySelectorAll('div, section, article').forEach((el) => {
       if (el.children.length < 2 || el.children.length > 4) return;
       const head = (el.firstElementChild?.textContent || '').trim().toLowerCase();
@@ -282,12 +282,12 @@
       // 2. Estado de Flota gestionado unicamente por updateFleetPresence
       // 3. Aviso inferior con cierre en "x"
       const alertEl = Array.from(document.querySelectorAll("div, p, span")).find(
-        (el) => el.children.length === 0 && /revisa [oó]rdenes pendientes|sin asignar en este momento|todas las [oó]rdenes tienen/i.test(el.textContent || "")
+        (el) => el.children.length === 0 && /revisa [o�]rdenes pendientes|sin asignar en este momento|todas las [o�]rdenes tienen/i.test(el.textContent || "")
       );
       if (alertEl && alertEl.parentElement && alertEl.parentElement.dataset.yvDismissed !== "1") {
         alertEl.textContent = unassignedCount > 0
-          ? "Tienes " + unassignedCount + (unassignedCount === 1 ? " orden sin asignar." : " órdenes sin asignar.")
-          : "Todas las órdenes activas tienen domiciliario.";
+          ? "Tienes " + unassignedCount + (unassignedCount === 1 ? " orden sin asignar." : " �rdenes sin asignar.")
+          : "Todas las �rdenes activas tienen domiciliario.";
         const closeBtn = Array.from(alertEl.parentElement.querySelectorAll("button, span")).find(
           (b) => (b.textContent || "").trim().toLowerCase() === "x"
         );
@@ -341,7 +341,7 @@
       el.style.cursor = "pointer";
       el.title = el.dataset.yvSlot === "courier"
         ? "Abrir ruta en Google Maps"
-        : "Ver ubicación en Google Maps";
+        : "Ver ubicaci�n en Google Maps";
     });
   }, 1500);
 })();
@@ -364,7 +364,7 @@
       const data = await fetch("/api/admin/clients", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
       const clients = Array.isArray(data.clients) ? data.clients : [];
       if (!clients.length) {
-        box.innerHTML = "<strong>Clientes registrados (0)</strong><div style='color:#94a3b8;margin-top:6px;'>Aún no hay cuentas de cliente registradas.</div>";
+        box.innerHTML = "<strong>Clientes registrados (0)</strong><div style='color:#94a3b8;margin-top:6px;'>A�n no hay cuentas de cliente registradas.</div>";
         return;
       }
       box.innerHTML =
@@ -378,8 +378,8 @@
               "<th style='padding:6px 8px;'>Nombre</th>" +
               "<th style='padding:6px 8px;'>Correo</th>" +
               "<th style='padding:6px 8px;'>Celular</th>" +
-              "<th style='padding:6px 8px;'>Dirección</th>" +
-              "<th style='padding:6px 8px;'>Autorización datos</th>" +
+              "<th style='padding:6px 8px;'>Direcci�n</th>" +
+              "<th style='padding:6px 8px;'>Autorizaci�n datos</th>" +
             "</tr></thead><tbody>" +
             clients.map((c) => {
               const dt = c.dataConsentAt ? new Date(c.dataConsentAt).toLocaleDateString("es-CO") : "Registrado";
@@ -455,7 +455,7 @@
       const source = fromPresence.length ? fromPresence : fromFallback;
 
       const couriers = source.filter(
-        (c) => c && c.name && !/Andr[eé]s R.|Juan P.|Mateo G.|Carlos M./i.test(String(c.name))
+        (c) => c && c.name && !/Andr[e�]s R.|Juan P.|Mateo G.|Carlos M./i.test(String(c.name))
       );
 
       const open = (Array.isArray(domRes) ? domRes : []).filter((d) => {
@@ -474,10 +474,10 @@
         const inRoute = open.some((d) =>
           String(d.courierName || "").toLowerCase() === String(c.name || "").toLowerCase()
         );
-        const plate = c.plate ? " · Moto (" + esc(c.plate) + ")" : "";
+        const plate = c.plate ? " � Moto (" + esc(c.plate) + ")" : "";
         const pill = inRoute ? "En ruta" : (isOnline ? "Libre" : "OFF");
         const pillBg = inRoute ? "#fef3c7;color:#92400e" : (isOnline ? "#dcfce7;color:#166534" : "#f1f5f9;color:#334155");
-        const sub = (inRoute ? "En ruta activa" : (isOnline ? "En línea" : "Desconectado")) + plate;
+        const sub = (inRoute ? "En ruta activa" : (isOnline ? "En l�nea" : "Desconectado")) + plate;
         return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(148,163,184,.16);">' +
           '<div><div style="font-weight:700;font-size:13px;color:#f8fafc;">' + esc(c.name) + '</div>' +
           '<div style="font-size:11.5px;color:#94a3b8;">' + sub + '</div></div>' +

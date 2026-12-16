@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   if (window.__yvClientOrderPro) return;
   window.__yvClientOrderPro = true;
 
@@ -103,7 +103,7 @@
     }
 
     if (!order) {
-      panel.innerHTML = '<div style="font-size:12.5px;color:#475569;text-align:center;">Cuando confirmes tu pedido verÃ¡s aquÃ­ su estado, tu PIN de entrega y el chat con el domiciliario.</div>';
+      panel.innerHTML = '<div style="font-size:12.5px;color:#475569;text-align:center;">Cuando confirmes tu pedido verás aquí su estado, tu PIN de entrega y el chat con el domiciliario.</div>';
       return;
     }
 
@@ -121,11 +121,11 @@
         '<span>Pedido ' + code + '</span>' +
         '<span style="background:#dcfce7;color:#166534;padding:3px 8px;border-radius:999px;font-size:11px;">' + status + '</span>' +
       '</div>' +
-      '<div style="font-size:12px;color:#334155;">Valor confirmado: <strong>' + totalTxt + '</strong> Â· Medio: <strong>' + pay + '</strong></div>' +
+      '<div style="font-size:12px;color:#334155;">Valor confirmado: <strong>' + totalTxt + '</strong> · Medio: <strong>' + pay + '</strong></div>' +
       '<div style="padding:12px;border-radius:12px;background:#f8fafc;border:1.5px dashed #16a34a;text-align:center;">' +
         '<div style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:.06em;">Tu PIN de entrega</div>' +
         '<div style="font-size:28px;font-weight:900;letter-spacing:6px;color:#0f172a;margin-top:4px;">' + pin + '</div>' +
-        '<div style="font-size:11px;color:#64748b;margin-top:2px;">EntrÃ©galo solo al recibir tu pedido</div>' +
+        '<div style="font-size:11px;color:#64748b;margin-top:2px;">Entrégalo solo al recibir tu pedido</div>' +
       '</div>' +
       '<div style="border-top:1px solid #e2e8f0;padding-top:8px;">' +
         '<div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:6px;">Chat con domiciliario (' + courier + ')</div>' +
@@ -141,7 +141,7 @@
       const msgs = loadChat(key);
       msgBox.innerHTML = msgs.length
         ? msgs.map((m) => '<div><strong>' + m.from + ':</strong> ' + m.text + '</div>').join("")
-        : '<div style="color:#64748b;">AÃºn no hay mensajes.</div>';
+        : '<div style="color:#64748b;">Aún no hay mensajes.</div>';
       msgBox.scrollTop = msgBox.scrollHeight;
     };
     renderMsgs();
@@ -238,7 +238,7 @@
               (m.time ? ' <span style="color:#94a3b8;font-size:10px;">' + escapeHtml(m.time) + '</span>' : '') +
             '</div>'
           ).join("")
-        : '<div style="color:#64748b;">AÃºn no hay mensajes.</div>';
+        : '<div style="color:#64748b;">Aún no hay mensajes.</div>';
       box.scrollTop = box.scrollHeight;
     } catch (_) {}
   }
@@ -382,7 +382,7 @@
               (m.time ? ' <span style="color:#94a3b8;font-size:10px;">' + esc(m.time) + '</span>' : '') +
             '</div>'
           ).join("")
-        : '<div style="color:#64748b;">AÃºn no hay mensajes.</div>';
+        : '<div style="color:#64748b;">Aún no hay mensajes.</div>';
       if (nearBottom) msgBox.scrollTop = msgBox.scrollHeight;
     } catch (_) {
     } finally {
@@ -444,7 +444,7 @@
             msgBox.dataset.yvSig = "";
             await refreshBox(k, p, msgBox);
           } catch (err) {
-            alert("Error de conexiÃ³n al enviar el mensaje.");
+            alert("Error de conexión al enviar el mensaje.");
           } finally {
             sendBtn.disabled = false;
           }

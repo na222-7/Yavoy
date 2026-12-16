@@ -1,11 +1,11 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Â¡Yavoy! - Plataforma de Domicilios</title>
+  <title>¡Yavoy! - Plataforma de Domicilios</title>
   
-  <!-- Icono de la pestaÃ±a del navegador (Favicon) -->
+  <!-- Icono de la pestaña del navegador (Favicon) -->
 <link rel="icon" type="image/png" href="public/img/web.png" />
 
 
@@ -17,7 +17,7 @@
 <script>
   (function () {
     const img = new Image();
-    img.src = "public/img/web.png"; // AsegÃºrate de que coincida con el nombre de tu archivo
+    img.src = "public/img/web.png"; // Asegúrate de que coincida con el nombre de tu archivo
     img.onload = function () {
       const size = 128;
       const canvas = document.createElement("canvas");
@@ -78,7 +78,7 @@
 }
 
 
-  /* ================= ANIMACIÃ“N DE CARGA RÃPIDA ================= */
+  /* ================= ANIMACI�"N DE CARGA RÁPIDA ================= */
 #splashScreen {
   position: fixed;
   inset: 0;
@@ -348,7 +348,7 @@
     <div class="splash-ring"></div>
     <img src="public/mascot.png" alt="Cargando Yavoy" class="splash-mascot" />
   </div>
-  <div class="splash-title">Â¡Yavoy<span>!</span></div>
+  <div class="splash-title">¡Yavoy<span>!</span></div>
   <div class="splash-bar">
     <div class="splash-bar-fill"></div>
   </div>
@@ -361,8 +361,8 @@
       </video>
       <div class="panel-bg-overlay"></div>
       <div class="left-header">
-        <h1 class="brand-title">Â¡Yavoy!</h1>
-        <p class="brand-subtitle">Entregas rÃ¡pidas y seguras</p>
+        <h1 class="brand-title">¡Yavoy!</h1>
+        <p class="brand-subtitle">Entregas rápidas y seguras</p>
         <p class="brand-desc">Tu pedido en camino, siempre a tiempo.</p>
       </div>
       <div class="mascot-stage">
@@ -380,9 +380,9 @@
         </div>
         <div class="legal-links">
           <a href="/privacidad.html">Privacidad</a>
-          <a href="/terminos.html">TÃ©rminos</a>
+          <a href="/terminos.html">Términos</a>
         </div>
-        <div>Â© 2026 YA VOY Â· Colombia</div>
+        <div>© 2026 YA VOY · Colombia</div>
       </footer>
     </section>
 
@@ -412,17 +412,17 @@
           </div>
           <div class="form-group">
             <i class="fa-solid fa-lock input-icon"></i>
-            <input id="cliPassInput" type="password" class="form-input" placeholder="ContraseÃ±a" required />
+            <input id="cliPassInput" type="password" class="form-input" placeholder="Contraseña" required />
             <i id="toggleCliPass" class="fa-regular fa-eye password-toggle"></i>
           </div>
           <div class="form-options">
             <label class="remember-me"><input id="rememberCli" type="checkbox" checked /> Recordarme</label>
-            <button type="button" class="link-btn" onclick="openAuthModal('recover-cliente')">Â¿Olvidaste tu contraseÃ±a?</button>
+            <button type="button" class="link-btn" onclick="openAuthModal('recover-cliente')">¿Olvidaste tu contraseña?</button>
           </div>
           <button type="submit" class="btn-submit">Ver mi pedido <i class="fa-solid fa-arrow-right"></i></button>
           <div class="error-msg" id="cliErrorMsg"></div>
           <div class="auth-footer-switch">
-            Â¿Eres nuevo? <button type="button" class="link-btn" onclick="openAuthModal('register-cliente')">Crear cuenta con cÃ³digo</button>
+            ¿Eres nuevo? <button type="button" class="link-btn" onclick="openAuthModal('register-cliente')">Crear cuenta con código</button>
           </div>
         </form>
 
@@ -430,17 +430,17 @@
         <form id="loginForm">
           <div class="form-group">
             <i class="fa-solid fa-lock input-icon"></i>
-            <input id="pinInput" type="password" inputmode="numeric" autocomplete="one-time-code" class="form-input pin-style" placeholder="â€¢â€¢â€¢â€¢" required />
+            <input id="pinInput" type="password" inputmode="numeric" autocomplete="one-time-code" class="form-input pin-style" placeholder="�?��?��?��?�" required />
             <i id="togglePin" class="fa-regular fa-eye password-toggle"></i>
           </div>
           <div class="form-options">
             <label class="remember-me"><input id="rememberStore" type="checkbox" checked /> Recordar tienda</label>
-            <button type="button" class="link-btn" onclick="openAuthModal('recover-tienda')">Â¿Olvidaste tu PIN?</button>
+            <button type="button" class="link-btn" onclick="openAuthModal('recover-tienda')">¿Olvidaste tu PIN?</button>
           </div>
-          <button type="submit" class="btn-submit">Iniciar SesiÃ³n <i class="fa-solid fa-arrow-right"></i></button>
+          <button type="submit" class="btn-submit">Iniciar Sesión <i class="fa-solid fa-arrow-right"></i></button>
           <div class="error-msg" id="errorMsg"></div>
           <div class="auth-footer-switch">
-            Â¿Tienes tienda? <button type="button" class="link-btn" onclick="openAuthModal('register-tienda')">Registrar mi tienda</button>
+            ¿Tienes tienda? <button type="button" class="link-btn" onclick="openAuthModal('register-tienda')">Registrar mi tienda</button>
           </div>
         </form>
 
@@ -448,28 +448,28 @@
         <form id="domiLoginForm" class="hidden">
           <div class="form-group">
             <i class="fa-regular fa-id-card input-icon"></i>
-            <input id="domiCedulaInput" type="text" inputmode="numeric" pattern="[0-9]{5,12}" class="form-input cedula-style" placeholder="Tu nÃºmero de cÃ©dula" required />
+            <input id="domiCedulaInput" type="text" inputmode="numeric" pattern="[0-9]{5,12}" class="form-input cedula-style" placeholder="Tu número de cédula" required />
           </div>
           <div class="form-options">
-            <label class="remember-me"><input id="rememberDomi" type="checkbox" checked /> Recordar cÃ©dula</label>
-            <button type="button" class="link-btn" onclick="openAuthModal('recover-domi')">Â¿No puedes ingresar?</button>
+            <label class="remember-me"><input id="rememberDomi" type="checkbox" checked /> Recordar cédula</label>
+            <button type="button" class="link-btn" onclick="openAuthModal('recover-domi')">¿No puedes ingresar?</button>
           </div>
           <button type="submit" class="btn-submit">Entrar en ruta <i class="fa-solid fa-arrow-right"></i></button>
           <div class="error-msg" id="domiErrorMsg"></div>
           <div class="auth-footer-switch">
-            Â¿Quieres repartir? <button type="button" class="link-btn" onclick="openAuthModal('register-domi')">Registrarme con cÃ³digo</button>
+            ¿Quieres repartir? <button type="button" class="link-btn" onclick="openAuthModal('register-domi')">Registrarme con código</button>
           </div>
         </form>
       </div>
     </section>
   </main>
 
-  <!-- MODAL REGISTRO / OTP / RECUPERACIÃ“N -->
+  <!-- MODAL REGISTRO / OTP / RECUPERACI�"N -->
   <div class="auth-modal-backdrop" id="authModal">
     <div class="auth-modal-card">
       <div class="modal-top">
         <h3 id="authModalTitle">Registro</h3>
-        <button type="button" class="modal-close" onclick="closeAuthModal()" aria-label="Cerrar">âœ•</button>
+        <button type="button" class="modal-close" onclick="closeAuthModal()" aria-label="Cerrar">�o.</button>
       </div>
       <div id="authModalBody"></div>
     </div>
@@ -480,7 +480,7 @@
     <header class="topbar">
       <div><button class="btn-exit" id="exitClienteBtn" type="button"><i class="fa-solid fa-right-from-bracket"></i> Salir</button></div>
       <div class="topbar-center">
-        <h2 class="store-heading">Â¡Yavoy! Cliente</h2>
+        <h2 class="store-heading">¡Yavoy! Cliente</h2>
         <div class="online-pill"><span class="online-dot"></span> Despacho activo en tu barrio</div>
       </div>
       <div class="topbar-right">
@@ -504,30 +504,30 @@
         <button class="chip-btn" type="button" data-cat="bebidas">Bebidas</button>
       </div>
       <div class="action-group">
-        <button class="act-btn" type="button" id="cliChangeAddrBtn"><i class="fa-solid fa-location-dot"></i> Cambiar direcciÃ³n</button>
-        <button class="act-btn" type="button" id="cliRepeatBtn"><i class="fa-solid fa-rotate-right"></i> Repetir Ãºltimo</button>
+        <button class="act-btn" type="button" id="cliChangeAddrBtn"><i class="fa-solid fa-location-dot"></i> Cambiar dirección</button>
+        <button class="act-btn" type="button" id="cliRepeatBtn"><i class="fa-solid fa-rotate-right"></i> Repetir último</button>
       </div>
     </div>
 
     <div class="dashboard-grid">
       <section class="panel-box">
         <h3 class="section-title">Seguimiento de tu orden <span class="count-tag" id="cliOrderTag">Sin orden</span></h3>
-        <p style="font-size:13px;color:var(--muted);margin-bottom:6px;">Entrega en: <strong id="cliAddrText">Cra 80 # 13A-40 Â· Pinares</strong></p>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:6px;">Entrega en: <strong id="cliAddrText">Cra 80 # 13A-40 · Pinares</strong></p>
         <div class="track-steps">
           <div class="step-pill done">Confirmado</div>
           <div class="step-pill done">En tienda</div>
           <div class="step-pill done">En ruta</div>
           <div class="step-pill">Entregado</div>
         </div>
-        <h3 class="section-title" style="margin-top:14px;">Tu carrito <span class="count-tag" id="cliCartCount">0 Ã­tems</span></h3>
-        <div id="cliCartList" style="font-size:13px;color:var(--muted);margin-bottom:10px;">Sin productos aÃºn.</div>
-        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>EnvÃ­o:</span><strong>$4.000</strong></div>
+        <h3 class="section-title" style="margin-top:14px;">Tu carrito <span class="count-tag" id="cliCartCount">0 ítems</span></h3>
+        <div id="cliCartList" style="font-size:13px;color:var(--muted);margin-bottom:10px;">Sin productos aún.</div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;"><span>Envío:</span><strong>$4.000</strong></div>
         <div style="display:flex;justify-content:space-between;font-size:16px;font-weight:800;margin-bottom:12px;"><span>Total:</span><span id="cliCartTotal">$4.000</span></div>
         <button class="btn-submit green-btn" type="button" id="cliConfirmOrderBtn">Pedir y recibir PIN <i class="fa-solid fa-paper-plane"></i></button>
       </section>
 
       <section class="panel-box">
-        <h3 class="section-title">MenÃº de tiendas <span class="count-tag">Guardado en servidor</span></h3>
+        <h3 class="section-title">Menú de tiendas <span class="count-tag">Guardado en servidor</span></h3>
         <div class="menu-grid" id="cliMenuGrid"></div>
       </section>
     </div>
@@ -539,7 +539,7 @@
       <div><button class="btn-exit" id="exitBtn" type="button"><i class="fa-solid fa-right-from-bracket"></i> Salir</button></div>
       <div class="topbar-center">
         <h2 class="store-heading" id="storeHeading">Tienda</h2>
-        <div class="online-pill"><span class="online-dot"></span> En lÃ­nea</div>
+        <div class="online-pill"><span class="online-dot"></span> En línea</div>
       </div>
       <div class="topbar-right">
         <div class="store-info-name" id="storeInfoName">Tienda</div>
@@ -589,7 +589,7 @@
       <div><button class="btn-exit" id="exitDomiBtn" type="button"><i class="fa-solid fa-right-from-bracket"></i> Salir</button></div>
       <div class="topbar-center">
         <h2 class="store-heading">Panel Domiciliario</h2>
-        <div class="online-pill" id="domiPill"><span class="online-dot"></span> En lÃ­nea</div>
+        <div class="online-pill" id="domiPill"><span class="online-dot"></span> En línea</div>
       </div>
       <div class="topbar-right">
         <div class="store-info-name" id="domiNameDisplay">Repartidor Yavoy</div>
@@ -632,7 +632,7 @@
     <div class="splash-ring"></div>
     <img src="public/mascot.png" alt="Cargando Yavoy" class="splash-mascot" />
   </div>
-  <div class="splash-title">Â¡Yavoy<span>!</span></div>
+  <div class="splash-title">¡Yavoy<span>!</span></div>
   <div class="splash-bar">
     <div class="splash-bar-fill"></div>
   </div>
@@ -642,7 +642,7 @@
 </div>
 
   <script>
-    /* ================= CERRAR ANIMACIÃ“N DE CARGA ================= */
+    /* ================= CERRAR ANIMACI�"N DE CARGA ================= */
 window.addEventListener("load", () => {
   const splash = document.getElementById("splashScreen");
   if (!splash) return;
@@ -694,9 +694,9 @@ window.addEventListener("load", () => {
     }
 
     const ROLE_COPY = {
-      cliente: "Ingresa con tu correo y contraseÃ±a",
+      cliente: "Ingresa con tu correo y contraseña",
       tienda: "Ingresa el PIN de tu tienda para abrir el panel",
-      domiciliario: "Ingresa tu cÃ©dula registrada para conectarte",
+      domiciliario: "Ingresa tu cédula registrada para conectarte",
     };
 
     document.getElementById("roleTabs")?.addEventListener("click", (e) => {
@@ -770,7 +770,7 @@ window.addEventListener("load", () => {
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        errEl.textContent = data.error || "No se pudo enviar el cÃ³digo.";
+        errEl.textContent = data.error || "No se pudo enviar el código.";
         return;
       }
       infoEl.innerHTML = `<div class="modal-info-box">${data.message}</div>`;
@@ -780,18 +780,18 @@ window.addEventListener("load", () => {
       authModal.classList.add("open");
 
       if (type === "register-cliente") {
-        authModalTitle.textContent = "Registro Cliente (con cÃ³digo)";
+        authModalTitle.textContent = "Registro Cliente (con código)";
         authModalBody.innerHTML = `
-          <p class="modal-desc">Completa tus datos y solicita un cÃ³digo de confirmaciÃ³n. No se permiten correos ni celulares repetidos.</p>
+          <p class="modal-desc">Completa tus datos y solicita un código de confirmación. No se permiten correos ni celulares repetidos.</p>
           <form id="regCliForm">
             <input class="modal-input" id="regCliName" type="text" placeholder="Nombre completo" required />
-            <input class="modal-input" id="regCliEmail" type="email" placeholder="Correo electrÃ³nico" required />
+            <input class="modal-input" id="regCliEmail" type="email" placeholder="Correo electrónico" required />
             <input class="modal-input" id="regCliPhone" type="tel" placeholder="Celular / WhatsApp" required />
-            <input class="modal-input" id="regCliAddr" type="text" placeholder="Barrio y direcciÃ³n" required />
-            <input class="modal-input" id="regCliPass" type="password" placeholder="ContraseÃ±a (mÃ­n. 4 caracteres)" required />
+            <input class="modal-input" id="regCliAddr" type="text" placeholder="Barrio y dirección" required />
+            <input class="modal-input" id="regCliPass" type="password" placeholder="Contraseña (mín. 4 caracteres)" required />
             <div class="otp-row">
-              <input class="modal-input" id="regCliOtp" type="text" inputmode="numeric" maxlength="6" placeholder="CÃ³digo 6 dÃ­gitos" required />
-              <button type="button" class="btn-otp" id="sendRegCliOtp">Enviar cÃ³digo</button>
+              <input class="modal-input" id="regCliOtp" type="text" inputmode="numeric" maxlength="6" placeholder="Código 6 dígitos" required />
+              <button type="button" class="btn-otp" id="sendRegCliOtp">Enviar código</button>
             </div>
             <div class="modal-err" id="regCliErr"></div>
             <div id="regCliInfo"></div>
@@ -833,25 +833,25 @@ window.addEventListener("load", () => {
             return;
           }
           closeAuthModal();
-          showToast("Â¡Cuenta registrada y guardada!");
+          showToast("¡Cuenta registrada y guardada!");
           enterClientePanel(data.client);
         });
       }
 
       if (type === "recover-cliente") {
-        authModalTitle.textContent = "Recuperar contraseÃ±a";
+        authModalTitle.textContent = "Recuperar contraseña";
         authModalBody.innerHTML = `
-          <p class="modal-desc">Solicita un cÃ³digo a tu correo registrado y define tu nueva contraseÃ±a.</p>
+          <p class="modal-desc">Solicita un código a tu correo registrado y define tu nueva contraseña.</p>
           <form id="recCliForm">
             <input class="modal-input" id="recCliEmail" type="email" placeholder="Tu correo registrado" required />
             <div class="otp-row">
-              <input class="modal-input" id="recCliOtp" type="text" inputmode="numeric" maxlength="6" placeholder="CÃ³digo 6 dÃ­gitos" required />
-              <button type="button" class="btn-otp" id="sendRecCliOtp">Enviar cÃ³digo</button>
+              <input class="modal-input" id="recCliOtp" type="text" inputmode="numeric" maxlength="6" placeholder="Código 6 dígitos" required />
+              <button type="button" class="btn-otp" id="sendRecCliOtp">Enviar código</button>
             </div>
-            <input class="modal-input" id="recCliNewPass" type="password" placeholder="Nueva contraseÃ±a" required />
+            <input class="modal-input" id="recCliNewPass" type="password" placeholder="Nueva contraseña" required />
             <div class="modal-err" id="recCliErr"></div>
             <div id="recCliInfo"></div>
-            <button class="btn-submit" type="submit">Cambiar contraseÃ±a</button>
+            <button class="btn-submit" type="submit">Cambiar contraseña</button>
           </form>
         `;
         const errEl = document.getElementById("recCliErr");
@@ -884,19 +884,19 @@ window.addEventListener("load", () => {
             errEl.textContent = data.error || "No se pudo actualizar.";
             return;
           }
-          infoEl.innerHTML = `<div class="modal-info-box">ContraseÃ±a actualizada. Ya puedes iniciar sesiÃ³n.</div>`;
+          infoEl.innerHTML = `<div class="modal-info-box">Contraseña actualizada. Ya puedes iniciar sesión.</div>`;
         });
       }
 
       if (type === "register-tienda") {
         authModalTitle.textContent = "Registrar Tienda";
         authModalBody.innerHTML = `
-          <p class="modal-desc">Crea tu tienda con un nombre y PIN Ãºnicos (no se permiten nombres, PINs ni celulares repetidos).</p>
+          <p class="modal-desc">Crea tu tienda con un nombre y PIN únicos (no se permiten nombres, PINs ni celulares repetidos).</p>
           <form id="regStoreForm">
-            <input class="modal-input" id="regStoreName" type="text" placeholder="Nombre Ãºnico de la tienda" required />
+            <input class="modal-input" id="regStoreName" type="text" placeholder="Nombre único de la tienda" required />
             <input class="modal-input" id="regStoreBarrio" type="text" placeholder="Barrio / Sector" required />
             <input class="modal-input" id="regStorePhone" type="tel" placeholder="Celular / WhatsApp" required />
-            <input class="modal-input" id="regStorePin" type="text" inputmode="numeric" maxlength="6" placeholder="PIN Ãºnico (4 a 6 nÃºmeros)" required />
+            <input class="modal-input" id="regStorePin" type="text" inputmode="numeric" maxlength="6" placeholder="PIN único (4 a 6 números)" required />
             <div class="modal-err" id="regStoreErr"></div>
             <div id="regStoreInfo"></div>
             <button class="btn-submit" type="submit">Guardar tienda</button>
@@ -932,12 +932,12 @@ window.addEventListener("load", () => {
       if (type === "recover-tienda") {
         authModalTitle.textContent = "Recuperar PIN de Tienda";
         authModalBody.innerHTML = `
-          <p class="modal-desc">Ingresa el celular registrado de la tienda para enviar un cÃ³digo de verificaciÃ³n a soporte/canal configurado.</p>
+          <p class="modal-desc">Ingresa el celular registrado de la tienda para enviar un código de verificación a soporte/canal configurado.</p>
           <form id="recStoreForm">
             <input class="modal-input" id="recStorePhone" type="tel" placeholder="Celular registrado de la tienda" required />
             <div class="modal-err" id="recStoreErr"></div>
             <div id="recStoreInfo"></div>
-            <button class="btn-submit" type="submit">Solicitar cÃ³digo de PIN</button>
+            <button class="btn-submit" type="submit">Solicitar código de PIN</button>
           </form>
         `;
         const errEl = document.getElementById("recStoreErr");
@@ -955,21 +955,21 @@ window.addEventListener("load", () => {
       }
 
       if (type === "register-domi") {
-        authModalTitle.textContent = "Registro Domiciliario (con cÃ³digo)";
+        authModalTitle.textContent = "Registro Domiciliario (con código)";
         authModalBody.innerHTML = `
-          <p class="modal-desc">Registra tus datos y confirma el cÃ³digo. No se permiten cÃ©dulas, celulares ni placas repetidas.</p>
+          <p class="modal-desc">Registra tus datos y confirma el código. No se permiten cédulas, celulares ni placas repetidas.</p>
           <form id="regDomiForm">
             <input class="modal-input" id="regDomiName" type="text" placeholder="Nombre completo" required />
-            <input class="modal-input" id="regDomiCedula" type="text" inputmode="numeric" pattern="[0-9]{5,12}" placeholder="NÃºmero de cÃ©dula (Ãºnico)" required />
-            <input class="modal-input" id="regDomiPhone" type="tel" placeholder="Celular / WhatsApp (Ãºnico)" required />
+            <input class="modal-input" id="regDomiCedula" type="text" inputmode="numeric" pattern="[0-9]{5,12}" placeholder="Número de cédula (único)" required />
+            <input class="modal-input" id="regDomiPhone" type="tel" placeholder="Celular / WhatsApp (único)" required />
             <select class="modal-select" id="regDomiVehicle">
-              <option value="Moto">VehÃ­culo: Moto</option>
-              <option value="Bicicleta">VehÃ­culo: Bicicleta</option>
+              <option value="Moto">Vehículo: Moto</option>
+              <option value="Bicicleta">Vehículo: Bicicleta</option>
             </select>
-            <input class="modal-input" id="regDomiPlaca" type="text" placeholder="Placa (Ãºnica si aplica)" />
+            <input class="modal-input" id="regDomiPlaca" type="text" placeholder="Placa (única si aplica)" />
             <div class="otp-row">
-              <input class="modal-input" id="regDomiOtp" type="text" inputmode="numeric" maxlength="6" placeholder="CÃ³digo 6 dÃ­gitos" required />
-              <button type="button" class="btn-otp" id="sendRegDomiOtp">Enviar cÃ³digo</button>
+              <input class="modal-input" id="regDomiOtp" type="text" inputmode="numeric" maxlength="6" placeholder="Código 6 dígitos" required />
+              <button type="button" class="btn-otp" id="sendRegDomiOtp">Enviar código</button>
             </div>
             <div class="modal-err" id="regDomiErr"></div>
             <div id="regDomiInfo"></div>
@@ -1010,7 +1010,7 @@ window.addEventListener("load", () => {
             return;
           }
           closeAuthModal();
-          showToast("Â¡Domiciliario registrado!");
+          showToast("¡Domiciliario registrado!");
           enterDomiPanel(data.courier);
         });
       }
@@ -1018,12 +1018,12 @@ window.addEventListener("load", () => {
       if (type === "recover-domi") {
         authModalTitle.textContent = "Soporte acceso Domiciliario";
         authModalBody.innerHTML = `
-          <p class="modal-desc">Ingresa tu celular para recibir un cÃ³digo de verificaciÃ³n y validar tu cÃ©dula.</p>
+          <p class="modal-desc">Ingresa tu celular para recibir un código de verificación y validar tu cédula.</p>
           <form id="recDomiForm">
             <input class="modal-input" id="recDomiPhone" type="tel" placeholder="Tu celular registrado" required />
             <div class="modal-err" id="recDomiErr"></div>
             <div id="recDomiInfo"></div>
-            <button class="btn-submit" type="submit">Enviar cÃ³digo de soporte</button>
+            <button class="btn-submit" type="submit">Enviar código de soporte</button>
           </form>
         `;
         const errEl = document.getElementById("recDomiErr");
@@ -1082,9 +1082,9 @@ window.addEventListener("load", () => {
       const countEl = document.getElementById("cliCartCount");
       const totalEl = document.getElementById("cliCartTotal");
       const kpiEl = document.getElementById("cliCartKpi");
-      countEl.textContent = `${cliCart.length} ${cliCart.length === 1 ? "Ã­tem" : "Ã­tems"}`;
+      countEl.textContent = `${cliCart.length} ${cliCart.length === 1 ? "ítem" : "ítems"}`;
       if (!cliCart.length) {
-        listEl.innerHTML = "Sin productos aÃºn.";
+        listEl.innerHTML = "Sin productos aún.";
         totalEl.textContent = "$4.000";
         kpiEl.textContent = "$0";
         return;
@@ -1093,7 +1093,7 @@ window.addEventListener("load", () => {
       listEl.innerHTML = cliCart.map((c, i) => `
         <div class="cart-row">
           <span>${c.name}</span>
-          <div><strong>${fmtCOP(c.price)}</strong> <button type="button" style="border:none;background:none;color:#dc2626;cursor:pointer;font-weight:700;" onclick="remCliItem(${i})">âœ•</button></div>
+          <div><strong>${fmtCOP(c.price)}</strong> <button type="button" style="border:none;background:none;color:#dc2626;cursor:pointer;font-weight:700;" onclick="remCliItem(${i})">�o.</button></div>
         </div>
       `).join("");
       totalEl.textContent = fmtCOP(sub + 4000);
@@ -1120,10 +1120,10 @@ window.addEventListener("load", () => {
     });
 
     document.getElementById("cliChangeAddrBtn")?.addEventListener("click", () => {
-      const val = prompt("Nueva direcciÃ³n y barrio:", document.getElementById("cliAddrText").textContent);
+      const val = prompt("Nueva dirección y barrio:", document.getElementById("cliAddrText").textContent);
       if (val && val.trim()) {
         document.getElementById("cliAddrText").textContent = val.trim();
-        showToast("DirecciÃ³n actualizada");
+        showToast("Dirección actualizada");
       }
     });
 
@@ -1219,7 +1219,7 @@ window.addEventListener("load", () => {
       }
       container.innerHTML = storeDeliveries.map((d) => `
         <article class="order-item active">
-          <div class="order-top"><span class="order-client">${d.orderId} Â· ${d.neighborhood}</span><span class="status-pill st-ruta">${d.dispatchStatus}</span></div>
+          <div class="order-top"><span class="order-client">${d.orderId} · ${d.neighborhood}</span><span class="status-pill st-ruta">${d.dispatchStatus}</span></div>
           <div class="order-meta"><span>Domi: ${d.courierName}</span><strong>${fmtCOP(d.orderTotal)}</strong></div>
           <div class="order-meta"><span>Hora: ${d.assignedAt}</span><span>PIN: ${d.deliveryPin || "----"}</span></div>
         </article>
@@ -1321,7 +1321,7 @@ window.addEventListener("load", () => {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) {
-          errorMsg.textContent = data.error || "PIN invÃ¡lido";
+          errorMsg.textContent = data.error || "PIN inválido";
           return;
         }
         if (rememberStore?.checked) localStorage.setItem("yavoy_store", JSON.stringify(data.store));
@@ -1353,10 +1353,10 @@ window.addEventListener("load", () => {
 
       const availEl = document.getElementById("domiAvailList");
       availEl.innerHTML = !domiList.length
-        ? `<p style="font-size:13px;color:var(--muted);">No hay domicilios registrados aÃºn.</p>`
+        ? `<p style="font-size:13px;color:var(--muted);">No hay domicilios registrados aún.</p>`
         : domiList.map((o) => `
           <div class="order-item">
-            <div class="order-top"><span class="order-client">${o.orderId} Â· ${o.neighborhood}</span><span class="status-pill st-ruta">${fmtCOP(o.deliveryFee)}</span></div>
+            <div class="order-top"><span class="order-client">${o.orderId} · ${o.neighborhood}</span><span class="status-pill st-ruta">${fmtCOP(o.deliveryFee)}</span></div>
             <div class="order-meta"><span>Tienda: ${o.storeName}</span><strong>${fmtCOP(o.orderTotal)}</strong></div>
             <div class="order-actions"><button class="mini-btn ok" type="button" onclick="selectDomiOrder('${o.orderId}')">Tomar ruta</button></div>
           </div>
@@ -1372,7 +1372,7 @@ window.addEventListener("load", () => {
       document.getElementById("domiStepTag").textContent = `Pedido ${domiCurrent.orderId}`;
       cardEl.innerHTML = `
         <div class="route-card">
-          <div class="order-top"><span class="order-client" style="font-size:16px;">${domiCurrent.orderId} Â· ${domiCurrent.neighborhood}</span><span class="status-pill st-llegando">${domiCurrent.dispatchStatus}</span></div>
+          <div class="order-top"><span class="order-client" style="font-size:16px;">${domiCurrent.orderId} · ${domiCurrent.neighborhood}</span><span class="status-pill st-llegando">${domiCurrent.dispatchStatus}</span></div>
           <p style="font-size:13px;margin-top:6px;"><strong>Tienda:</strong> ${domiCurrent.storeName}</p>
           <p style="font-size:13px;"><strong>Total pedido:</strong> ${fmtCOP(domiCurrent.orderTotal)}</p>
           <p style="font-size:12px;color:var(--muted);margin-top:4px;">PIN de prueba para este pedido: 
@@ -1412,7 +1412,7 @@ window.addEventListener("load", () => {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) {
-          errEl.textContent = data.error || "CÃ©dula no registrada";
+          errEl.textContent = data.error || "Cédula no registrada";
           return;
         }
         enterDomiPanel(data.courier);
@@ -1458,7 +1458,7 @@ window.addEventListener("load", () => {
   });
 </script>
 <style>
-  /* TransiciÃ³n suave para la pantalla de carga */
+  /* Transición suave para la pantalla de carga */
   .yavoy-fade-out {
     opacity: 0 !important;
     transform: scale(1.03);
@@ -1475,7 +1475,7 @@ window.addEventListener("load", () => {
           // Activa el desvanecimiento suave
           el.classList.add('yavoy-fade-out');
           
-          // La oculta por completo cuando termina la animaciÃ³n (600 ms)
+          // La oculta por completo cuando termina la animación (600 ms)
           setTimeout(() => {
             el.style.display = 'none';
           }, 600);
@@ -1547,7 +1547,7 @@ window.addEventListener("load", () => {
           ? 'margin-left:auto;background:#ffffff;color:#07090f;font-weight:700;'
           : 'margin-right:auto;background:#1e293b;color:#ffffff;border:1px solid rgba(255,255,255,0.2);') +
         '"><div style="font-size:10px;opacity:0.72;margin-bottom:2px;">' +
-        String(sender).replace(/</g, "&lt;") + (time ? " Â· " + time : "") +
+        String(sender).replace(/</g, "&lt;") + (time ? " · " + time : "") +
         '</div><div>' + String(m.text || "").replace(/</g, "&lt;") + '</div></div>';
     }).join("");
     box.scrollTop = box.scrollHeight;
@@ -1708,7 +1708,7 @@ window.addEventListener("load", () => {
     const chatInput = inputs.find((el) => {
       const r = el.getBoundingClientRect();
       const ph = (el.placeholder || "").toLowerCase();
-      return r.width > 40 && r.height > 20 && !ph.includes("buscar") && !ph.includes("cÃ©dula") && !ph.includes("pin");
+      return r.width > 40 && r.height > 20 && !ph.includes("buscar") && !ph.includes("cédula") && !ph.includes("pin");
     });
     if (chatInput && chatInput.parentElement && chatInput.parentElement.parentElement) {
       const box = chatInput.parentElement.parentElement;
@@ -1770,7 +1770,7 @@ document.querySelectorAll("button").forEach(b => {
 window.__yavoyClosedBannerStyle = true;
 setInterval(() => {
   document.querySelectorAll("#chatMessages div, #storeChatMessages div, .chat-messages div").forEach(el => {
-    if (el.textContent && el.textContent.trim() === "ðŸ”’ Chat finalizado" && !el.dataset.styledClosed) {
+    if (el.textContent && el.textContent.trim() === "�Y"' Chat finalizado" && !el.dataset.styledClosed) {
       el.dataset.styledClosed = "1";
       el.style.textAlign = "center";
       el.style.margin = "10px auto";
@@ -1807,7 +1807,7 @@ setInterval(() => {
         const txt = bubble.textContent || "";
         if (txt.includes("Chat finalizado")) return;
 
-        const isGerencia = /gerencia|admin|Â¡ya voy!/i.test(txt);
+        const isGerencia = /gerencia|admin|¡ya voy!/i.test(txt);
         bubble.dataset.hasAvatar = "1";
 
         const row = document.createElement("div");
@@ -1819,7 +1819,7 @@ setInterval(() => {
           (isGerencia
             ? "background:#16a34a;color:#fff;border:1.5px solid #86efac;"
             : "background:#1e293b;color:#38bdf8;border:1.5px solid rgba(56,189,248,0.5);");
-        av.textContent = isGerencia ? "ðŸ°" : "ðŸª";
+        av.textContent = isGerencia ? "�Y��" : "�Y��";
 
         bubble.style.margin = "0";
         bubble.parentNode.insertBefore(row, bubble);

@@ -341,6 +341,9 @@ app.post('/api/auth/request-otp', async (req, res) => {
 });
 
 app.post('/api/cliente/register', (req, res) => {
+  if (req.body && req.body.dataConsent === false) {
+    return res.status(400).json({ ok: false, error: 'Debes autorizar el tratamiento de datos personales (Ley 1581 de 2012).' });
+  }
   const { name, email, phone, addr, password, otp } = req.body || {};
   const cleanEmail = String(email || '').trim().toLowerCase();
   const cleanPhone = normalizePhone(phone);
@@ -2813,4 +2816,33 @@ app.post('/api/orders/incident', async (req, res) => {
   }
 
   return res.json({ ok: true, clientMessage, telegramSent, slaExcused: Boolean(target.slaExcused) });
+});
+
+
+app.get('/api/menu', (req, res) => {
+  try {
+    const file = path.join(__dirname, 'menu_rapido.json');
+    const raw = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
+    const list = Array.isArray(raw) ? raw : (raw.items || raw.menu || raw.productos || []);
+    const items = list.map((it, idx) => {
+      const soldOut =
+        it.agotado === true ||
+        it.available === false ||
+        it.disponible === false ||
+        (it.stock !== undefined && Number(it.stock) <= 0);
+      return {
+        id: it.id || ('item-' + (idx + 1)),
+        cat: String(it.cat || it.categoria || 'todos').toLowerCase(),
+        storeId: it.storeId || 'tienda-ferre',
+        store: it.store || it.tienda || 'Tienda Ferre',
+        name: it.name || it.nombre || 'Producto',
+        desc: it.desc || it.descripcion || '',
+        price: Math.max(0, Number(it.price ?? it.precio ?? 0)),
+        available: !soldOut
+      };
+    });
+    res.json({ ok: true, items });
+  } catch (err) {
+    res.json({ ok: true, items: [] });
+  }
 });

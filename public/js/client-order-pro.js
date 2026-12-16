@@ -524,3 +524,39 @@
     renderUnderButton(saved);
   }, 1000);
 })();
+
+
+(function () {
+  if (window.__yvInstantShortObserver) return;
+  window.__yvInstantShortObserver = true;
+  const RE = /\bYV-[a-z0-9]+-([a-z0-9]{3,6})\b/gi;
+
+  function shortenNode(n) {
+    if (!n) return;
+    if (n.nodeType === 3) {
+      const p = n.parentElement;
+      if (!p || p.tagName === "SCRIPT" || p.tagName === "STYLE" || p.tagName === "INPUT" || p.tagName === "TEXTAREA") return;
+      if (RE.test(n.nodeValue)) {
+        RE.lastIndex = 0;
+        n.nodeValue = n.nodeValue.replace(RE, (_, tail) => "#" + String(tail).toUpperCase());
+      }
+      return;
+    }
+    if (n.nodeType === 1) {
+      const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+      let t;
+      while ((t = w.nextNode())) shortenNode(t);
+    }
+  }
+
+  shortenNode(document.body);
+  const mo = new MutationObserver((muts) => {
+    for (const m of muts) {
+      if (m.type === "characterData") shortenNode(m.target);
+      else m.addedNodes.forEach(shortenNode);
+    }
+  });
+  if (document.body) {
+    mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+})();

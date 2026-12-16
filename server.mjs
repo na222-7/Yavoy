@@ -3332,3 +3332,25 @@ function cleanupFinishedOrderChats() {
 
 setTimeout(() => { try { cleanupFinishedOrderChats(); } catch (_) {} }, 15000);
 setInterval(() => { try { cleanupFinishedOrderChats(); } catch (_) {} }, 30 * 60 * 1000);
+
+// === PURGA AUTOMATICA DE PEDIDOS PEGADOS O DUPLICADOS ===
+function purgeStuckDeliveries() {
+  if (!db || !db.shifts || typeof db.shifts !== 'object') return 0;
+  let removed = 0;
+  for (const shift of Object.values(db.shifts)) {
+    if (!Array.isArray(shift.deliveries)) continue;
+    const seen = new Set();
+    const clean = [];
+    for (const d of shift.deliveries) {
+      if (!d || typeof d !== 'object') { removed++; continue; }
+      const id = String(d.orderId || d.id || '').trim();
+      if (!id || seen.has(id)) { removed++; continue; }
+      seen.add(id);
+      clean.push(d);
+    }
+    shift.deliveries = clean;
+  }
+  if (removed > 0 && typeof saveDb === 'function') saveDb(db);
+  return removed;
+}
+setTimeout(() => { try { purgeStuckDeliveries(); } catch (_) {} }, 5000);

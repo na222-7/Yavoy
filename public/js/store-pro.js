@@ -107,7 +107,7 @@ window.renderYavoyStageBar = function (statusText) {
       const coords = hasRealGps ? [order.courierLng, order.courierLat] : [DOSQUEBRADAS_POS[0] + Math.cos(angle) * offset, DOSQUEBRADAS_POS[1] + Math.sin(angle) * offset];
       const marker = new maplibregl.Marker({ color: hasRealGps ? "#ea580c" : "#0f172a" })
         .setLngLat(coords)
-        .setPopup(new maplibregl.Popup().setHTML(`<strong>${order.orderId}</strong><br>${order.neighborhood}<br>${order.dispatchStatus}${hasRealGps ? " · 📡 GPS EN VIVO" : " · 📍 Zona aprox."}`))
+        .setPopup(new maplibregl.Popup().setHTML(`<strong>${String(order.orderId || "").replace(/^YV-[a-z0-9]+-([a-z0-9]{3,6})$/i, "#order").toUpperCase()}</strong><br>${order.neighborhood}<br>${order.dispatchStatus}${hasRealGps ? " · 📡 GPS EN VIVO" : " · 📍 Zona aprox."}`))
         .addTo(liveMap);
       mapMarkers.push(marker);
     });

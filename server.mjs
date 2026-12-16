@@ -1,3 +1,4 @@
+import { hashPassword, verifyPassword } from './password-hash.mjs';
 import { issueEmailOtp, verifyEmailOtp, sendLegalOtpEmail } from './otp-mailer.mjs';
 import { calculateFairDeliveryQuote, readjustActiveOrders, computePlatformFee, reportLocalRain } from './fair-tariff.mjs';
 import mongoose from 'mongoose';
@@ -324,6 +325,43 @@ app.post('/api/auth/request-otp', async (req, res, next) => {
 
 
 const __yvEmailRecoverHook = true;
+
+const __yvClientLoginHashHook = true;
+app.post(['/api/cliente/login', '/api/auth/login'], (req, res, next) => {
+  const b = req.body || {};
+  const role = String(b.role || 'cliente').toLowerCase();
+  const email = String(b.email || '').trim().toLowerCase();
+  const pass = String(b.password || b.pass || '').trim();
+  if (role !== 'cliente' || !email || !pass) return next();
+
+  db.clients = Array.isArray(db.clients) ? db.clients : [];
+  const cli = db.clients.find((c) => String(c.email || '').toLowerCase() === email);
+  if (!cli) return res.status(401).json({ ok: false, error: 'Correo o contraseña incorrectos.' });
+  if (!verifyPassword(pass, cli.password)) {
+    return res.status(401).json({ ok: false, error: 'Correo o contraseña incorrectos.' });
+  }
+  if (!String(cli.password || '').startsWith('scrypt:')) {
+    cli.password = hashPassword(pass);
+    saveDb(db);
+  }
+  return res.json({
+    ok: true,
+    client: { id: cli.id, name: cli.name, email: cli.email, phone: cli.phone, addr: cli.addr }
+  });
+});
+
+app.get('/api/admin/clients', (req, res) => {
+  const list = (Array.isArray(db.clients) ? db.clients : []).map((c) => ({
+    id: c.id || '',
+    name: c.name || 'Sin nombre',
+    email: c.email || '',
+    phone: c.phone || '',
+    addr: c.addr || '',
+    dataConsentAt: c.dataConsentAt || c.termsAcceptedAt || ''
+  }));
+  res.json({ ok: true, total: list.length, clients: list });
+});
+
 app.post(['/api/cliente/recover', '/api/auth/recover', '/api/auth/reset-password'], (req, res, next) => {
   const b = req.body || {};
   const email = String(b.email || '').trim().toLowerCase();
@@ -341,7 +379,7 @@ app.post(['/api/cliente/recover', '/api/auth/recover', '/api/auth/reset-password
   if (newPass.length < 4) {
     return res.status(400).json({ ok: false, error: 'La nueva contraseña debe tener al menos 4 caracteres.' });
   }
-  cli.password = newPass;
+  cli.password = hashPassword(newPass);
   cli.passwordUpdatedAt = new Date().toISOString();
   saveDb(db);
   return res.json({ ok: true, message: 'Contraseña actualizada correctamente.' });
@@ -370,7 +408,7 @@ app.post('/api/cliente/register', (req, res, next) => {
     email: cleanEmail,
     phone: String(phone || '').trim(),
     addr: String(addr || '').trim(),
-    password: String(password || ''),
+    password: hashPassword(password || ''),
     termsAcceptedAt: nowIso,
     dataConsentAt: nowIso
   };

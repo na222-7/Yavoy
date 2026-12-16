@@ -358,3 +358,59 @@
     });
   }, 1500);
 })();
+(function () {
+  if (window.__yavoyAdminClientsList) return;
+  window.__yavoyAdminClientsList = true;
+
+  const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  async function renderAdminClients() {
+    let box = document.getElementById("yvAdminClientsCard");
+    if (!box) {
+      box = document.createElement("section");
+      box.id = "yvAdminClientsCard";
+      box.style.cssText = "margin:16px auto;max-width:1280px;padding:16px 18px;border-radius:14px;background:#0f172a;border:1px solid #1e293b;color:#f8fafc;font-size:13px;";
+      document.body.appendChild(box);
+    }
+
+    try {
+      const data = await fetch("/api/admin/clients", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
+      const clients = Array.isArray(data.clients) ? data.clients : [];
+      if (!clients.length) {
+        box.innerHTML = "<strong>Clientes registrados (0)</strong><div style='color:#94a3b8;margin-top:6px;'>Aún no hay cuentas de cliente registradas.</div>";
+        return;
+      }
+      box.innerHTML =
+        "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;'>" +
+          "<strong>Clientes registrados (" + clients.length + ")</strong>" +
+          "<span style='font-size:11px;color:#86efac;'>Claves protegidas con hash scrypt (Ley 1581)</span>" +
+        "</div>" +
+        "<div style='overflow-x:auto;'>" +
+          "<table style='width:100%;border-collapse:collapse;font-size:12px;'>" +
+            "<thead><tr style='text-align:left;color:#94a3b8;border-bottom:1px solid #334155;'>" +
+              "<th style='padding:6px 8px;'>Nombre</th>" +
+              "<th style='padding:6px 8px;'>Correo</th>" +
+              "<th style='padding:6px 8px;'>Celular</th>" +
+              "<th style='padding:6px 8px;'>Dirección</th>" +
+              "<th style='padding:6px 8px;'>Autorización datos</th>" +
+            "</tr></thead><tbody>" +
+            clients.map((c) => {
+              const dt = c.dataConsentAt ? new Date(c.dataConsentAt).toLocaleDateString("es-CO") : "Registrado";
+              return "<tr style='border-bottom:1px solid #1e293b;'>" +
+                "<td style='padding:6px 8px;font-weight:700;'>" + esc(c.name) + "</td>" +
+                "<td style='padding:6px 8px;'>" + esc(c.email) + "</td>" +
+                "<td style='padding:6px 8px;'>" + esc(c.phone || "-") + "</td>" +
+                "<td style='padding:6px 8px;'>" + esc(c.addr || "-") + "</td>" +
+                "<td style='padding:6px 8px;color:#86efac;'>" + esc(dt) + "</td>" +
+              "</tr>";
+            }).join("") +
+          "</tbody></table>" +
+        "</div>";
+    } catch (_) {}
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    renderAdminClients();
+    setInterval(renderAdminClients, 8000);
+  });
+})();

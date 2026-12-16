@@ -173,3 +173,40 @@ window.domiSetStage = async function (orderId, status, btnEl) {
     if (btnEl) btnEl.disabled = false;
   }
 };
+
+window.yvHandleDeliverySlide = function(input) {
+  const wrap = input.closest('.yv-slide-wrap');
+  if (!wrap) return;
+  const knob = wrap.querySelector('.yv-slide-knob');
+  const val = parseInt(input.value, 10) || 0;
+
+  if (knob) {
+    const maxLeft = wrap.clientWidth - knob.offsetWidth - 6;
+    knob.style.left = (3 + (maxLeft * val) / 100) + 'px';
+  }
+
+  if (val >= 95 && !wrap.dataset.done) {
+    wrap.dataset.done = '1';
+    const orderId = wrap.getAttribute('data-oid');
+    const pinInput = document.getElementById('domiPinConfirmInput');
+    const pin = pinInput ? pinInput.value.trim() : '';
+
+    // Ejecuta aquí tu función de confirmar entrega si ya tienes una
+    if (typeof window.confirmarEntrega === 'function') {
+      window.confirmarEntrega(orderId, pin);
+    } else if (typeof window.yvConfirmDelivery === 'function') {
+      window.yvConfirmDelivery(orderId, pin);
+    }
+  }
+};
+
+window.yvResetDeliverySlide = function(input) {
+  const wrap = input.closest('.yv-slide-wrap');
+  if (!wrap || wrap.dataset.done) return;
+  input.value = 0;
+  const knob = wrap.querySelector('.yv-slide-knob');
+  if (knob) {
+    knob.style.left = '3px';
+  }
+};
+

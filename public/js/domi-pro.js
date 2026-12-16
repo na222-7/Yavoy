@@ -40,9 +40,9 @@
     await window.domiSetStage(orderId, "En ruta");
   };
 
-  window.domiSetStage = async function (orderId, status) {
+  window.domiSetStage = async function (orderId, status, btnEl) {
     if (busy) return;
-    const pinInput = document.getElementById("domiPinConfirmInput");
+    const scope = btnEl && btnEl.closest ? (btnEl.closest(".yv-dc") || document) : document; const pinInput = scope.querySelector("#domiPinConfirmInput") || document.getElementById("domiPinConfirmInput");
     const pin = status === "Entregado" ? String(pinInput?.value || "").replace(/\D/g, "") : "";
     if (status === "Entregado" && pin.length !== 4) {
       notify("Ingresa el PIN de 4 dígitos que te entrega el cliente.");

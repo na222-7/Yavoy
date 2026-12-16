@@ -1,27 +1,36 @@
 
-window.domiSendIncident = async function (orderId, phone) {
-  const sel = document.getElementById("domiIncidentSelect");
+window.domiSendIncident = async function (orderId, phone, btnEl) {
+  const say = (msg) => {
+    if (typeof showToast === "function") showToast(msg);
+    else alert(msg);
+  };
+  const scope = btnEl && btnEl.closest ? (btnEl.closest(".yv-dc") || document) : document;
+  const sel = scope.querySelector("#domiIncidentSelect") || document.getElementById("domiIncidentSelect");
   const reason = sel ? sel.value : "";
   if (!reason) {
-    if (typeof showToast === "function") showToast("Elige qué te pasó antes de avisar.");
+    say("Elige qué te pasó antes de avisar.");
+    sel?.focus();
     return;
   }
-  const res = await fetch("/api/orders/incident", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ orderId, reason })
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.ok) {
-    if (typeof showToast === "function") showToast(data.error || "No se pudo enviar el aviso.");
-    return;
-  }
-  if (typeof showToast === "function") {
-    showToast(data.telegramSent ? "Aviso automático enviado al cliente por Telegram." : "Novedad guardada y mensaje listo para el cliente.");
-  }
-  if (!data.telegramSent && phone) {
-    const wa = phone.startsWith("57") ? phone : "57" + phone;
-    window.open("https://wa.me" + wa + "?text=" + encodeURIComponent(data.clientMessage), "_blank");
+  try {
+    const res = await fetch("/api/orders/incident", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderId, reason })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      say(data.error || ("No se pudo enviar el aviso (HTTP " + res.status + ")."));
+      return;
+    }
+    say(data.telegramSent ? "Aviso automático enviado al cliente por Telegram." : "Novedad guardada y mensaje listo para el cliente.");
+    const cleanPhone = String(phone || "").replace(/\D/g, "");
+    if (!data.telegramSent && cleanPhone) {
+      const wa = cleanPhone.startsWith("57") ? cleanPhone : "57" + cleanPhone;
+      window.open("https://wa.me" + wa + "?text=" + encodeURIComponent(data.clientMessage || ""), "_blank");
+    }
+  } catch (err) {
+    say("Error de conexión al enviar el aviso.");
   }
 };
 
@@ -112,7 +121,7 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
       '</div>'
     : '<div class="yv-dc-pinrow">' +
         '<input id="domiPinConfirmInput" class="yv-dc-pin" type="text" inputmode="numeric" maxlength="4" value="' + esc(ctx.prevPin) + '" placeholder="PIN cliente (4)" autocomplete="off" />' +
-        '<button class="yv-dc-ok" type="button" onclick="domiSetStage(\'' + esc(o.orderId) + '\', \'Entregado\')">Confirmar entrega</button>' +
+        '<button class="yv-dc-ok" type="button" onclick="domiSetStage(\'' + esc(o.orderId) + '\', \'Entregado\', this)">Confirmar entrega</button>' +
       '</div>';
 
   return '<div class="yv-dc ' + (slaState === "ok" ? "" : slaState) + '">' +
@@ -148,7 +157,7 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
         '<option value="tienda">Demora en tienda</option>' +
         '<option value="emergencia">Accidente / emergencia</option>' +
       '</select>' +
-      '<button class="yv-dc-step" type="button" onclick="domiSendIncident(\'' + esc(o.orderId) + '\', \'' + esc(ctx.phone || "") + '\')">Avisar</button>' +
+      '<button class="yv-dc-step" type="button" onclick="domiSendIncident(\'' + esc(o.orderId) + '\', \'' + esc(ctx.phone || "") + '\', this)">Avisar</button>' +
     '</div>' +
   '</div>';
 };

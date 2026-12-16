@@ -429,16 +429,22 @@
           const t = (inp.value || "").trim();
           if (!k || !t || sendBtn.disabled) return;
           sendBtn.disabled = true;
-          inp.value = "";
           try {
-            await fetch("/api/order-chat/" + encodeURIComponent(k), {
+            const r = await fetch("/api/order-chat/" + encodeURIComponent(k), {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ from: "Domiciliario", text: t, pin: p })
             });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || d.ok === false) {
+              alert(d.error || ("No se pudo enviar el mensaje (HTTP " + r.status + ")."));
+              return;
+            }
+            inp.value = "";
             msgBox.dataset.yvSig = "";
             await refreshBox(k, p, msgBox);
-          } catch (_) {
+          } catch (err) {
+            alert("Error de conexión al enviar el mensaje.");
           } finally {
             sendBtn.disabled = false;
           }

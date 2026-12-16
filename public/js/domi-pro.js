@@ -230,7 +230,7 @@
       const titleText = "Resumen del turno (" + delivered.length + " entregas) · Neto: " + cop(netRuns + tipsTotal);
       const bodyHtml =
         "<div>Efectivo recaudado en puerta: <strong>" + cop(cashCollected) + "</strong></div>" +
-        "<div>Neto carreras (descontando comisión Yavoy): <strong>" + cop(netRuns) + "</strong></div>" +
+        "<div>Valor carreras por kilometraje: <strong>" + cop(netRuns) + "</strong></div>" +
         "<div>Propinas voluntarias (100% tuyas): <strong>" + cop(tipsTotal) + "</strong></div>";
       const sumEl = summary.querySelector("summary");
       if (!sumEl) {

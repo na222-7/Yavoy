@@ -1403,7 +1403,7 @@ Si definitivamente NO es un comprobante de pago (ej. una selfie o paisaje), resp
     // 2. Respaldo con Gemini Vision
     if (yavoyAi) {
       const resp = await yavoyAi.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         contents: [prompt, { inlineData: { mimeType: 'image/jpeg', data: base64Data } }]
       });
       const raw = (resp?.text || '').replace(/```json|```/g, '').trim();
@@ -1643,7 +1643,7 @@ DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efe
     return cleanText || null;
   };
   if (yavoyAi) {
-    const modelos = [process.env.GEMINI_MODEL || 'gemini-2.5-flash'];
+    const modelos = [process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'];
     for (const modelName of [...new Set(modelos)]) {
       try {
         const resp = await yavoyAi.models.generateContent({ model: modelName, contents: `${systemPrompt}\n\nResponde al cliente:` });

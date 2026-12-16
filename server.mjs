@@ -2846,3 +2846,40 @@ app.get('/api/menu', (req, res) => {
     res.json({ ok: true, items: [] });
   }
 });
+
+
+app.post('/api/menu/toggle', (req, res) => {
+  try {
+    const targetId = String(req.body?.id || '').trim();
+    const targetName = String(req.body?.name || '').trim().toLowerCase();
+    const nextAvailable = Boolean(req.body?.available);
+    const file = path.join(__dirname, 'menu_rapido.json');
+    const raw = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
+    const isArr = Array.isArray(raw);
+    const key = !isArr ? (raw.items ? 'items' : raw.menu ? 'menu' : 'productos') : null;
+    const list = isArr ? raw : (raw[key] || []);
+
+    let updated = null;
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      const itemId = String(it.id || ('item-' + (i + 1)));
+      const itemName = String(it.name || it.nombre || '').trim().toLowerCase();
+      if ((targetId && itemId === targetId) || (targetName && itemName === targetName)) {
+        it.available = nextAvailable;
+        it.disponible = nextAvailable;
+        it.agotado = !nextAvailable;
+        updated = { id: itemId, name: it.name || it.nombre || 'Producto', available: nextAvailable };
+        break;
+      }
+    }
+
+    if (!updated) {
+      return res.status(404).json({ ok: false, error: 'Producto no encontrado en menu_rapido.json.' });
+    }
+    const out = isArr ? list : { ...raw, [key]: list };
+    fs.writeFileSync(file, JSON.stringify(out, null, 2), 'utf8');
+    return res.json({ ok: true, item: updated });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});

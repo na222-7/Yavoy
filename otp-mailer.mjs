@@ -1,34 +1,47 @@
-const otpStore = new Map();
-const OTP_TTL_MS = 10 * 60 * 1000;
+import fs from 'node:fs';
+import path from 'node:path';
+
+const OTP_FILE = path.join(process.cwd(), '.email-otps.json');
+const OTP_TTL_MS = 15 * 60 * 1000;
+
+function readStore() {
+  try {
+    if (!fs.existsSync(OTP_FILE)) return {};
+    return JSON.parse(fs.readFileSync(OTP_FILE, 'utf8')) || {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function writeStore(obj) {
+  try {
+    fs.writeFileSync(OTP_FILE, JSON.stringify(obj), 'utf8');
+  } catch (_) {}
+}
 
 export function issueEmailOtp(email, purpose = 'register') {
   const cleanEmail = String(email || '').trim().toLowerCase();
   const code = String(Math.floor(100000 + Math.random() * 900000));
-  const key = purpose + ':' + cleanEmail;
-  otpStore.set(key, { code, expiresAt: Date.now() + OTP_TTL_MS });
+  const store = readStore();
+  store[cleanEmail] = { code, purpose, expiresAt: Date.now() + OTP_TTL_MS };
+  writeStore(store);
   return code;
 }
 
-export function verifyEmailOtp(email, code, purpose = 'register') {
+export function verifyEmailOtp(email, code) {
   const cleanEmail = String(email || '').trim().toLowerCase();
-  const cleanCode = String(code || '').trim();
-  const candidates = [purpose, 'recover', 'reset', 'register'];
-  for (const p of candidates) {
-    const key = p + ':' + cleanEmail;
-    const entry = otpStore.get(key);
-    if (!entry) continue;
-    if (Date.now() > entry.expiresAt) {
-      otpStore.delete(key);
-      continue;
-    }
-    if (cleanCode === entry.code) {
-      otpStore.delete(key);
-      return true;
-    }
+  const cleanCode = String(code || '').replace(/\D/g, '').trim();
+  if (!cleanEmail || cleanCode.length !== 6) return false;
+  const store = readStore();
+  const entry = store[cleanEmail];
+  if (!entry) return false;
+  if (Date.now() > Number(entry.expiresAt || 0)) {
+    delete store[cleanEmail];
+    writeStore(store);
+    return false;
   }
-  return false;
+  return String(entry.code) === cleanCode;
 }
-
 export async function sendLegalOtpEmail({ to, code, purpose = 'register' }) {
   const apiKey = process.env.RESEND_API_KEY || '';
   const from = process.env.MAIL_FROM || '¡Ya voy! <onboarding@resend.dev>';

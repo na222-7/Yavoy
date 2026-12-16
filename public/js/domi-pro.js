@@ -87,7 +87,7 @@
   
   let domiOnline = false;
 
-  async function syncPresenceButton() {
+  async function syncPresenceButton() { document.getElementById("domiPresenceToggleBtn")?.remove(); return;
     const actions = document.querySelector("#domiWrap .action-group");
     if (!actions) return;
     let btn = document.getElementById("domiPresenceToggleBtn");
@@ -131,7 +131,7 @@
     paintPresenceBtn(btn);
   }
 
-  function paintPresenceBtn(btn) {
+  function paintPresenceBtn(btn) { btn?.remove(); return;
     if (!btn) return;
     btn.textContent = domiOnline ? "En línea (pasar a OFF)" : "OFF (ponerme En línea)";
     btn.style.background = domiOnline ? "#16a34a" : "#334155";
@@ -336,7 +336,7 @@
   if (window.__yavoyDomiOnlineOffBarV1) return;
   window.__yavoyDomiOnlineOffBarV1 = true;
 
-  let currentOnline = false;
+  let currentOnline = localStorage.getItem("yv_domi_manual_online") !== "false";
 
   function readDomiIdentity() {
     const wrap = document.getElementById("domiWrap");
@@ -365,11 +365,11 @@
     }
     if (onBtn) {
       onBtn.disabled = false; onBtn.style.cursor = "pointer";
-      onBtn.style.opacity = currentOnline ? "0.55" : "1";
+      onBtn.style.opacity = "1";
     }
     if (offBtn) {
       offBtn.disabled = false; offBtn.style.cursor = "pointer";
-      offBtn.style.opacity = !currentOnline ? "0.55" : "1";
+      offBtn.style.opacity = "1";
     }
 
     const wrap = document.getElementById("domiWrap");

@@ -1,3 +1,4 @@
+import { checkAbuseShield, handleSmartBotTurn, buildBotRulesAddendum } from './bot-brain.mjs';
 import { hashPassword, verifyPassword } from './password-hash.mjs';
 import { issueEmailOtp, verifyEmailOtp, sendLegalOtpEmail } from './otp-mailer.mjs';
 import { calculateFairDeliveryQuote, readjustActiveOrders, computePlatformFee, reportLocalRain } from './fair-tariff.mjs';
@@ -224,6 +225,33 @@ const db = loadDb();
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+
+app.get('/api/owner/blocked-ips', (req, res) => {
+  const map = db.blockedClients && typeof db.blockedClients === 'object' ? db.blockedClients : {};
+  const list = Object.entries(map).map(([key, v]) => ({
+    key,
+    strikes: Number(v.strikes || 0),
+    permanent: Boolean(v.permanent),
+    blockedUntil: Number(v.blockedUntil || 0),
+    updatedAt: v.updatedAt || ''
+  }));
+  res.json({ ok: true, blocked: list });
+});
+
+app.post('/api/owner/unblock-ip', (req, res) => {
+  const ownerPin = String(process.env.OWNER_PIN || process.env.MOD_ACCESS_PIN || '1234').trim();
+  const supplied = String(req.body?.ownerPin || '').trim();
+  if (supplied !== ownerPin) {
+    return res.status(403).json({ ok: false, error: 'Solo el propietario puede desbloquear accesos con su PIN.' });
+  }
+  const key = String(req.body?.key || '').trim();
+  if (db.blockedClients && key && db.blockedClients[key]) {
+    delete db.blockedClients[key];
+    saveDb(db);
+  }
+  res.json({ ok: true });
+});
 
 app.get('/api/domi/presence', (req, res) => {
   const list = (Array.isArray(db.couriers) ? db.couriers : []).map((c) => ({
@@ -1508,6 +1536,7 @@ Tono y personalidad:
 - JAMÁS muestres rasgos de robot ni uses respuestas frías o mecánicas. Ten memoria y coherencia lógica en todo el chat.
 
 REGLAS ESTRICTAS:
+${buildBotRulesAddendum()}
 3. CUMPLIMIENTO LEGAL (Ley 1581 de 2012, Decreto 1377 de 2013 y Ley 1480 de 2011): Antes de confirmar cualquier pedido o recoger datos personales (propios o de un tercero que recibe), informa siempre el valor total cerrado (productos + domicilio + recargos aplicables) y pide que el cliente confirme respondiendo "ACEPTO" tras revisar Términos y Condiciones (https://yavoy-nd6a.onrender.com/terminos.html) y Política de Privacidad (https://yavoy-nd6a.onrender.com/privacidad.html). Aclara que los datos se tratan únicamente para gestionar, entregar y dar soporte al pedido.
 
 1. SOLO ofrece lo que está en DISPONIBLES HOY. Si algo NO aparece aquí, está AGOTADO: jamás lo ofrezcas ni digas que tenemos de todo.
@@ -1617,6 +1646,12 @@ async function openDirectStoreChat(chatId, slug) {
 async function handleAdminWebBridge(chatId, text) {
   const clean = String(text || '').trim();
   const lower = clean.toLowerCase();
+  const _shieldKey = 'tg:' + String(chatId);
+  const _shield = checkAbuseShield(db, _shieldKey, clean);
+  if (_shield.changed && typeof saveDb === 'function') saveDb(db);
+  if (_shield.blocked) return _shield.reply;
+  const _smartReply = handleSmartBotTurn(session, clean);
+  if (_smartReply) return _smartReply;
   if (['/chats', 'chats', '/chat', 'chat', '/abrirchat', 'abrir chat', '/notificaciones', 'notificaciones'].includes(lower)) {
     await showChatsInbox(chatId);
     return null;

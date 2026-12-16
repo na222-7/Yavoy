@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   if (window.__yavoyMapRainTouchV1) return;
   window.__yavoyMapRainTouchV1 = true;
 
@@ -86,7 +86,7 @@
         const stTxt = String(d.dispatchStatus || "").toLowerCase();
         return /ruta|camino|llegando|recog/.test(stTxt);
       });
-      if (inRoute && inRoute.neighborhood) {
+      const _dw = document.getElementById("domiWrap"); const _inDomi = Boolean(_dw && getComputedStyle(_dw).display !== "none"); if (_inDomi && inRoute && inRoute.neighborhood) {
         pill.style.display = "block";
         pill.textContent = "Destino en ruta: " + inRoute.neighborhood;
       } else {

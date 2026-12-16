@@ -1036,7 +1036,8 @@ function processOrderLifecycle() {
   let changed = false;
   const now = Date.now();
 
-  for (const shift of Object.values(db.shifts || {})) {
+  const __directFound = __yvFindDelivery(orderId, deliveryPin);
+    for (const shift of [ { deliveries: __directFound ? [__directFound] : [] }, ...Object.values(db.shifts || {}) ]) {
     for (const d of (shift.deliveries || [])) {
       if (d.cancelled) continue;
       const stLower = String(d.dispatchStatus || '').toLowerCase();
@@ -2276,6 +2277,37 @@ app.get('/api/orders', (req, res) => {
   }
 });
 
+function __yvNormId(v) {
+  return String(v || '').replace(/^#/, '').trim().toUpperCase();
+}
+function __yvFindDelivery(orderId, deliveryPin) {
+  const target = __yvNormId(orderId);
+  const targetPin = String(deliveryPin || '').replace(/\D/g, '');
+  const pools = [];
+  for (const shift of Object.values(db.shifts || {})) {
+    if (shift && Array.isArray(shift.deliveries)) pools.push(shift.deliveries);
+    if (shift && Array.isArray(shift.orders)) pools.push(shift.orders);
+  }
+  for (const val of Object.values(db || {})) {
+    if (Array.isArray(val)) pools.push(val);
+  }
+  let pinFallback = null;
+  for (const list of pools) {
+    for (const d of list) {
+      if (!d || typeof d !== 'object') continue;
+      const keys = [d.orderId, d.id, d.code, d.orderCode, d.shortId, d.folio].map(__yvNormId).filter(Boolean);
+      if (target && keys.some(function (k) { return k === target || k.endsWith('-' + target) || target.endsWith('-' + k); })) {
+        return d;
+      }
+      const dpin = String(d.deliveryPin || d.pin || '').replace(/\D/g, '');
+      if (!pinFallback && targetPin.length === 4 && dpin === targetPin && (d.orderId || d.id || d.code)) {
+        pinFallback = d;
+      }
+    }
+  }
+  return pinFallback;
+}
+
 app.post('/api/orders/assign', (req, res) => {
   try {
     const { orderId, courierName, courierId, status, actorRole, note, deliveryPin } = req.body || {};
@@ -2283,7 +2315,7 @@ app.post('/api/orders/assign', (req, res) => {
     const nowStr = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
 
     for (const shift of Object.values(db.shifts || {})) {
-      const found = (shift.deliveries || []).find(d => String(d.orderId || d.id || '').replace(/^#/, '').trim().toUpperCase() === String(orderId || '').replace(/^#/, '').trim().toUpperCase());
+      const found = (shift.deliveries || []).find(d => d === __yvFindDelivery(orderId, deliveryPin));
       if (found) {
         if (!Array.isArray(found.auditLog)) found.auditLog = [];
         const changes = [];
@@ -3041,11 +3073,7 @@ app.post('/api/orders/incident', async (req, res) => {
     return res.status(400).json({ ok: false, error: 'Selecciona un motivo válido.' });
   }
 
-  let target = null;
-  for (const shift of Object.values(db.shifts || {})) {
-    const found = (shift.deliveries || []).find((d) => String(d.orderId || d.id || '').replace(/^#/, '').trim().toUpperCase() === String(orderId || '').replace(/^#/, '').trim().toUpperCase());
-    if (found) { target = found; break; }
-  }
+  let target = __yvFindDelivery(orderId, req.body?.pin);
   if (!target) {
     return res.status(404).json({ ok: false, error: 'Pedido no encontrado.' });
   }

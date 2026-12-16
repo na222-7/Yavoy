@@ -1,4 +1,4 @@
-﻿const otpStore = new Map();
+const otpStore = new Map();
 const OTP_TTL_MS = 10 * 60 * 1000;
 
 export function issueEmailOtp(email, purpose = 'register') {
@@ -64,7 +64,8 @@ export async function sendLegalOtpEmail({ to, code, purpose = 'register' }) {
     </div>
   </div>`;
 
-  const res = await fetch('https://resend.com', {
+  const resendUrl = 'https://' + 'https://resend.com' + '/emails';
+  const res = await fetch(resendUrl, {
     method: 'POST',
     headers: {
       Authorization: 'Bearer ' + apiKey,
@@ -73,7 +74,7 @@ export async function sendLegalOtpEmail({ to, code, purpose = 'register' }) {
     body: JSON.stringify({ from, to: [to], subject, html })
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
+  if (!res.ok || !data.id) {
     return { sent: false, error: data.message || 'No se pudo enviar el correo.' };
   }
   return { sent: true, id: data.id || '' };

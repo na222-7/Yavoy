@@ -364,11 +364,11 @@
       badge.style.color = currentOnline ? "#166534" : "#991b1b";
     }
     if (onBtn) {
-      onBtn.disabled = currentOnline;
+      onBtn.disabled = false; onBtn.style.cursor = "pointer";
       onBtn.style.opacity = currentOnline ? "0.55" : "1";
     }
     if (offBtn) {
-      offBtn.disabled = !currentOnline;
+      offBtn.disabled = false; offBtn.style.cursor = "pointer";
       offBtn.style.opacity = !currentOnline ? "0.55" : "1";
     }
 

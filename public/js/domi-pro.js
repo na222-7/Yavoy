@@ -550,6 +550,6 @@
 
   window.addEventListener("DOMContentLoaded", () => {
     unlockAvailableButtons();
-    setInterval(unlockAvailableButtons, 1200);
+    
   });
 })();

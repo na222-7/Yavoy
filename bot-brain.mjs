@@ -1,4 +1,4 @@
-﻿export const PAYMENT_METHODS = [
+export const PAYMENT_METHODS = [
   { id: 'tarjeta', label: 'Tarjeta (débito / crédito)' },
   { id: 'nequi', label: 'Nequi' },
   { id: 'bancolombia', label: 'Bancolombia' },
@@ -115,7 +115,7 @@ export function handleSmartBotTurn(session, text) {
 export function buildBotRulesAddendum() {
   const names = PAYMENT_METHODS.map((p) => p.label).join(', ');
   return [
-    `4. MÉTODOS DE PAGO DISPONIBLES: ${names}. Carta digital: agrega aquí el enlace oficial de tu carta cuando la publiques.`,
+    `4. MÉTODOS DE PAGO DISPONIBLES: ${names}. Carta digital en vivo (fotos, precios y agotados): https://yavoy-nd6a.onrender.com/carta.html`,
     '5. CAMBIO A EFECTIVO SIN FRICCIÓN: si al cliente no le carga el comprobante o falla la transferencia/tarjeta (en pedidos propios), pásalo de inmediato a Efectivo y continúa el pedido sin reiniciar el menú.',
     '6. CONTINUIDAD DEL HILO: si el cliente tarda unos segundos o minutos en responder mientras está ordenando, NUNCA reenvíes el mensaje de bienvenida ni el menú completo; retoma exactamente el último paso pendiente.',
     '7. VENTAS ALTAS (> $80.000 COP): cuando el subtotal supere $80.000 COP, usa tono consultivo y de cierre seguro: resume cada ítem, sugiere bebida o acompañamiento que combine, confirma dirección exacta y prioridad en despacho.',

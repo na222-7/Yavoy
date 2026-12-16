@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   if (window.__yavoyStoreMenuCleanV3) return;
   window.__yavoyStoreMenuCleanV3 = true;
 
@@ -39,6 +39,23 @@
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) return notify(data.error || "No se pudo eliminar.");
     notify(name + " eliminado del menú.");
+    renderStoreMenuBox(true);
+  };
+
+  window.yvEditItemName = async function (id, currentName, price, cat, desc) {
+    const raw = prompt("Nuevo nombre para el producto:", String(currentName || ""));
+    if (raw === null) return;
+    const name = String(raw).trim();
+    if (!name) return notify("El nombre no puede quedar vacío.");
+    const store = (document.getElementById("storeHeading")?.textContent || "Tienda Ferre").trim();
+    const res = await fetch("/api/menu/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, name, price, cat, desc, store })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) return notify(data.error || "No se pudo actualizar el nombre.");
+    notify("Nombre actualizado a: " + name);
     renderStoreMenuBox(true);
   };
 
@@ -205,6 +222,7 @@
               '</div>' +
               '<div style="display:flex;flex-direction:column;gap:4px;">' +
                 '<button type="button" class="mini-btn' + (ok ? " ok" : "") + '" onclick="yvToggleMenuItem(' + idArg + ',' + nameArg + ',' + (!ok) + ')">' + (ok ? "Disponible" : "Agotado") + '</button>' +
+                '<button type="button" class="mini-btn" style="font-size:10.5px;" onclick="yvEditItemName(' + idArg + ',' + nameArg + ',' + priceNum + ',' + catArg + ',' + descArg + ')">Nombre</button>' +
                 '<button type="button" class="mini-btn" style="font-size:10.5px;" onclick="yvEditItemPrice(' + idArg + ',' + nameArg + ',' + priceNum + ',' + catArg + ',' + descArg + ')">Precio</button>' +
                 '<label class="mini-btn" style="text-align:center;cursor:pointer;font-size:10.5px;">Foto<input type="file" accept="image/*" style="display:none;" onchange="yvChangeItemPhoto(' + idArg + ',' + nameArg + ',' + priceNum + ',' + catArg + ',' + descArg + ',this)" /></label>' +
                 '<button type="button" class="mini-btn" style="color:#b91c1c;border-color:#fecaca;background:#fef2f2;font-size:10.5px;" onclick="yvDeleteMenuItem(' + idArg + ',' + nameArg + ')">Eliminar</button>' +

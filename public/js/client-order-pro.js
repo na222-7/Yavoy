@@ -199,3 +199,122 @@
   }
   setInterval(tick, 1500);
 })();
+
+(function () {
+  if (window.__yvOrderChatSync) return;
+  window.__yvOrderChatSync = true;
+
+  function normKey(raw) {
+    const s = String(raw || "").trim().toUpperCase().replace(/^#/, "");
+    const m = s.match(/^YV-[A-Z0-9]+-([A-Z0-9]{3,6})$/);
+    return (m ? m[1] : s).replace(/[^A-Z0-9_-]/g, "").slice(0, 32);
+  }
+
+  function escapeHtml(t) {
+    return String(t || "").replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+
+  function activeOrderKey() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("yv_last_client_order") || "null");
+      if (saved && (saved.orderId || saved.id)) return normKey(saved.orderId || saved.id);
+    } catch (_) {}
+    const txt = document.body ? document.body.innerText || "" : "";
+    const m = txt.match(/Pedido\s+#([A-Z0-9]{3,6})/i) || txt.match(/\bYV-[A-Z0-9]+-([A-Z0-9]{3,6})\b/i);
+    return m ? normKey(m[1]) : "";
+  }
+
+  async function pullMessages(key, box) {
+    if (!key || !box) return;
+    try {
+      const r = await fetch("/api/order-chat/" + encodeURIComponent(key));
+      if (!r.ok) return;
+      const data = await r.json();
+      const msgs = Array.isArray(data.messages) ? data.messages : [];
+      box.innerHTML = msgs.length
+        ? msgs.map((m) =>
+            '<div style="padding:3px 0;border-bottom:1px solid #f1f5f9;"><strong>' +
+              escapeHtml(m.from) + ':</strong> ' + escapeHtml(m.text) +
+              (m.time ? ' <span style="color:#94a3b8;font-size:10px;">' + escapeHtml(m.time) + '</span>' : '') +
+            '</div>'
+          ).join("")
+        : '<div style="color:#64748b;">Aún no hay mensajes.</div>';
+      box.scrollTop = box.scrollHeight;
+    } catch (_) {}
+  }
+
+  async function pushMessage(key, from, text, box) {
+    if (!key || !text) return;
+    try {
+      await fetch("/api/order-chat/" + encodeURIComponent(key), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ from, text })
+      });
+      await pullMessages(key, box);
+    } catch (_) {}
+  }
+
+  function bindClientChat() {
+    const key = activeOrderKey();
+    const box = document.getElementById("yvCourierMsgs");
+    const inp = document.getElementById("yvCourierInput");
+    const btn = document.getElementById("yvCourierSend");
+    if (!key || !box || !inp || !btn) return;
+    if (btn.dataset.yvSynced !== key) {
+      btn.dataset.yvSynced = key;
+      btn.onclick = () => {
+        const t = (inp.value || "").trim();
+        if (!t) return;
+        inp.value = "";
+        pushMessage(key, "Cliente", t, box);
+      };
+      pullMessages(key, box);
+    }
+  }
+
+  function mountCourierChatBox() {
+    const confirmBtn = Array.from(document.querySelectorAll("button")).find((b) =>
+      /confirmar entrega/i.test(b.textContent || "")
+    );
+    if (!confirmBtn) return;
+    const card = confirmBtn.closest("section,article,div") || confirmBtn.parentElement;
+    if (!card || document.getElementById("yvDomiChatBox")) return;
+
+    const wrap = document.createElement("div");
+    wrap.id = "yvDomiChatBox";
+    wrap.style.cssText = "margin-top:10px;padding:10px;border-radius:12px;border:1px solid #cbd5e1;background:#f8fafc;";
+    wrap.innerHTML =
+      '<div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:6px;">Chat con el cliente</div>' +
+      '<div id="yvDomiMsgs" style="max-height:110px;overflow-y:auto;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;font-size:12px;"></div>' +
+      '<div style="display:flex;gap:6px;margin-top:6px;">' +
+        '<input id="yvDomiInput" type="text" placeholder="Responder al cliente..." style="flex:1;padding:7px 9px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;" />' +
+        '<button id="yvDomiSend" type="button" style="padding:7px 12px;border:0;border-radius:8px;background:#0f172a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Enviar</button>' +
+      '</div>';
+    card.appendChild(wrap);
+
+    const domiBtn = document.getElementById("yvDomiSend");
+    const domiInp = document.getElementById("yvDomiInput");
+    const domiBox = document.getElementById("yvDomiMsgs");
+    domiBtn.onclick = () => {
+      const k = activeOrderKey();
+      const t = (domiInp.value || "").trim();
+      if (!k || !t) return;
+      domiInp.value = "";
+      pushMessage(k, "Domiciliario", t, domiBox);
+    };
+  }
+
+  setInterval(() => {
+    bindClientChat();
+    mountCourierChatBox();
+    const k = activeOrderKey();
+    if (!k) return;
+    const cBox = document.getElementById("yvCourierMsgs");
+    const dBox = document.getElementById("yvDomiMsgs");
+    if (cBox) pullMessages(k, cBox);
+    if (dBox) pullMessages(k, dBox);
+  }, 2500);
+})();

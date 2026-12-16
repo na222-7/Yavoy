@@ -3234,3 +3234,36 @@ app.post('/api/menu/delete', (req, res) => {
     return res.status(500).json({ ok: false, error: err.message });
   }
 });
+
+
+// === CHAT EN TIEMPO REAL CLIENTE <-> DOMICILIARIO ===
+function normalizeOrderChatKey(raw) {
+  const s = String(raw || '').trim().toUpperCase().replace(/^#/, '');
+  const m = s.match(/^YV-[A-Z0-9]+-([A-Z0-9]{3,6})$/);
+  return (m ? m[1] : s).replace(/[^A-Z0-9_-]/g, '').slice(0, 32) || 'GENERAL';
+}
+
+app.get('/api/order-chat/:orderKey', (req, res) => {
+  const key = normalizeOrderChatKey(req.params.orderKey);
+  db.orderChats = db.orderChats || {};
+  res.json({ ok: true, key, messages: Array.isArray(db.orderChats[key]) ? db.orderChats[key] : [] });
+});
+
+app.post('/api/order-chat/:orderKey', (req, res) => {
+  const key = normalizeOrderChatKey(req.params.orderKey);
+  const text = String(req.body?.text || '').trim().slice(0, 400);
+  const fromRaw = String(req.body?.from || 'Cliente').trim();
+  const from = /domi|repartidor|courier/i.test(fromRaw) ? 'Domiciliario' : 'Cliente';
+  if (!text) return res.status(400).json({ ok: false, error: 'Mensaje vacío' });
+  db.orderChats = db.orderChats || {};
+  if (!Array.isArray(db.orderChats[key])) db.orderChats[key] = [];
+  const entry = {
+    from,
+    text,
+    time: new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' })
+  };
+  db.orderChats[key].push(entry);
+  if (db.orderChats[key].length > 60) db.orderChats[key] = db.orderChats[key].slice(-60);
+  if (typeof saveDb === 'function') saveDb(db);
+  res.json({ ok: true, key, message: entry, messages: db.orderChats[key] });
+});

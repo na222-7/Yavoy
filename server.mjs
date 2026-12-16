@@ -1389,11 +1389,7 @@ const pendingLlaveApprovals = new Map();
 
 function getStrictAvailableMenu() {
   try {
-    const file = path.join(__dirname, 'menu_rapido.json');
-    if (!fs.existsSync(file)) return [];
-    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const list = Array.isArray(raw) ? raw : (raw.items || raw.menu || raw.productos || []);
-    return list.filter((it) => {
+    return readPersistentMenuList().filter((it) => {
       if (!it) return false;
       if (it.agotado === true || it.available === false || it.disponible === false) return false;
       if (it.stock !== undefined && Number(it.stock) <= 0) return false;
@@ -2943,11 +2939,33 @@ app.post('/api/orders/incident', async (req, res) => {
 });
 
 
-app.get('/api/menu', (req, res) => {
+
+function readPersistentMenuList() {
+  if (typeof db === 'object' && db && Array.isArray(db.menuItems) && db.menuItems.length > 0) {
+    return db.menuItems;
+  }
+  const list = readPersistentMenuList();
+  if (typeof db === 'object' && db && list.length > 0) {
+    db.menuItems = list;
+  }
+  return list;
+}
+
+function writePersistentMenuList(list) {
+  const clean = Array.isArray(list) ? list : [];
+  if (typeof db === 'object' && db) {
+    db.menuItems = clean;
+    if (typeof saveDb === 'function') saveDb(db);
+  }
   try {
     const file = path.join(__dirname, 'menu_rapido.json');
-    const raw = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
-    const list = Array.isArray(raw) ? raw : (raw.items || raw.menu || raw.productos || []);
+    fs.writeFileSync(file, JSON.stringify(clean, null, 2), 'utf8');
+  } catch (_) {}
+}
+
+app.get('/api/menu', (req, res) => {
+  try {
+    const list = readPersistentMenuList();
     const items = list.map((it, idx) => {
       const soldOut =
         it.agotado === true ||
@@ -2978,11 +2996,7 @@ app.post('/api/menu/toggle', (req, res) => {
     const targetId = String(req.body?.id || '').trim();
     const targetName = String(req.body?.name || '').trim().toLowerCase();
     const nextAvailable = Boolean(req.body?.available);
-    const file = path.join(__dirname, 'menu_rapido.json');
-    const raw = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
-    const isArr = Array.isArray(raw);
-    const key = !isArr ? (raw.items ? 'items' : raw.menu ? 'menu' : 'productos') : null;
-    const list = isArr ? raw : (raw[key] || []);
+    const list = readPersistentMenuList().slice();
 
     let updated = null;
     for (let i = 0; i < list.length; i++) {
@@ -3001,8 +3015,7 @@ app.post('/api/menu/toggle', (req, res) => {
     if (!updated) {
       return res.status(404).json({ ok: false, error: 'Producto no encontrado en menu_rapido.json.' });
     }
-    const out = isArr ? list : { ...raw, [key]: list };
-    fs.writeFileSync(file, JSON.stringify(out, null, 2), 'utf8');
+    writePersistentMenuList(list);
     return res.json({ ok: true, item: updated });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
@@ -3025,11 +3038,7 @@ app.post('/api/menu/save', (req, res) => {
       return res.status(400).json({ ok: false, error: 'Escribe el nombre del producto.' });
     }
 
-    const file = path.join(__dirname, 'menu_rapido.json');
-    const raw = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
-    const isArr = Array.isArray(raw);
-    const key = !isArr ? (raw.items ? 'items' : raw.menu ? 'menu' : 'productos') : null;
-    const list = isArr ? raw : (raw[key] || []);
+    const list = readPersistentMenuList().slice();
 
     let saved = null;
     if (id) {
@@ -3060,8 +3069,7 @@ app.post('/api/menu/save', (req, res) => {
       list.push(saved);
     }
 
-    const out = isArr ? list : { ...raw, [key]: list };
-    fs.writeFileSync(file, JSON.stringify(out, null, 2), 'utf8');
+    writePersistentMenuList(list);
     return res.json({ ok: true, item: saved });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
@@ -3073,11 +3081,7 @@ app.post('/api/menu/delete', (req, res) => {
   try {
     const targetId = String(req.body?.id || '').trim();
     const targetName = String(req.body?.name || '').trim().toLowerCase();
-    const file = path.join(__dirname, 'menu_rapido.json');
-    const raw = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
-    const isArr = Array.isArray(raw);
-    const key = !isArr ? (raw.items ? 'items' : raw.menu ? 'menu' : 'productos') : null;
-    const list = isArr ? raw : (raw[key] || []);
+    const list = readPersistentMenuList().slice();
 
     const next = list.filter((it, i) => {
       const itemId = String(it.id || ('item-' + (i + 1)));
@@ -3090,8 +3094,7 @@ app.post('/api/menu/delete', (req, res) => {
     if (next.length === list.length) {
       return res.status(404).json({ ok: false, error: 'Producto no encontrado.' });
     }
-    const out = isArr ? next : { ...raw, [key]: next };
-    fs.writeFileSync(file, JSON.stringify(out, null, 2), 'utf8');
+    writePersistentMenuList(next);
     return res.json({ ok: true, remaining: next.length });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });

@@ -849,7 +849,7 @@ app.post('/api/stores/:storeId/assign-delivery', async (req, res) => {
   };
 
   if (!Array.isArray(shift.deliveries)) shift.deliveries = [];
-  shift.deliveries.push(delivery);
+  if (!Array.isArray(shift.deliveries)) shift.deliveries = []; shift.deliveries.push(delivery); store.currentShiftId = shift.shiftId; console.log('[PEDIDO-BOT]', delivery.orderId, 'store:', store.storeId, 'shift:', shift.shiftId);
   store.currentShiftId = shift.shiftId;
   saveDb(db);
   console.log('[PEDIDO-BOT] Guardado:', delivery.orderId, 'store:', store.storeId, 'shift:', shift.shiftId, 'total:', delivery.orderTotal, 'domi:', delivery.deliveryFee);

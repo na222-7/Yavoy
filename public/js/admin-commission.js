@@ -224,3 +224,100 @@
     window.__yvAllowKpiWrite = false;
   }, 500);
 })();
+(function () {
+  if (window.__yavoyAdminRightPanelV1) return;
+  window.__yavoyAdminRightPanelV1 = true;
+
+  function findBoxByTitle(title) {
+    const low = title.toLowerCase();
+    return Array.from(document.querySelectorAll("div, section, article")).find((el) => {
+      if (el.children.length < 2 || el.children.length > 5) return false;
+      const head = (el.firstElementChild?.textContent || "").trim().toLowerCase();
+      return head.includes(low);
+    }) || null;
+  }
+
+  async function syncRightCards() {
+    try {
+      const raw = await fetch("/api/domicilios", { cache: "no-store" })
+        .then((r) => r.json())
+        .catch(() => []);
+      const open = (Array.isArray(raw) ? raw : []).filter((d) => {
+        if (d.cancelled) return false;
+        const st = String(d.dispatchStatus || "").toLowerCase();
+        return st !== "cancelled" && !st.includes("entregado");
+      });
+
+      const active = open[0] || null;
+      const unassignedCount = open.filter((d) => {
+        const c = String(d.courierName || "").trim().toLowerCase();
+        return !c || c.includes("por asignar") || c === "domiciliario asignado" || c === "sin rt";
+      }).length;
+
+      // 1. Cobertura de Ruta
+      const routeBox = findBoxByTitle("cobertura de ruta");
+      if (routeBox) {
+        const headerBadge = routeBox.firstElementChild?.querySelector("span:last-child, button:last-child");
+        if (headerBadge) {
+          headerBadge.textContent = active ? "En ruta (" + open.length + ")" : "En espera";
+        }
+        const leaves = Array.from(routeBox.querySelectorAll("span, div, button")).filter(
+          (el) => el.children.length === 0
+        );
+        leaves.forEach((el) => {
+          const t = (el.textContent || "").trim();
+          if (el.dataset.yvSlot === "origin" || t === "Tienda Origen") {
+            el.dataset.yvSlot = "origin";
+            el.textContent = active ? (active.storeName || active.storeId || "Tienda Ferre") : "Sin tienda activa";
+          } else if (el.dataset.yvSlot === "dest" || t === "Barrio Destino") {
+            el.dataset.yvSlot = "dest";
+            el.textContent = active ? (active.neighborhood || "Destino pendiente") : "Sin destino";
+          } else if (el.dataset.yvSlot === "courier" || t === "Domiciliario") {
+            el.dataset.yvSlot = "courier";
+            el.textContent = active ? (active.courierName || "Por asignar") : "Disponible";
+          }
+        });
+      }
+
+      // 2. Estado de Flota
+      const fleetBox = findBoxByTitle("estado de flota");
+      if (fleetBox) {
+        const hasJackson = open.some((d) =>
+          String(d.courierName || "").toLowerCase().includes("jackson")
+        );
+        const statusEl = Array.from(fleetBox.querySelectorAll("span, div, button")).find(
+          (el) => el.children.length === 0 && /^(libre|en ruta|ocupado)$/i.test((el.textContent || "").trim())
+        );
+        if (statusEl) {
+          statusEl.textContent = hasJackson ? "En ruta" : "Libre";
+        }
+      }
+
+      // 3. Aviso inferior con cierre en "x"
+      const alertEl = Array.from(document.querySelectorAll("div, p, span")).find(
+        (el) => el.children.length === 0 && /revisa [oó]rdenes pendientes|sin asignar en este momento|todas las [oó]rdenes tienen/i.test(el.textContent || "")
+      );
+      if (alertEl && alertEl.parentElement && alertEl.parentElement.dataset.yvDismissed !== "1") {
+        alertEl.textContent = unassignedCount > 0
+          ? "Tienes " + unassignedCount + (unassignedCount === 1 ? " orden sin asignar." : " órdenes sin asignar.")
+          : "Todas las órdenes activas tienen domiciliario.";
+        const closeBtn = Array.from(alertEl.parentElement.querySelectorAll("button, span")).find(
+          (b) => (b.textContent || "").trim().toLowerCase() === "x"
+        );
+        if (closeBtn && !closeBtn.dataset.yvCloseBound) {
+          closeBtn.dataset.yvCloseBound = "1";
+          closeBtn.style.cursor = "pointer";
+          closeBtn.addEventListener("click", () => {
+            alertEl.parentElement.dataset.yvDismissed = "1";
+            alertEl.parentElement.style.display = "none";
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    syncRightCards();
+    setInterval(syncRightCards, 4000);
+  });
+})();

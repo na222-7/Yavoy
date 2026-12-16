@@ -183,7 +183,9 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
 
   window.domiSetStage = async function (orderId, status, btnEl) {
     const scope = (btnEl && btnEl.closest && btnEl.closest(".yv-dc")) || document;
-    const oid = String(orderId || cardOrderId(scope)).replace(/^#/, "").trim();
+    const rawOid = String(orderId || cardOrderId(scope) || "").replace(/^#/, "").trim();
+    const oidMatch = rawOid.match(/(YV[A-Z]*-[A-Z0-9-]+)/i);
+    const oid = oidMatch ? oidMatch[1] : rawOid;
     const pinInput = scope.querySelector("#domiPinConfirmInput") || document.getElementById("domiPinConfirmInput");
     const pin = status === "Entregado" ? String((pinInput && pinInput.value) || "").replace(/\D/g, "") : "";
     if (status === "Entregado" && pin.length !== 4) {
@@ -196,8 +198,10 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
     clearTimeout(stageTimer);
     stageTimer = setTimeout(function () { stageBusy = false; }, 8000);
     try {
-      const courierId = typeof getCc === "function" ? getCc() : (localStorage.getItem("yv_domi_cc") || localStorage.getItem("domiCedula") || "");
-      const courierName = typeof getName === "function" ? getName() : (localStorage.getItem("yv_domi_name") || "Domiciliario");
+      const domCc = (document.getElementById("domiCedulaDisplay")?.textContent || "").replace(/\D/g, "");
+      const domName = (document.getElementById("domiNameDisplay")?.textContent || "").trim();
+      const courierId = domCc || localStorage.getItem("yv_domi_cc") || localStorage.getItem("domiCedula") || "";
+      const courierName = domName || localStorage.getItem("yv_domi_name") || "Domiciliario";
       const res = await fetch("/api/orders/assign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -215,7 +219,9 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
         say(data.error || ("No se pudo confirmar (HTTP " + res.status + ")."));
         return;
       }
-      say(status === "Entregado" ? ("Entrega #" + oid + " confirmada.") : ("Pedido #" + oid + " actualizado."));
+      if (status === "Entregado" && pinInput) pinInput.value = "";
+      say(status === "Entregado" ? ("Entrega #" + oid + " confirmada.") : ("Pedido #" + oid + " actualizado a " + status + "."));
+      if (typeof window.renderDomi === "function") await window.renderDomi();
     } catch (err) {
       say("Error de conexión al confirmar la entrega.");
     } finally {
@@ -261,10 +267,19 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
     if (!btn) return;
     const label = (btn.textContent || "").trim();
     const card = btn.closest(".yv-dc") || document;
-    if (/^confirmar entrega$/i.test(label)) {
+    if (/^(confirmar entrega|retiro en tienda)$/i.test(label)) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      window.domiSetStage(cardOrderId(card), "Entregado", btn);
+      const inp = card.querySelector("#domiPinConfirmInput") || document.getElementById("domiPinConfirmInput");
+      const rawVal = String((inp && inp.value) || "").trim();
+      const digits = rawVal.replace(/\D/g, "");
+      const oid = cardOrderId(card);
+      if (/^confirmar entrega$/i.test(label) || (digits.length === 4 && /^[0-9\s-]+$/.test(rawVal))) {
+        if (inp && digits.length === 4) inp.value = digits;
+        window.domiSetStage(oid, "Entregado", btn);
+      } else {
+        window.domiSetStage(oid, "En ruta", btn);
+      }
     } else if (/^avisar$/i.test(label) && card.querySelector("#domiIncidentSelect")) {
       e.preventDefault();
       e.stopImmediatePropagation();

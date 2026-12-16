@@ -1239,6 +1239,7 @@ window.addEventListener("load", () => {
           antialias: true,
         });
         dispatchMap.addControl(new maplibregl.NavigationControl(), "top-right");
+      if (dispatchMap && !dispatchMap.__yvMissingHook) { dispatchMap.__yvMissingHook = true; dispatchMap.on("styleimagemissing", (e) => { if (!dispatchMap.hasImage(e.id)) dispatchMap.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) }); }); }
       }
       setTimeout(() => dispatchMap.resize(), 120);
     }

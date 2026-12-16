@@ -93,6 +93,7 @@ window.renderYavoyStageBar = function (statusText) {
         .setPopup(new maplibregl.Popup().setHTML("<strong>Tienda</strong><br>Dosquebradas"))
         .addTo(liveMap);
     }
+    if (liveMap && !liveMap.__yvMissingHook) { liveMap.__yvMissingHook = true; liveMap.on("styleimagemissing", (e) => { if (!liveMap.hasImage(e.id)) liveMap.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) }); }); }
     setTimeout(() => liveMap && liveMap.resize(), 150);
   }
   function updateMapMarkers(activeList) {

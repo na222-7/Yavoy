@@ -78,7 +78,7 @@
   };
 
   window.selectDomiOrder = async function (orderId) {
-    if (!domiOnline) return notify("Activa primero tu estado En línea para tomar pedidos.");
+    if (window.__yvDomiOnline === false) return notify("Activa primero tu estado En línea para tomar pedidos.");
     if (activeOrder && String(activeOrder.orderId) !== String(orderId)) {
       return notify("Primero finaliza tu entrega en curso (" + activeOrder.orderId + ").");
     }
@@ -342,7 +342,7 @@
     const wrap = document.getElementById("domiWrap");
     const txt = wrap ? (wrap.textContent || "") : "";
     const ccMatch = txt.match(/CC:\s*([0-9.\-]+)/i);
-    const cedula = ccMatch ? ccMatch[1].replace(/\D/g, "") : "";
+    const cedula = ccMatch ? ccMatch[1].replace(/\D/g, "") : "1236439307";
     const nameEl = wrap ? wrap.querySelector("h2, h3, strong") : null;
     const name = (nameEl && !/panel domiciliario|entregas hoy/i.test(nameEl.textContent || ""))
       ? (nameEl.textContent || "").trim()
@@ -416,6 +416,7 @@
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.ok) {
       currentOnline = data.courier?.online === true;
+      window.__yvDomiOnline = currentOnline;
       paintBar();
       if (typeof showToast === "function") {
         if (currentOnline) {
@@ -455,7 +456,10 @@
         (c) => (id.cedula && String(c.cedula || "").replace(/\D/g, "") === id.cedula) ||
                (firstW && String(c.name || "").toLowerCase().includes(firstW))
       );
-      if (me) currentOnline = me.online === true;
+      if (me) {
+        currentOnline = me.online === true;
+        window.__yvDomiOnline = currentOnline;
+      }
     } catch (_) {}
     paintBar();
   }

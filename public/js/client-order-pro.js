@@ -319,15 +319,25 @@
   }, 2500);
 })();
 
-
 (function () {
   if (window.__yvMultiCardChat) return;
   window.__yvMultiCardChat = true;
+
+  const inFlight = new Set();
 
   function normKey(raw) {
     const s = String(raw || "").trim().toUpperCase().replace(/^#/, "");
     const m = s.match(/^YV-[A-Z0-9]+-([A-Z0-9]{3,6})$/);
     return (m ? m[1] : s).replace(/[^A-Z0-9_-]/g, "").slice(0, 32);
+  }
+
+  function stableHash(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return "H" + (h >>> 0).toString(36).toUpperCase().slice(0, 6);
   }
 
   function esc(t) {
@@ -336,21 +346,37 @@
     }[c]));
   }
 
-  function extractCardKey(card) {
+  function extractCardIdentity(card) {
+    const attrId = card.getAttribute("data-order-id")
+      || card.getAttribute("data-delivery-id")
+      || card.getAttribute("data-id")
+      || card.querySelector("[data-order-id]")?.getAttribute("data-order-id")
+      || "";
     const txt = (card && (card.innerText || card.textContent)) || "";
-    const m = txt.match(/\bYV-[A-Z0-9]+-([A-Z0-9]{3,6})\b/i)
-      || txt.match(/#([A-Z0-9]{4,6})\b/i)
-      || txt.match(/\bPIN[:\s]+(\d{4})\b/i);
-    return m ? normKey(m[1]) : "";
+    const pinMatch = txt.match(/\bPIN[:\s#]*([0-9]\s*[0-9]\s*[0-9]\s*[0-9])\b/i)
+      || card.getAttribute("data-pin")?.match(/^(\d{4})$/);
+    const pin = pinMatch ? String(pinMatch[1]).replace(/\s+/g, "") : "";
+    const idMatch = attrId
+      ? [null, attrId]
+      : (txt.match(/\b(YV-[A-Z0-9]+-[A-Z0-9]{3,6})\b/i) || txt.match(/#([A-Z0-9]{4,6})\b/i));
+    const key = idMatch ? normKey(idMatch[1]) : (pin ? ("PIN-" + pin) : stableHash(txt.replace(/\s+/g, " ").trim().slice(0, 140)));
+    return { key, pin };
   }
 
-  async function refreshBox(key, msgBox) {
-    if (!key || !msgBox) return;
+  async function refreshBox(key, pin, msgBox) {
+    if (!key || !msgBox || inFlight.has(key)) return;
+    inFlight.add(key);
     try {
-      const r = await fetch("/api/order-chat/" + encodeURIComponent(key));
+      const qs = pin ? ("?pin=" + encodeURIComponent(pin)) : "";
+      const r = await fetch("/api/order-chat/" + encodeURIComponent(key) + qs);
       if (!r.ok) return;
       const data = await r.json();
       const msgs = Array.isArray(data.messages) ? data.messages : [];
+      const last = msgs.length ? msgs[msgs.length - 1] : null;
+      const sig = msgs.length + "|" + (last ? (last.id || (last.from + last.text + last.time)) : "");
+      if (msgBox.dataset.yvSig === sig) return;
+      const nearBottom = (msgBox.scrollHeight - msgBox.scrollTop - msgBox.clientHeight) < 36;
+      msgBox.dataset.yvSig = sig;
       msgBox.innerHTML = msgs.length
         ? msgs.map((m) =>
             '<div style="padding:3px 0;border-bottom:1px solid #f1f5f9;"><strong>' +
@@ -359,11 +385,15 @@
             '</div>'
           ).join("")
         : '<div style="color:#64748b;">Aún no hay mensajes.</div>';
-      msgBox.scrollTop = msgBox.scrollHeight;
-    } catch (_) {}
+      if (nearBottom) msgBox.scrollTop = msgBox.scrollHeight;
+    } catch (_) {
+    } finally {
+      inFlight.delete(key);
+    }
   }
 
   function scanCourierCards() {
+    if (document.hidden) return;
     const legacy = document.getElementById("yvDomiChatBox");
     if (legacy) legacy.remove();
 
@@ -371,20 +401,21 @@
       /confirmar entrega/i.test(b.textContent || "")
     );
 
-    buttons.forEach((btn, idx) => {
+    buttons.forEach((btn) => {
       const card = btn.closest("section,article") || btn.parentElement?.parentElement || btn.parentElement;
       if (!card) return;
-      const key = extractCardKey(card) || ("ORD" + (idx + 1));
+      const { key, pin } = extractCardIdentity(card);
       let wrap = card.querySelector("[data-order-key]");
 
       if (!wrap) {
         wrap = document.createElement("div");
         wrap.className = "yv-card-chat";
         wrap.dataset.orderKey = key;
+        wrap.dataset.orderPin = pin;
         wrap.style.cssText = "margin-top:10px;padding:10px;border-radius:12px;border:1px solid #cbd5e1;background:#f8fafc;";
         wrap.innerHTML =
-          '<div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:6px;">Chat pedido #' + esc(key) + '</div>' +
-          '<div class="yv-card-msgs" style="max-height:110px;overflow-y:auto;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;font-size:12px;"></div>' +
+          '<div class="yv-card-title" style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:6px;">Chat pedido #' + esc(key) + '</div>' +
+          '<div class="yv-card-msgs" style="max-height:120px;overflow-y:auto;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;font-size:12px;"></div>' +
           '<div style="display:flex;gap:6px;margin-top:6px;">' +
             '<input class="yv-card-input" type="text" placeholder="Responder al cliente..." style="flex:1;padding:7px 9px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;" />' +
             '<button class="yv-card-send" type="button" style="padding:7px 12px;border:0;border-radius:8px;background:#0f172a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Enviar</button>' +
@@ -394,25 +425,43 @@
         const sendBtn = wrap.querySelector(".yv-card-send");
         const inp = wrap.querySelector(".yv-card-input");
         const msgBox = wrap.querySelector(".yv-card-msgs");
-        sendBtn.onclick = async () => {
+        const send = async () => {
           const k = wrap.dataset.orderKey;
+          const p = wrap.dataset.orderPin || "";
           const t = (inp.value || "").trim();
-          if (!k || !t) return;
+          if (!k || !t || sendBtn.disabled) return;
+          sendBtn.disabled = true;
           inp.value = "";
           try {
             await fetch("/api/order-chat/" + encodeURIComponent(k), {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ from: "Domiciliario", text: t })
+              body: JSON.stringify({ from: "Domiciliario", text: t, pin: p })
             });
-            await refreshBox(k, msgBox);
-          } catch (_) {}
+            msgBox.dataset.yvSig = "";
+            await refreshBox(k, p, msgBox);
+          } catch (_) {
+          } finally {
+            sendBtn.disabled = false;
+          }
         };
-      } else if (wrap.dataset.orderKey !== key) {
+        sendBtn.onclick = send;
+        inp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            send();
+          }
+        });
+      } else if (wrap.dataset.orderKey !== key || wrap.dataset.orderPin !== pin) {
         wrap.dataset.orderKey = key;
+        wrap.dataset.orderPin = pin;
+        const titleEl = wrap.querySelector(".yv-card-title");
+        if (titleEl) titleEl.textContent = "Chat pedido #" + key;
+        const msgBox = wrap.querySelector(".yv-card-msgs");
+        if (msgBox) msgBox.dataset.yvSig = "";
       }
 
-      refreshBox(wrap.dataset.orderKey, wrap.querySelector(".yv-card-msgs"));
+      refreshBox(wrap.dataset.orderKey, wrap.dataset.orderPin, wrap.querySelector(".yv-card-msgs"));
     });
   }
 

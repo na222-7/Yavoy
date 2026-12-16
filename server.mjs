@@ -3236,21 +3236,41 @@ app.post('/api/menu/delete', (req, res) => {
 });
 
 
-// === CHAT EN TIEMPO REAL CLIENTE <-> DOMICILIARIO ===
+// === CHAT EN TIEMPO REAL CLIENTE <-> DOMICILIARIO (ROBUSTO ALTA CARGA) ===
 function normalizeOrderChatKey(raw) {
   const s = String(raw || '').trim().toUpperCase().replace(/^#/, '');
   const m = s.match(/^YV-[A-Z0-9]+-([A-Z0-9]{3,6})$/);
-  return (m ? m[1] : s).replace(/[^A-Z0-9_-]/g, '').slice(0, 32) || 'GENERAL';
+  return (m ? m[1] : s).replace(/[^A-Z0-9_-]/g, '').slice(0, 32) || '';
+}
+
+function resolveCanonicalOrderChatKey(rawKey, rawPin) {
+  const k = normalizeOrderChatKey(rawKey);
+  const pin = String(rawPin || '').replace(/\D/g, '').slice(0, 6);
+  try {
+    for (const shift of Object.values(db.shifts || {})) {
+      for (const d of (shift.deliveries || [])) {
+        const dId = normalizeOrderChatKey(d.orderId || d.id || '');
+        const dPin = String(d.deliveryPin || d.pin || '').replace(/\D/g, '');
+        if ((k && dId && (k === dId || String(d.orderId || '').toUpperCase().endsWith(k))) || (pin && dPin && pin === dPin)) {
+          return dId || ('PIN-' + dPin);
+        }
+      }
+    }
+  } catch (_) {}
+  if (k) return k;
+  if (pin) return 'PIN-' + pin;
+  return 'GENERAL';
 }
 
 app.get('/api/order-chat/:orderKey', (req, res) => {
-  const key = normalizeOrderChatKey(req.params.orderKey);
+  const key = resolveCanonicalOrderChatKey(req.params.orderKey, req.query?.pin);
   db.orderChats = db.orderChats || {};
-  res.json({ ok: true, key, messages: Array.isArray(db.orderChats[key]) ? db.orderChats[key] : [] });
+  const list = Array.isArray(db.orderChats[key]) ? db.orderChats[key] : [];
+  res.json({ ok: true, key, count: list.length, messages: list });
 });
 
 app.post('/api/order-chat/:orderKey', (req, res) => {
-  const key = normalizeOrderChatKey(req.params.orderKey);
+  const key = resolveCanonicalOrderChatKey(req.params.orderKey, req.body?.pin || req.query?.pin);
   const text = String(req.body?.text || '').trim().slice(0, 400);
   const fromRaw = String(req.body?.from || 'Cliente').trim();
   const from = /domi|repartidor|courier/i.test(fromRaw) ? 'Domiciliario' : 'Cliente';
@@ -3258,12 +3278,14 @@ app.post('/api/order-chat/:orderKey', (req, res) => {
   db.orderChats = db.orderChats || {};
   if (!Array.isArray(db.orderChats[key])) db.orderChats[key] = [];
   const entry = {
+    id: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
     from,
     text,
+    ts: Date.now(),
     time: new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' })
   };
   db.orderChats[key].push(entry);
-  if (db.orderChats[key].length > 60) db.orderChats[key] = db.orderChats[key].slice(-60);
+  if (db.orderChats[key].length > 150) db.orderChats[key] = db.orderChats[key].slice(-150);
   if (typeof saveDb === 'function') saveDb(db);
   res.json({ ok: true, key, message: entry, messages: db.orderChats[key] });
 });

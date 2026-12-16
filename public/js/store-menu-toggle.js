@@ -59,6 +59,14 @@
     if (!file) return;
     try {
       const image = await compressImage(file);
+      const cardEl = inputEl.closest('div')?.parentElement;
+      if (cardEl && cardEl.firstElementChild) {
+        const imgTag = document.createElement('img');
+        imgTag.src = image;
+        imgTag.alt = name;
+        imgTag.style.cssText = 'width:46px;height:46px;object-fit:cover;border-radius:10px;flex:none;';
+        cardEl.firstElementChild.replaceWith(imgTag);
+      }
       const store = (document.getElementById("storeHeading")?.textContent || "Tienda Ferre").trim();
       const res = await fetch("/api/menu/save", {
         method: "POST",
@@ -93,6 +101,14 @@
       if (!f) return;
       try {
         pendingImage = await compressImage(f);
+        let prev = form.querySelector('#yvNewProdPreview');
+        if (!prev) {
+          prev = document.createElement('img');
+          prev.id = 'yvNewProdPreview';
+          prev.style.cssText = 'width:40px;height:40px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;';
+          form.insertBefore(prev, form.querySelector('button[type="submit"]'));
+        }
+        prev.src = pendingImage;
         notify("Foto lista para guardar.");
       } catch (err) {
         notify(err.message || "Imagen no válida.");
@@ -117,6 +133,7 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) return notify(data.error || "No se pudo guardar.");
       pendingImage = "";
+      form.querySelector("#yvNewProdPreview")?.remove();
       form.reset();
       notify("Producto agregado al menú.");
       renderStoreMenuBox(true);

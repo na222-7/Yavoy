@@ -2957,8 +2957,8 @@ app.post('/api/menu/save', (req, res) => {
     const rawImg = typeof req.body?.image === 'string' ? req.body.image.trim() : '';
     const validImg = /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(rawImg) && rawImg.length <= 360000 ? rawImg : '';
 
-    if (!name || price <= 0) {
-      return res.status(400).json({ ok: false, error: 'Escribe nombre y un precio mayor a 0.' });
+    if (!name || price < 0) {
+      return res.status(400).json({ ok: false, error: 'Escribe el nombre del producto.' });
     }
 
     const file = path.join(__dirname, 'menu_rapido.json');

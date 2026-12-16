@@ -480,3 +480,76 @@
     }
   });
 })();
+
+
+(function () {
+  if (window.__yvForceTakeOrderV2) return;
+  window.__yvForceTakeOrderV2 = true;
+
+  function unlockAvailableButtons() {
+    const wrap = document.getElementById("domiWrap");
+    if (!wrap) return;
+    wrap.querySelectorAll("button").forEach((b) => {
+      const txt = (b.textContent || "").trim();
+      if (/^(entrega en curso|estoy en tienda.*|tomar pedido)$/i.test(txt)) {
+        b.disabled = false;
+        b.style.pointerEvents = "auto";
+        b.style.cursor = "pointer";
+        b.textContent = "Estoy en tienda · Tomar pedido";
+      }
+    });
+  }
+
+  document.addEventListener("click", async (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest("#domiWrap button") : null;
+    if (!btn) return;
+    if (!/estoy en tienda|tomar pedido/i.test(btn.textContent || "")) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+
+    const card = btn.closest("div")?.parentElement;
+    const match = (card ? card.textContent : "").match(/YV-[A-Za-z0-9-]+/);
+    if (!match) return;
+    const orderId = match[0];
+
+    const wrapTxt = (document.getElementById("domiWrap")?.textContent || "");
+    const ccMatch = wrapTxt.match(/CC:s*([0-9.-]+)/i);
+    const cedula = ccMatch ? ccMatch[1].replace(/D/g, "") : "1236439307";
+
+    btn.disabled = true;
+    btn.textContent = "Asignando...";
+    try {
+      let ok = false;
+      let errMsg = "";
+      for (const ep of ["/api/domi/select", "/api/domi/take", "/api/domicilios/assign"]) {
+        const res = await fetch(ep, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderId, cedula, courierName: "Jackson Orozco", atStore: true })
+        });
+        if (res.status === 404) continue;
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok !== false) {
+          ok = true;
+          break;
+        }
+        errMsg = data.error || ("HTTP " + res.status);
+      }
+      if (typeof showToast === "function") {
+        showToast(ok ? ("Pedido " + orderId + " asignado en tienda.") : (errMsg || "No se pudo asignar el pedido."));
+      } else {
+        alert(ok ? ("Pedido " + orderId + " asignado en tienda.") : (errMsg || "No se pudo asignar el pedido."));
+      }
+    } finally {
+      btn.disabled = false;
+      unlockAvailableButtons();
+    }
+  }, true);
+
+  window.addEventListener("DOMContentLoaded", () => {
+    unlockAvailableButtons();
+    setInterval(unlockAvailableButtons, 1200);
+  });
+})();

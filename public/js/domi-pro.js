@@ -465,3 +465,18 @@
     setInterval(syncPresence, 4000);
   });
 })();
+
+(function () {
+  if (window.__yvTakeAtStoreClick) return;
+  window.__yvTakeAtStoreClick = true;
+  document.addEventListener("click", (e) => {
+    const el = e.target && e.target.closest ? e.target.closest("#domiWrap button, #domiWrap span") : null;
+    if (!el) return;
+    const card = el.closest("div")?.parentElement;
+    const txt = card ? (card.textContent || "") : "";
+    const m = txt.match(/YV-[A-Za-z0-9-]+/);
+    if (m && /entrega en curso|estoy en tienda|tomar pedido/i.test(el.textContent || "") && typeof window.selectDomiOrder === "function") {
+      window.selectDomiOrder(m[0]);
+    }
+  });
+})();

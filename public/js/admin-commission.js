@@ -321,3 +321,40 @@
     setInterval(syncRightCards, 4000);
   });
 })();
+(function () {
+  if (window.__yavoyAdminRouteMapsV1) return;
+  window.__yavoyAdminRouteMapsV1 = true;
+
+  function openMapsForSlot(slot, text) {
+    const clean = String(text || "").trim();
+    if (!clean || /^(sin tienda activa|sin destino|disponible|destino pendiente)$/i.test(clean)) return;
+
+    const base = "https://" + "https://google.com" + "/maps/";
+    let url = base + "search/?api=1&query=" + encodeURIComponent(clean + ", Risaralda, Colombia");
+
+    if (slot === "courier") {
+      const origin = (document.querySelector('[data-yv-slot="origin"]')?.textContent || "").trim();
+      const dest = (document.querySelector('[data-yv-slot="dest"]')?.textContent || "").trim();
+      if (origin && dest && !/^sin /i.test(origin) && !/^sin /i.test(dest)) {
+        url = base + "dir/?api=1&origin=" + encodeURIComponent(origin + ", Dosquebradas, Risaralda") +
+          "&destination=" + encodeURIComponent(dest + ", Risaralda, Colombia");
+      }
+    }
+    window.open(url, "_blank", "noopener");
+  }
+
+  document.addEventListener("click", (e) => {
+    const el = e.target && e.target.closest ? e.target.closest("[data-yv-slot]") : null;
+    if (!el) return;
+    openMapsForSlot(el.dataset.yvSlot, el.textContent);
+  });
+
+  setInterval(() => {
+    document.querySelectorAll("[data-yv-slot]").forEach((el) => {
+      el.style.cursor = "pointer";
+      el.title = el.dataset.yvSlot === "courier"
+        ? "Abrir ruta en Google Maps"
+        : "Ver ubicación en Google Maps";
+    });
+  }, 1500);
+})();

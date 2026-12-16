@@ -99,9 +99,13 @@
     }
     grid.innerHTML = list.map((m) => {
       const ok = m.available !== false;
-      return '<div class="food-card' + (ok ? "" : " sold-out") + '">' +
-        ((m.image ? '<img src="' + m.image + '" alt="' + esc(m.name) + '" style="width:100%;height:122px;object-fit:cover;border-radius:10px;margin-bottom:8px;display:block;" />' : '') + '<div>' +
-          '<div class="food-store">') + esc(m.store || "Tienda") + '</div>' +
+      const photo = m.image
+        ? '<div class="yv-food-media"><img src="' + m.image + '" alt="' + esc(m.name) + '" /></div>'
+        : '';
+      return '<div class="food-card yv-3d-card' + (ok ? "" : " sold-out") + '">' +
+        photo +
+        '<div>' +
+          '<div class="food-store">' + esc(m.store || "Tienda") + '</div>' +
           '<div class="food-name">' + esc(m.name) + '</div>' +
           '<div class="food-desc">' + esc(m.desc) + '</div>' +
         '</div>' +
@@ -648,5 +652,44 @@
   window.addEventListener("DOMContentLoaded", () => {
     ensureGiftBox();
     setInterval(ensureGiftBox, 1500);
+  });
+})();
+
+
+(function () {
+  if (window.__yvFoodCard3D) return;
+  window.__yvFoodCard3D = true;
+
+  const st = document.createElement("style");
+  st.textContent = `
+    #cliMenuGrid{perspective:950px}
+    .yv-3d-card{transform-style:preserve-3d;transition:transform .2s cubic-bezier(.22,1,.36,1),box-shadow .22s ease;will-change:transform}
+    .yv-3d-card:hover{box-shadow:0 16px 30px rgba(15,23,42,.14)}
+    .yv-3d-card:active{transform:perspective(900px) scale(.97) translateZ(-6px) !important}
+    .yv-food-media{width:100%;height:118px;border-radius:10px;overflow:hidden;margin-bottom:8px;background:#e2e8f0;transform:translateZ(14px)}
+    .yv-food-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s ease}
+    .yv-3d-card:hover .yv-food-media img{transform:scale(1.06)}
+    .food-card.sold-out .yv-food-media img{filter:grayscale(1);opacity:.65}
+    @media (prefers-reduced-motion:reduce){.yv-3d-card,.yv-food-media img{transition:none !important;transform:none !important}}
+  `;
+  document.head.appendChild(st);
+
+  document.addEventListener("pointermove", (e) => {
+    const card = e.target && e.target.closest ? e.target.closest(".yv-3d-card") : null;
+    if (!card || card.classList.contains("sold-out")) return;
+    const r = card.getBoundingClientRect();
+    const px = (e.clientX - r.left) / Math.max(1, r.width) - 0.5;
+    const py = (e.clientY - r.top) / Math.max(1, r.height) - 0.5;
+    const rx = (-py * 11).toFixed(2);
+    const ry = (px * 11).toFixed(2);
+    card.style.transform = "perspective(900px) rotateX(" + rx + "deg) rotateY(" + ry + "deg) translateY(-3px)";
+  });
+
+  document.addEventListener("pointerout", (e) => {
+    const card = e.target && e.target.closest ? e.target.closest(".yv-3d-card") : null;
+    if (!card) return;
+    if (!e.relatedTarget || !card.contains(e.relatedTarget)) {
+      card.style.transform = "";
+    }
   });
 })();

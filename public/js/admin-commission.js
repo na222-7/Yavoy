@@ -279,20 +279,7 @@
         });
       }
 
-      // 2. Estado de Flota
-      const fleetBox = findBoxByTitle("estado de flota");
-      if (fleetBox) {
-        const hasJackson = open.some((d) =>
-          String(d.courierName || "").toLowerCase().includes("jackson")
-        );
-        const statusEl = Array.from(fleetBox.querySelectorAll("span, div, button")).find(
-          (el) => el.children.length === 0 && /^(libre|en ruta|ocupado)$/i.test((el.textContent || "").trim())
-        );
-        if (statusEl) {
-          statusEl.textContent = hasJackson ? "En ruta" : "Libre";
-        }
-      }
-
+      // 2. Estado de Flota gestionado unicamente por updateFleetPresence
       // 3. Aviso inferior con cierre en "x"
       const alertEl = Array.from(document.querySelectorAll("div, p, span")).find(
         (el) => el.children.length === 0 && /revisa [oó]rdenes pendientes|sin asignar en este momento|todas las [oó]rdenes tienen/i.test(el.textContent || "")
@@ -434,7 +421,7 @@
       ]);
       const couriers = Array.isArray(presRes.couriers) ? presRes.couriers : [];
       const jackson = couriers.find((c) => String(c.name || "").toLowerCase().includes("jackson"));
-      const isOnline = Boolean(jackson && jackson.online);
+      const isOnline = Boolean(jackson && jackson.online === true);
 
       const open = (Array.isArray(domRes) ? domRes : []).filter((d) => {
         if (d.cancelled) return false;

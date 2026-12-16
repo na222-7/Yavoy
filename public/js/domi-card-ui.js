@@ -122,7 +122,7 @@ window.renderYavoyDomiActiveCard = function (o, ctx) {
     '</div>' +
     alertHtml +
     ((o.prepaidTransfer || o.forThirdParty || String(o.paymentMethod || "").toLowerCase().includes("transferencia") || String(o.paymentDisplay || "").toLowerCase().includes("ya pago"))
-      ? '<div class="yv-paid-badge" style="padding:8px 11px;border-radius:11px;background:#dcfce7;border:1.5px solid #16a34a;color:#14532d;font-size:12px;font-weight:800;">YA PAGO · No adelantes base ni cobres al cliente: la tienda te paga el domi (' + cop(ctx.pay.net + ctx.pay.tip) + ')</div>'
+      ? '<div class="yv-paid-badge" style="padding:8px 11px;border-radius:11px;margin:6px 0;padding:10px 12px;border-radius:12px;background:#16a34a;border:1.5px solid #15803d;color:#ffffff;font-size:12.5px;font-weight:800;line-height:1.35;box-shadow:0 6px 16px rgba(22,163,74,.28);letter-spacing:.01em;">YA PAGO · No adelantes base ni cobres al cliente: la tienda te paga el domi (' + cop(ctx.pay.net + ctx.pay.tip) + ')</div>'
       : '') +
     '<div class="yv-dc-meta">' +
       '<div><span>Cliente</span><strong>' + esc(clientName) + '</strong></div>' +

@@ -414,3 +414,53 @@
     setInterval(renderAdminClients, 8000);
   });
 })();
+
+
+(function () {
+  if (window.__yvAdminRealPresenceV1) return;
+  window.__yvAdminRealPresenceV1 = true;
+
+  async function updateFleetPresence() {
+    const fleetBox = Array.from(document.querySelectorAll("div, section, article")).find((el) => {
+      if (el.children.length < 2 || el.children.length > 5) return false;
+      return (el.firstElementChild?.textContent || "").trim().toLowerCase().includes("estado de flota");
+    });
+    if (!fleetBox) return;
+
+    try {
+      const [presRes, domRes] = await Promise.all([
+        fetch("/api/domi/presence", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
+        fetch("/api/domicilios", { cache: "no-store" }).then((r) => r.json()).catch(() => [])
+      ]);
+      const couriers = Array.isArray(presRes.couriers) ? presRes.couriers : [];
+      const jackson = couriers.find((c) => String(c.name || "").toLowerCase().includes("jackson"));
+      const isOnline = Boolean(jackson && jackson.online);
+
+      const open = (Array.isArray(domRes) ? domRes : []).filter((d) => {
+        if (d.cancelled) return false;
+        const st = String(d.dispatchStatus || "").toLowerCase();
+        return st !== "cancelled" && !st.includes("entregado");
+      });
+      const inRoute = open.some((d) => String(d.courierName || "").toLowerCase().includes("jackson"));
+
+      const leaves = Array.from(fleetBox.querySelectorAll("span, div, p, button")).filter(
+        (el) => el.children.length === 0
+      );
+      leaves.forEach((el) => {
+        const t = (el.textContent || "").trim();
+        if (/^(en turno|fuera de turno)$/i.test(t)) {
+          el.textContent = isOnline ? "En turno" : "Fuera de turno";
+        } else if (/en l[ií]nea|desconectado/i.test(t) && t.includes("Moto")) {
+          el.textContent = t.replace(/^(En l[ií]nea|Desconectado)/i, isOnline ? "En línea" : "Desconectado");
+        } else if (/^(libre|en ruta|ocupado|off)$/i.test(t)) {
+          el.textContent = inRoute ? "En ruta" : (isOnline ? "Libre" : "OFF");
+        }
+      });
+    } catch (_) {}
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    updateFleetPresence();
+    setInterval(updateFleetPresence, 4000);
+  });
+})();

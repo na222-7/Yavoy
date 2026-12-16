@@ -78,11 +78,66 @@
   };
 
   window.selectDomiOrder = async function (orderId) {
+    if (!domiOnline) return notify("Activa primero tu estado En línea para tomar pedidos.");
     if (activeOrder && String(activeOrder.orderId) !== String(orderId)) {
       return notify("Primero finaliza tu entrega en curso (" + activeOrder.orderId + ").");
     }
     await window.domiSetStage(orderId, "Recogiendo");
   };
+  
+  let domiOnline = false;
+
+  async function syncPresenceButton() {
+    const actions = document.querySelector("#domiWrap .action-group");
+    if (!actions) return;
+    let btn = document.getElementById("domiPresenceToggleBtn");
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.id = "domiPresenceToggleBtn";
+      btn.type = "button";
+      btn.className = "act-btn";
+      btn.addEventListener("click", async () => {
+        const next = !domiOnline;
+        btn.disabled = true;
+        try {
+          const res = await fetch("/api/domi/presence", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ cedula: getCc(), name: getName(), online: next })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.ok) {
+            domiOnline = Boolean(data.courier.online);
+            paintPresenceBtn(btn);
+            notify(domiOnline ? "Ahora estás En línea y visible en Gerencia." : "Te pusiste en OFF (desconectado).");
+          }
+        } finally {
+          btn.disabled = false;
+        }
+      });
+      actions.prepend(btn);
+    }
+    try {
+      const data = await fetch("/api/domi/presence", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
+      const cc = getCc();
+      const myName = getName().toLowerCase();
+      const me = (data.couriers || []).find(
+        (c) => (cc && String(c.cedula).replace(/\D/g, "") === cc) ||
+               (myName && String(c.name || "").toLowerCase() === myName)
+      );
+      if (me) domiOnline = Boolean(me.online);
+    } catch (_) {}
+    paintPresenceBtn(btn);
+  }
+
+  function paintPresenceBtn(btn) {
+    if (!btn) return;
+    btn.textContent = domiOnline ? "En línea (pasar a OFF)" : "OFF (ponerme En línea)";
+    btn.style.background = domiOnline ? "#16a34a" : "#334155";
+    btn.style.color = "#ffffff";
+    btn.style.borderColor = domiOnline ? "#15803d" : "#475569";
+  }
+
   function ensureRainButton() {
     const actions = document.querySelector("#domiWrap .action-group");
     if (!actions || document.getElementById("domiRainReportBtn")) return;
@@ -125,6 +180,7 @@
   async function syncDomiUnified() {
     const panel = document.getElementById("domiWrap");
     if (!panel || getComputedStyle(panel).display === "none") return;
+    syncPresenceButton();
     ensureRainButton();
 
     const cc = getCc();

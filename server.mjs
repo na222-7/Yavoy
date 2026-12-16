@@ -3289,3 +3289,46 @@ app.post('/api/order-chat/:orderKey', (req, res) => {
   if (typeof saveDb === 'function') saveDb(db);
   res.json({ ok: true, key, message: entry, messages: db.orderChats[key] });
 });
+
+// === LIMPIEZA AUTOMATICA DE CHATS DE PEDIDOS CERRADOS ===
+const ORDER_CHAT_CLOSED_TTL_MS = 4 * 60 * 60 * 1000;
+const ORDER_CHAT_ORPHAN_TTL_MS = 24 * 60 * 60 * 1000;
+
+function cleanupFinishedOrderChats() {
+  if (!db || !db.orderChats || typeof db.orderChats !== 'object') return 0;
+  const now = Date.now();
+  const statusByKey = new Map();
+
+  try {
+    for (const shift of Object.values(db.shifts || {})) {
+      for (const d of (shift.deliveries || [])) {
+        const st = String(d.dispatchStatus || '').toLowerCase();
+        const isClosed = Boolean(d.cancelled) || ['done', 'entregado', 'completado', 'cancelled'].includes(st);
+        const dId = normalizeOrderChatKey(d.orderId || d.id || '');
+        const dPin = String(d.deliveryPin || d.pin || '').replace(/\D/g, '');
+        if (dId) statusByKey.set(dId, isClosed);
+        if (dPin) statusByKey.set('PIN-' + dPin, isClosed);
+      }
+    }
+  } catch (_) {}
+
+  let removed = 0;
+  for (const [key, list] of Object.entries(db.orderChats)) {
+    const msgs = Array.isArray(list) ? list : [];
+    const lastTs = msgs.length ? Number(msgs[msgs.length - 1]?.ts || 0) : 0;
+    const ageMs = lastTs > 0 ? (now - lastTs) : ORDER_CHAT_ORPHAN_TTL_MS;
+    const known = statusByKey.has(key);
+    const isClosed = known ? statusByKey.get(key) : false;
+
+    if ((isClosed && ageMs >= ORDER_CHAT_CLOSED_TTL_MS) || (!known && ageMs >= ORDER_CHAT_ORPHAN_TTL_MS)) {
+      delete db.orderChats[key];
+      removed++;
+    }
+  }
+
+  if (removed > 0 && typeof saveDb === 'function') saveDb(db);
+  return removed;
+}
+
+setTimeout(() => { try { cleanupFinishedOrderChats(); } catch (_) {} }, 15000);
+setInterval(() => { try { cleanupFinishedOrderChats(); } catch (_) {} }, 30 * 60 * 1000);

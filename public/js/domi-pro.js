@@ -350,7 +350,7 @@
     return { cedula, name };
   }
 
-  function paintBar() {
+  function paintBar() { domiOnline = Boolean(currentOnline); window.__yvDomiOnline = Boolean(currentOnline);
     document.getElementById("domiPresenceToggleBtn")?.remove();
     const bar = document.getElementById("yvDomiPresenceBar");
     if (!bar) return;

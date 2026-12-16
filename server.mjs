@@ -3354,3 +3354,5 @@ function purgeStuckDeliveries() {
   return removed;
 }
 setTimeout(() => { try { purgeStuckDeliveries(); } catch (_) {} }, 5000);
+
+app.get('/api/couriers', (req, res) => { res.json({ ok: true, couriers: Array.isArray(db.couriers) ? db.couriers : [] }); });

@@ -492,7 +492,7 @@
     <div class="dash-kpis">
       <div class="kpi-card"><div><div class="kpi-label">Estado pedido</div><div class="kpi-val" id="cliEstadoKpi">En camino</div></div><div class="kpi-ico"><i class="fa-solid fa-motorcycle"></i></div></div>
       <div class="kpi-card"><div><div class="kpi-label">Tiempo estimado</div><div class="kpi-val" id="cliEtaKpi">12 min</div></div><div class="kpi-ico"><i class="fa-solid fa-clock"></i></div></div>
-      <div class="kpi-card"><div><div class="kpi-label">PIN entrega</div><div class="kpi-val" id="cliPinKpi">4829</div></div><div class="kpi-ico"><i class="fa-solid fa-key"></i></div></div>
+      <div class="kpi-card"><div><div class="kpi-label">PIN entrega</div><div class="kpi-val" id="cliPinKpi">----</div></div><div class="kpi-ico"><i class="fa-solid fa-key"></i></div></div>
       <div class="kpi-card"><div><div class="kpi-label">Carrito</div><div class="kpi-val" id="cliCartKpi">$0</div></div><div class="kpi-ico"><i class="fa-solid fa-bag-shopping"></i></div></div>
     </div>
 
@@ -511,7 +511,7 @@
 
     <div class="dashboard-grid">
       <section class="panel-box">
-        <h3 class="section-title">Seguimiento de tu orden <span class="count-tag" id="cliOrderTag">#YV-104</span></h3>
+        <h3 class="section-title">Seguimiento de tu orden <span class="count-tag" id="cliOrderTag">Sin orden</span></h3>
         <p style="font-size:13px;color:var(--muted);margin-bottom:6px;">Entrega en: <strong id="cliAddrText">Cra 80 # 13A-40 · Pinares</strong></p>
         <div class="track-steps">
           <div class="step-pill done">Confirmado</div>
@@ -1043,10 +1043,6 @@ window.addEventListener("load", () => {
 
     /* ================= CLIENTE ================= */
     const MENU = [
-      { id: 1, cat: "hamburguesas", store: "Burger Barrio", name: "Doble Queso", desc: "Carne, cheddar, tocineta y papas", price: 22000 },
-      { id: 2, cat: "hamburguesas", store: "Burger Barrio", name: "Criolla Especial", desc: "Huevo, maduro, salsa de la casa", price: 24500 },
-      { id: 3, cat: "pollo", store: "Burger Barrio", name: "Medio Pollo Asado", desc: "Con papa, arepa y ají", price: 26000 },
-      { id: 4, cat: "bebidas", store: "Burger Barrio", name: "Limonada de Coco", desc: "Bien fría, vaso 16 oz", price: 8500 },
     ];
     let cliCart = [];
     let cliCat = "todos";

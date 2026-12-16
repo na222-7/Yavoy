@@ -1236,7 +1236,7 @@
       </div>
 
       <div class="alert-banner" id="delayAlert">
-        <span>Revisa órdenes pendientes en horas pico.</span>
+        <span>Sin alertas pendientes.</span>
         <button class="btn-ghost" style="padding:2px 6px;" onclick="this.parentElement.style.display='none'">x</button>
       </div>
     </aside>
@@ -1318,10 +1318,6 @@
     let pedidos = [];
 
     const domiciliarios = [
-      { nombre: 'Andrés R.', zona: 'Disponible · Centro', estado: 'Libre', clase: 'badge-green', entregas: 6, efectivo: 30000 },
-      { nombre: 'Juan P.', zona: 'Recogiendo en tienda', estado: 'En Tienda', clase: 'badge-blue', entregas: 4, efectivo: 19500 },
-      { nombre: 'Mateo G.', zona: 'En ruta al barrio', estado: 'En Ruta', clase: 'badge-green', entregas: 7, efectivo: 36000 },
-      { nombre: 'Carlos M.', zona: 'Pausa de turno', estado: 'Ocupado', clase: 'badge-amber', entregas: 3, efectivo: 14000 }
     ];
 
     var tiendasSoporte = [{ nombre: "Tienda Ferre", zona: "Comercio Aliado", telefono: "" }];
@@ -1337,7 +1333,6 @@
         { sender: 'store', text: '¿Confirmamos código del pedido #4029?', time: '01:35 a. m.' }
       ],
       'Pollos El Rey': [
-        { sender: 'store', text: 'Juan P. ya recogió #4024.', time: '01:38 a. m.' }
       ],
       'Shawarma Ya': [
         { sender: 'store', text: 'Sin novedades en 30 de Agosto.', time: '01:40 a. m.' }

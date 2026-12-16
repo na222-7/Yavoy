@@ -88,7 +88,6 @@
       if (Array.isArray(data.items) && data.items.length) {
         catalog = data.items;
       } else { catalog = []; }
-      }
     } catch (_) {}
     const beforeLen = cart.length;
     cart = cart.filter((c) => {

@@ -2944,7 +2944,9 @@ function readPersistentMenuList() {
   if (typeof db === 'object' && db && Array.isArray(db.menuItems) && db.menuItems.length > 0) {
     return db.menuItems;
   }
-  const list = readPersistentMenuList();
+  const file = path.join(__dirname, 'menu_rapido.json');
+  const raw = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : [];
+  const list = Array.isArray(raw) ? raw : (raw.items || raw.menu || raw.productos || []);
   if (typeof db === 'object' && db && list.length > 0) {
     db.menuItems = list;
   }

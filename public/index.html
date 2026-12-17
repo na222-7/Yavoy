@@ -1851,6 +1851,22 @@ document.querySelectorAll("button").forEach(b => {
   ensureLauncher();
   setInterval(ensureLauncher, 1500);
 </script>
+<script id="yv-clean-empty-darkbar">
+  function cleanEmptyDarkBar() {
+    const header = document.querySelector("#clienteWrap > header.topbar");
+    if (!header) return;
+    let el = header.nextElementSibling;
+    while (el && !el.classList.contains("dash-kpis")) {
+      const next = el.nextElementSibling;
+      if (!String(el.textContent || "").trim() && el.querySelectorAll("input,button,select,a,img").length === 0) {
+        el.style.display = "none";
+      }
+      el = next;
+    }
+  }
+  cleanEmptyDarkBar();
+  setInterval(cleanEmptyDarkBar, 1000);
+</script>
 </body>
 </html>
 

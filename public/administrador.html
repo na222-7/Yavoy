@@ -942,6 +942,39 @@
       .console-grid { grid-template-columns: 1fr; }
     }
   </style>
+<script id="yv-stop-fleet-flicker">
+  (function () {
+    const desc = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+    if (!desc || !desc.set || !desc.get) return;
+    const ids = new Set(["fleetList", "delayAlert"]);
+    function cleanText(val) {
+      return String(val ?? "")
+        .replace(/Desconectado\s*[\uFFFD?]+\s*Moto/g, "Desconectado · Moto")
+        .replace(/Autorización/g, "Autorización");
+    }
+    Object.defineProperty(Element.prototype, "innerHTML", {
+      configurable: true,
+      get() {
+        return desc.get.call(this);
+      },
+      set(value) {
+        if (this && ids.has(this.id)) {
+          const next = cleanText(value);
+          if (desc.get.call(this) === next) return;
+          return desc.set.call(this, next);
+        }
+        return desc.set.call(this, value);
+      },
+    });
+    setInterval(() => {
+      document.querySelectorAll("td, span, div").forEach((el) => {
+        if (el.children.length === 0 && el.textContent && el.textContent.includes("Autorización")) {
+          el.textContent = el.textContent.replace(/Autorización/g, "Autorización");
+        }
+      });
+    }, 1500);
+  })();
+</script>
 </head>
 <body>
 

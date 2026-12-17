@@ -1758,6 +1758,93 @@ document.querySelectorAll("button").forEach(b => {
 <script src="/js/owner-unblock.js"></script>
 <script src="/js/role-lock.js"></script>
   <script src="/js/client-order-pro.js"></script>
+<script type="module" id="yv-billing-launcher">
+  import { mountBillingPanel } from './billing-panel.js';
+
+  function findSession() {
+    if (window.__YAVOY_SESSION__ && window.__YAVOY_SESSION__.role) {
+      return window.__YAVOY_SESSION__;
+    }
+    const stores = [localStorage, sessionStorage];
+    let role = "";
+    let token = "";
+    let storeId = "";
+    let storeName = "";
+    for (const st of stores) {
+      for (let i = 0; i < st.length; i++) {
+        const k = st.key(i) || "";
+        const v = String(st.getItem(k) || "").trim();
+        if (!v) continue;
+        if (/roleToken|role_token|yavoy.*token/i.test(k) && v.includes(".")) token = v;
+        if (/^(role|lockedRole|yavoy.*role)$/i.test(k)) role = v.toLowerCase();
+        if (v.startsWith("{")) {
+          try {
+            const obj = JSON.parse(v);
+            if (obj.roleToken && !token) token = obj.roleToken;
+            if ((obj.lockedRole || obj.role) && !role) role = String(obj.lockedRole || obj.role).toLowerCase();
+            if (obj.storeId && !storeId) storeId = String(obj.storeId);
+            if (obj.storeName && !storeName) storeName = String(obj.storeName);
+          } catch {}
+        }
+      }
+    }
+    return { role, token, storeId, storeName };
+  }
+
+  const allowed = ["admin", "tienda", "nomina", "tesoreria", "dinero"];
+  let unmount = null;
+  let modal = null;
+
+  function ensureLauncher() {
+    const s = findSession();
+    const ok = allowed.includes(String(s.role || "").toLowerCase());
+    let btn = document.getElementById("yv-billing-fab");
+    if (!ok) {
+      if (btn) btn.remove();
+      return;
+    }
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.id = "yv-billing-fab";
+      btn.type = "button";
+      btn.textContent = "Desembolso / Horario";
+      btn.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:9999;padding:10px 14px;border:0;border-radius:999px;background:#116149;color:#fff;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);";
+      btn.onclick = () => openPanel(findSession());
+      document.body.appendChild(btn);
+    }
+  }
+
+  function openPanel(s) {
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;";
+      const wrap = document.createElement("div");
+      wrap.style.cssText = "position:relative;width:100%;max-width:700px;max-height:90vh;overflow:auto;";
+      const close = document.createElement("button");
+      close.type = "button";
+      close.textContent = "Cerrar";
+      close.style.cssText = "margin-bottom:8px;padding:6px 12px;border:0;border-radius:8px;background:#0f172a;color:#fff;cursor:pointer;";
+      close.onclick = () => { if (unmount) { unmount(); unmount = null; } modal.remove(); modal = null; };
+      const host = document.createElement("div");
+      host.id = "yv-billing-host";
+      wrap.append(close, host);
+      modal.appendChild(wrap);
+      document.body.appendChild(modal);
+    }
+    const host = modal.querySelector("#yv-billing-host");
+    if (unmount) unmount();
+    const headers = s.token ? { "x-yavoy-role-token": s.token } : {};
+    unmount = mountBillingPanel(host, {
+      role: s.role,
+      storeId: s.storeId || "tienda-1",
+      storeName: s.storeName || "",
+      headers,
+    });
+  }
+
+  ensureLauncher();
+  setInterval(ensureLauncher, 2000);
+</script>
 </body>
 </html>
 

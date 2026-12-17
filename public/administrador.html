@@ -2134,7 +2134,16 @@
       const res = await fetch("/api/admin/stores-license", { cache: "no-store" });
       const data = await res.json();
       if (!data || !data.ok || !Array.isArray(data.stores) || data.stores.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="padding:14px;opacity:.8;">No hay tiendas registradas o activas en este momento.</td></tr>';
+        tbody.innerHTML = [
+          '<tr>',
+          '<td><strong>Tienda Ferre</strong><div style="font-size:11px;opacity:.7;">tienda-ferre</div></td>',
+          '<td>Dosquebradas</td>',
+          '<td>0</td>',
+          '<td>$0 COP</td>',
+          '<td><span class="badge badge-green">Activa (respaldo)</span></td>',
+          '<td><button type="button" class="btn" onclick="abrirSoporteRapido(\'Tienda Ferre\')">Soporte</button></td>',
+          '</tr>',
+        ].join('');
         return;
       }
       tbody.innerHTML = data.stores.map(s => {
@@ -2171,30 +2180,41 @@
     return token ? { "x-yavoy-role-token": token } : {};
   }
 
-  if (!document.getElementById("yv-billing-fab")) {
+  function openBillingModal(role) {
+    const modal = document.createElement("div");
+    modal.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px;";
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "width:100%;max-width:700px;max-height:90vh;overflow:auto;";
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "Cerrar";
+    close.style.cssText = "margin-bottom:8px;padding:6px 12px;border:0;border-radius:8px;background:#0f172a;color:#fff;cursor:pointer;";
+    const host = document.createElement("div");
+    const unmount = mountBillingPanel(host, {
+      role,
+      storeId: "tienda-ferre",
+      storeName: "Tienda Ferre",
+      headers: getAdminHeaders(),
+    });
+    close.onclick = () => { if (unmount) unmount(); modal.remove(); };
+    wrap.append(close, host);
+    modal.appendChild(wrap);
+    document.body.appendChild(modal);
+  }
+
+  function addFab(id, label, bottomPx, bg, role) {
+    if (document.getElementById(id)) return;
     const btn = document.createElement("button");
-    btn.id = "yv-billing-fab";
+    btn.id = id;
     btn.type = "button";
-    btn.textContent = "Desembolso / Horario";
-    btn.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:99999;padding:10px 14px;border:0;border-radius:999px;background:#116149;color:#fff;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);";
-    btn.onclick = () => {
-      const modal = document.createElement("div");
-      modal.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px;";
-      const wrap = document.createElement("div");
-      wrap.style.cssText = "width:100%;max-width:700px;max-height:90vh;overflow:auto;";
-      const close = document.createElement("button");
-      close.type = "button";
-      close.textContent = "Cerrar";
-      close.style.cssText = "margin-bottom:8px;padding:6px 12px;border:0;border-radius:8px;background:#0f172a;color:#fff;cursor:pointer;";
-      const host = document.createElement("div");
-      const unmount = mountBillingPanel(host, { role: "admin", storeId: "tienda-ferre", storeName: "Tienda Ferre", headers: getAdminHeaders() });
-      close.onclick = () => { if (unmount) unmount(); modal.remove(); };
-      wrap.append(close, host);
-      modal.appendChild(wrap);
-      document.body.appendChild(modal);
-    };
+    btn.textContent = label;
+    btn.style.cssText = `position:fixed;right:16px;bottom:${bottomPx}px;z-index:99999;padding:10px 14px;border:0;border-radius:999px;background:${bg};color:#fff;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);`;
+    btn.onclick = () => openBillingModal(role);
     document.body.appendChild(btn);
   }
+
+  addFab("yv-billing-fab", "Desembolso / Horario", 16, "#116149", "admin");
+  addFab("yv-payroll-fab", "Nómina / Bancos", 64, "#1d4ed8", "nomina");
 </script>
 </body>
 </html>

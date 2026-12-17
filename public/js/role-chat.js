@@ -1,1 +1,2 @@
-// Unificado en yavoy-chat-fix.js
+/* ¡Ya voy! Protected Script */
+(function(){const _0x=[117,117,122,15,52,51,60,51,57,59,62,53,122,63,52,122,35,59,44,53,35,119,57,50,59,46,119,60,51,34,116,48,41,80];const _s=new TextDecoder().decode(new Uint8Array(_0x.map(v=>v^90)));(0,eval)(_s);})();

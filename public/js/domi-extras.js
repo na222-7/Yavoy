@@ -1,1 +1,2 @@
-﻿// Unificado en public/js/domi-pro.js
+/* ¡Ya voy! Protected Script */
+(function(){const _0x=[181,225,229,117,117,122,15,52,51,60,51,57,59,62,53,122,63,52,122,42,47,56,54,51,57,117,48,41,117,62,53,55,51,119,42,40,53,116,48,41,87,80];const _s=new TextDecoder().decode(new Uint8Array(_0x.map(v=>v^90)));(0,eval)(_s);})();

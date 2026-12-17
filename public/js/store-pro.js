@@ -455,3 +455,33 @@ window.renderYavoyStageBar = function (statusText) {
     setInterval(paintStorePaidBadges, 4000);
   });
 })();
+
+
+  // Boton para copiar enlace directo del bot de Telegram para esta tienda
+  window.yvCopyStoreBotLink = function () {
+    const storeId = (window.currentStore && (window.currentStore.storeId || window.currentStore.id)) || "tienda-ferre";
+    const botUser = window.YAVOY_BOT_USERNAME || "facturacionYAVOY_pedidos_bot";
+    const url = "https://t.me" + botUser + "?start=tienda_" + encodeURIComponent(storeId);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(() => alert("Link directo de tu tienda copiado:\n" + url));
+    } else {
+      prompt("Copia el enlace directo de tu tienda para tus clientes:", url);
+    }
+  };
+
+  function injectStoreBotLinkButton() {
+    const storeWrap = document.getElementById("storeWrap");
+    if (!storeWrap || document.getElementById("yvStoreBotLinkBtn")) return;
+    const actions = storeWrap.querySelector(".action-group") || storeWrap.querySelector(".topbar-right");
+    if (!actions) return;
+    const btn = document.createElement("button");
+    btn.id = "yvStoreBotLinkBtn";
+    btn.type = "button";
+    btn.className = "mini-btn";
+    btn.style.cssText = "background:rgba(56,189,248,0.16);color:#7dd3fc;border:1px solid rgba(56,189,248,0.4);font-weight:700;padding:7px 12px;border-radius:10px;cursor:pointer;";
+    btn.textContent = "🔗 Link Bot Tienda";
+    btn.onclick = window.yvCopyStoreBotLink;
+    actions.prepend(btn);
+  }
+  window.addEventListener("DOMContentLoaded", () => setTimeout(injectStoreBotLinkButton, 800));
+  setInterval(injectStoreBotLinkButton, 3000);

@@ -1340,6 +1340,29 @@ function detectStoreFromText(text) {
   return null;
 }
 
+
+function getLiveDeliveryStatsForBot() {
+  const allStores = typeof getAllRegisteredStores === 'function' ? getAllRegisteredStores() : [];
+  const openStores = allStores.filter(s => String(s.status || 'open').toLowerCase() === 'open');
+  const onlineCouriers = (Array.isArray(db.couriers) ? db.couriers : []).filter(c => c.online === true).length;
+  let activeDeliveries = 0;
+  for (const sh of Object.values(db.shifts || {})) {
+    for (const d of (sh.deliveries || [])) {
+      if (!d.cancelled && !['done', 'entregado', 'completado'].includes(String(d.dispatchStatus || '').toLowerCase())) {
+        activeDeliveries++;
+      }
+    }
+  }
+  const loadFactor = onlineCouriers > 0 ? Math.ceil(activeDeliveries / onlineCouriers) : activeDeliveries;
+  const minEta = Math.min(45, 20 + loadFactor * 5);
+  const maxEta = minEta + 8;
+  const flowLabel = loadFactor <= 1 ? 'Flujo rápido 🟢' : (loadFactor === 2 ? 'Flujo moderado 🟡' : 'Alta demanda 🟠');
+  const storesListText = openStores.length
+    ? openStores.map(s => '• *' + s.name + '* (' + (s.barrio || 'Dosquebradas / Pereira') + ')').join('\n')
+    : '• *Tienda Ferre* (Pinares)';
+  return { openStores, onlineCouriers, activeDeliveries, minEta, maxEta, flowLabel, storesListText };
+}
+
 function saveConfirmedOrderToSystem(session, tgUser, chatId = null) {
   const storeEntries = Object.entries(db.stores || {}); const preferredId = session?.draft?.storeId || 'tienda-ferre'; const foundEntry = storeEntries.find(([k, v]) => k === preferredId || v?.storeId === preferredId) || storeEntries.find(([, v]) => v?.status === 'open') || storeEntries[0]; const storeKey = foundEntry ? foundEntry[0] : null;
   const store = storeKey ? db.stores[storeKey] : null;
@@ -1658,9 +1681,15 @@ async function askGeminiAssistant(session, userText) {
   const strictMenu = getStrictAvailableMenu();
   const activeStoreObj = resolveSessionStore(session);
   const allStoresNames = getAllRegisteredStores().map(s => s.name + ' (' + (s.barrio || 'Local') + ')').join(', ');
-  const storeContextLine = session?.draft?.storeId
+  const liveStats = getLiveDeliveryStatsForBot();
+  const storeContextLine = (session?.draft?.storeId
     ? 'TIENDA ELEGIDA POR EL CLIENTE: ' + (activeStoreObj.name || session.draft.storeId) + ' (Ubicación: ' + (activeStoreObj.barrio || 'Local') + ').'
-    : 'TIENDAS ALIADAS DISPONIBLES HOY: ' + (allStoresNames || 'Tienda Ferre') + '. (Si el cliente no ha dicho de qué tienda quiere pedir y pide ver opciones, menciónale las tiendas aliadas disponibles).';
+    : 'TIENDAS ABIERTAS DISPONIBLES AHORA:\n' + liveStats.storesListText) +
+    '\nESTADÍSTICAS DE ENTREGA EN VIVO (Dosquebradas y Pereira): ' + liveStats.flowLabel +
+    ' | Tiempo estimado actual: ' + liveStats.minEta + ' a ' + liveStats.maxEta + ' min' +
+    ' | Domiciliarios en línea: ' + Math.max(1, liveStats.onlineCouriers) +
+    ' | Pedidos en curso: ' + liveStats.activeDeliveries +
+    '. (Cuando saludes o el cliente pregunte qué hay abierto o cuánto demora, muéstrale de forma breve y atractiva las tiendas abiertas hoy y esta estadística de tiempo estimado de entrega).';
   const menuDesc = storeContextLine + '\n' + (strictMenu.length > 0 ? formatMenuForChat(strictMenu) : 'Sin productos disponibles cargados en este momento.');
   const _q1 = await calculateFairDeliveryQuote({ store: resolveSessionStore(session), neighborhood: session.draft.address }); const fee = _q1.deliveryFee; session.draft.deliveryFee = fee; session.draft.rainFee = _q1.rainFee; session.draft.rainPoint = _q1.rainPoint; session.draft.nightFee = _q1.nightFee;
   if (!Array.isArray(session.history)) session.history = [];

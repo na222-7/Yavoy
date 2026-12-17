@@ -307,6 +307,98 @@ app.get('/api/owner/blocked-ips', (req, res) => {
   res.json({ ok: true, blocked: list });
 });
 
+
+// === CONTROL MAESTRO DE LICENCIA DE TIENDAS Y BAN DE IP ===
+function getClientIp(req) {
+  const xf = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return xf || String(req.socket?.remoteAddress || req.ip || '').replace(/^::ffff:/, '');
+}
+
+function isStoreServiceAuthorized(storeOrId) {
+  const st = typeof storeOrId === 'string'
+    ? (db.stores?.[storeOrId] || Object.values(db.stores || {}).find(x => x.storeId === storeOrId))
+    : storeOrId;
+  if (!st) return false;
+  if (st.serviceActive === false) return false;
+  return true;
+}
+
+app.use((req, res, next) => {
+  db.bannedStoreIps = Array.isArray(db.bannedStoreIps) ? db.bannedStoreIps : [];
+  const ip = getClientIp(req);
+  const p = String(req.path || '');
+  // Si la IP esta baneada por suspension de tienda, bloquear acceso a APIs operativas
+  if (ip && db.bannedStoreIps.includes(ip) && p.startsWith('/api/') && !p.startsWith('/api/admin') && !p.startsWith('/api/owner')) {
+    return res.status(403).json({
+      ok: false,
+      error: 'Acceso bloqueado: el servicio/membresía de este comercio se encuentra suspendido. Contacta a la administración de ¡Ya voy!.'
+    });
+  }
+  // Registrar ultima IP de la tienda cuando opera
+  const m = p.match(/^\/api\/stores\/([^\/]+)/);
+  if (m && ip) {
+    const sid = decodeURIComponent(m[1]);
+    const st = db.stores?.[sid] || Object.values(db.stores || {}).find(x => x.storeId === sid);
+    if (st) st.lastIp = ip;
+  }
+  next();
+});
+
+app.get('/api/admin/stores-license', (req, res) => {
+  const list = getAllRegisteredStores().map(s => {
+    const live = db.stores?.[s.storeId] || s;
+    return {
+      storeId: live.storeId || s.storeId,
+      name: live.name || s.name,
+      barrio: live.barrio || s.barrio || 'Local',
+      status: live.status || 'closed',
+      serviceActive: live.serviceActive !== false,
+      lastIp: live.lastIp || 'Sin IP aún',
+      ipBanned: Boolean(live.lastIp && Array.isArray(db.bannedStoreIps) && db.bannedStoreIps.includes(live.lastIp))
+    };
+  });
+  return res.json({ ok: true, stores: list });
+});
+
+app.post('/api/admin/stores/:storeId/toggle-service', (req, res) => {
+  const ownerPin = String(process.env.OWNER_PIN || process.env.MOD_ACCESS_PIN || '1234').trim();
+  const supplied = String(req.body?.ownerPin || '').trim();
+  if (supplied !== ownerPin) {
+    return res.status(403).json({ ok: false, error: 'PIN de propietario incorrecto.' });
+  }
+  const sid = decodeURIComponent(req.params.storeId);
+  let st = db.stores?.[sid] || Object.values(db.stores || {}).find(x => x.storeId === sid);
+  if (!st) {
+    const reg = getAllRegisteredStores().find(x => x.storeId === sid);
+    if (!reg) return res.status(404).json({ ok: false, error: 'Tienda no encontrada.' });
+    db.stores = db.stores || {};
+    db.stores[sid] = { ...reg, status: 'closed', serviceActive: false };
+    st = db.stores[sid];
+  }
+
+  const nextActive = req.body?.active === true;
+  st.serviceActive = nextActive;
+  db.bannedStoreIps = Array.isArray(db.bannedStoreIps) ? db.bannedStoreIps : [];
+
+  if (!nextActive) {
+    st.status = 'closed';
+    if (st.lastIp && !db.bannedStoreIps.includes(st.lastIp)) {
+      db.bannedStoreIps.push(st.lastIp);
+    }
+  } else {
+    if (st.lastIp) {
+      db.bannedStoreIps = db.bannedStoreIps.filter(x => x !== st.lastIp);
+    }
+  }
+  saveDb(db);
+  return res.json({
+    ok: true,
+    storeId: st.storeId,
+    serviceActive: st.serviceActive,
+    bannedIp: !nextActive ? (st.lastIp || null) : null
+  });
+});
+
 app.post('/api/owner/unblock-ip', (req, res) => {
   const ownerPin = String(process.env.OWNER_PIN || process.env.MOD_ACCESS_PIN || '1234').trim();
   const supplied = String(req.body?.ownerPin || '').trim();
@@ -804,6 +896,9 @@ app.post('/api/domi/register', (req, res) => {
 app.post('/api/stores/:storeId/open', async (req, res) => {
   const store = db.stores[req.params.storeId];
   if (!store) return res.status(404).json({ error: 'Tienda no encontrada' });
+  if (store.serviceActive === false) {
+    return res.status(403).json({ ok: false, error: 'Servicio suspendido por membresía/administración. Solicita autorización al administrador.' });
+  }
 
   const now = new Date();
   const shiftId = createId('shift');
@@ -846,6 +941,9 @@ app.post('/api/stores/:storeId/open', async (req, res) => {
 app.post('/api/stores/:storeId/assign-delivery', async (req, res) => {
   const store = db.stores[req.params.storeId];
   if (!store) return res.status(404).json({ error: 'Tienda no encontrada' });
+  if (store.serviceActive === false) {
+    return res.status(403).json({ ok: false, error: 'Servicio suspendido: esta tienda no tiene autorización activa para despachar pedidos a la nube.' });
+  }
 
   const shift = getTargetShift(store.storeId, req.body.shiftId);
   if (!shift || shift.status !== 'open') {
@@ -1358,7 +1456,7 @@ function detectStoreFromText(text) {
 
 function getLiveDeliveryStatsForBot() {
   const allStores = typeof getAllRegisteredStores === 'function' ? getAllRegisteredStores() : [];
-  const openStores = allStores.filter(s => String(s.status || 'open').toLowerCase() === 'open');
+  const openStores = allStores.filter(s => s.serviceActive !== false && String(s.status || 'open').toLowerCase() === 'open');
   const onlineCouriers = (Array.isArray(db.couriers) ? db.couriers : []).filter(c => c.online === true).length;
   let activeDeliveries = 0;
   for (const sh of Object.values(db.shifts || {})) {

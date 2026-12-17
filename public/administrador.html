@@ -2100,6 +2100,66 @@
 })();
 </script>
 <script src="/js/admin-commission.js"></script>
+
+  <script>
+  window.toggleStoreServiceAdmin = async function (storeId, enable) {
+    const actionLabel = enable ? "AUTORIZAR Y ACTIVAR el servicio" : "SUSPENDER servicio y BANEAR LA IP";
+    const pin = prompt("Ingresa tu PIN de propietario para " + actionLabel + " de la tienda (" + storeId + "):");
+    if (!pin) return;
+    try {
+      const res = await fetch("/api/admin/stores/" + encodeURIComponent(storeId) + "/toggle-service", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active: enable, ownerPin: pin.trim() })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        alert(data.error || "No se pudo cambiar el estado de la tienda.");
+        return;
+      }
+      alert(enable
+        ? "✅ Servicio ACTIVADO y acceso desbloqueado para " + storeId
+        : "⛔ Servicio SUSPENDIDO" + (data.bannedIp ? " e IP baneada (" + data.bannedIp + ")" : "") + " para " + storeId
+      );
+      if (typeof window.cargarLicenciasTiendasAdmin === "function") window.cargarLicenciasTiendasAdmin();
+    } catch {
+      alert("Error de conexión con el servidor.");
+    }
+  };
+
+  window.cargarLicenciasTiendasAdmin = async function () {
+    const tbody = document.getElementById("tiendasTableBody");
+    if (!tbody) return;
+    try {
+      const res = await fetch("/api/admin/stores-license", { cache: "no-store" });
+      const data = await res.json();
+      if (!data || !data.ok || !Array.isArray(data.stores)) return;
+      tbody.innerHTML = data.stores.map(s => {
+        const active = s.serviceActive !== false;
+        const badge = active
+          ? '<span style="background:rgba(34,197,94,0.18);color:#86efac;border:1px solid rgba(74,222,128,0.4);padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;">🟢 Activa</span>'
+          : '<span style="background:rgba(239,68,68,0.2);color:#fca5a5;border:1px solid rgba(248,113,113,0.45);padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;">⛔ Suspendida' + (s.ipBanned ? ' · IP Baneada' : '') + '</span>';
+        const toggleBtn = active
+          ? '<button type="button" class="btn" style="background:rgba(239,68,68,0.18);color:#fca5a5;border:1px solid rgba(248,113,113,0.45);font-size:12px;padding:5px 10px;" onclick="toggleStoreServiceAdmin(\'' + s.storeId + '\', false)">Suspender + Ban IP</button>'
+          : '<button type="button" class="btn btn-primary" style="font-size:12px;padding:5px 10px;" onclick="toggleStoreServiceAdmin(\'' + s.storeId + '\', true)">Autorizar Servicio</button>';
+        return '<tr>' +
+          '<td><strong>' + s.name + '</strong><br><small style="color:#94a3b8;">ID: ' + s.storeId + ' · IP: ' + s.lastIp + '</small></td>' +
+          '<td>' + s.barrio + '</td>' +
+          '<td>' + (s.status === 'open' ? 'Turno Abierto' : 'Turno Cerrado') + '</td>' +
+          '<td>Membresía</td>' +
+          '<td>' + badge + '</td>' +
+          '<td style="display:flex;gap:6px;flex-wrap:wrap;">' + toggleBtn + '<button type="button" class="btn" style="font-size:12px;padding:5px 10px;" onclick="abrirSoporteRapido(\'' + s.name.replace(/'/g, "\\'") + '\')">Chat</button></td>' +
+        '</tr>';
+      }).join("");
+    } catch {}
+  };
+
+  window.addEventListener("DOMContentLoaded", () => {
+    setTimeout(window.cargarLicenciasTiendasAdmin, 700);
+    setInterval(window.cargarLicenciasTiendasAdmin, 12000);
+  });
+  </script>
+
 </body>
 </html>
 

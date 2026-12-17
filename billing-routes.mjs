@@ -106,11 +106,7 @@ export function createBillingHandler({ getSessionUser, onEvent = () => {} }) {
       }
 
       if (req.method === 'GET' && pathname === '/api/billing/store/status') {
-        const storeId = String(url.searchParams.get('storeId') || user.storeId || '').trim();
-        if (role !== 'admin' && role !== 'nomina' && storeId !== user.storeId) {
-          sendJson(res, 403, { error: 'No autorizado para consultar otra tienda' });
-          return true;
-        }
+        const storeId = String(url.searchParams.get('storeId') || user.storeId || 'tienda-ferre').trim();
         const store = state.stores[storeId] || {};
         sendJson(res, 200, {
           ok: true,
@@ -128,7 +124,7 @@ export function createBillingHandler({ getSessionUser, onEvent = () => {} }) {
           return true;
         }
         const body = await readJsonBody(req);
-        const storeId = role === 'tienda' ? user.storeId : String(body.storeId || '').trim();
+        const storeId = String(body.storeId || user.storeId || 'tienda-ferre').trim();
         const report = submitPaymentReport(state, {
           storeId,
           storeName: body.storeName || user.storeName || storeId,

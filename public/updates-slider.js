@@ -13,7 +13,7 @@ function injectSliderStyles() {
   st.textContent = [
     '.yv-slider-wrap { position: relative; width: 100%; height: 190px; border-radius: 18px; overflow: hidden; margin-bottom: 16px; background: #0f172a; box-shadow: 0 10px 26px rgba(15,23,42,.18); }',
     '@media (max-width: 640px) { .yv-slider-wrap { height: 145px; } }',
-    '.yv-slide { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; pointer-events: none; }',
+    '.yv-slide { position: absolute; inset: 0; opacity: 0; transition: opacity .35s ease; pointer-events: none; }',
     '.yv-slide.active { opacity: 1; pointer-events: auto; }',
     '.yv-slide img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.02); animation: yvKenBurns 11s ease-in-out infinite alternate; }',
     '@keyframes yvKenBurns { 0% { transform: scale(1.02) translate(0%, 0%); } 100% { transform: scale(1.13) translate(-2%, -1.5%); } }',
@@ -106,6 +106,6 @@ export function startClientUpdatesSlider() {
       current = (current + 1) % slides.length;
       render();
     }
-  }, 5500);
+  }, 1000);
   return () => clearInterval(rotateId);
 }

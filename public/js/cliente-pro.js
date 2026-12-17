@@ -711,3 +711,105 @@
     }
   });
 })();
+
+
+  // === RADAR GPS Y ESTADISTICAS EN VIVO PARA CLIENTE WEB ===
+  let __yvClientGpsAddress = "";
+
+  async function refreshClientLiveRadar() {
+    const wrap = document.getElementById("clienteWrap");
+    if (!wrap) return;
+
+    let box = document.getElementById("yvClientLiveRadarWidget");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "yvClientLiveRadarWidget";
+      box.style.cssText = "margin:14px 0 18px;padding:16px 18px;border-radius:18px;background:linear-gradient(135deg,rgba(15,23,42,0.92),rgba(30,41,59,0.92));border:1px solid rgba(56,189,248,0.28);color:#f8fafc;box-shadow:0 10px 28px rgba(2,6,23,0.35);";
+      const kpiGrid = wrap.querySelector(".kpi-grid") || wrap.firstElementChild;
+      if (kpiGrid && kpiGrid.nextSibling) wrap.insertBefore(box, kpiGrid.nextSibling);
+      else wrap.prepend(box);
+    }
+
+    try {
+      const r = await fetch("/api/live-stats", { cache: "no-store" });
+      const data = await r.json();
+      if (!data || !data.ok) return;
+
+      const storesHtml = (data.openStores && data.openStores.length)
+        ? data.openStores.map(s =>
+            '<span style="display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;background:rgba(34,197,94,0.16);border:1px solid rgba(74,222,128,0.4);color:#bbf7d0;font-size:12px;font-weight:700;">🟢 ' +
+            String(s.name).replace(/</g, "&lt;") + ' <small style="opacity:0.8;">(' + String(s.barrio).replace(/</g, "&lt;") + ')</small></span>'
+          ).join(" ")
+        : '<span style="font-size:12px;color:#94a3b8;">Consultando tiendas abiertas...</span>';
+
+      const gpsLabel = __yvClientGpsAddress
+        ? "📍 Ubicación detectada: <strong>" + __yvClientGpsAddress.replace(/</g, "&lt;") + "</strong>"
+        : "📍 Activa tu GPS para detectar tu dirección exacta y tiendas cercanas";
+
+      box.innerHTML =
+        '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">' +
+          '<div>' +
+            '<div style="font-size:14px;font-weight:800;letter-spacing:0.2px;">⚡ Estado del servicio en vivo · Dosquebradas y Pereira</div>' +
+            '<div style="font-size:12px;color:#cbd5e1;margin-top:3px;">' + gpsLabel + '</div>' +
+          '</div>' +
+          '<button type="button" id="yvDetectGpsBtn" style="background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;border:none;padding:8px 14px;border-radius:12px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(14,165,233,0.35);">📍 Usar mi GPS</button>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:12px;">' +
+          '<div style="background:rgba(255,255,255,0.06);padding:10px 12px;border-radius:12px;">' +
+            '<div style="font-size:11px;color:#94a3b8;text-transform:uppercase;">Flujo actual</div>' +
+            '<div style="font-size:14px;font-weight:800;margin-top:2px;">' + data.flowLabel + '</div>' +
+          '</div>' +
+          '<div style="background:rgba(255,255,255,0.06);padding:10px 12px;border-radius:12px;">' +
+            '<div style="font-size:11px;color:#94a3b8;text-transform:uppercase;">Tiempo estimado</div>' +
+            '<div style="font-size:14px;font-weight:800;color:#fde047;margin-top:2px;">⏱️ ' + data.minEta + ' - ' + data.maxEta + ' min</div>' +
+          '</div>' +
+          '<div style="background:rgba(255,255,255,0.06);padding:10px 12px;border-radius:12px;">' +
+            '<div style="font-size:11px;color:#94a3b8;text-transform:uppercase;">Domis en línea</div>' +
+            '<div style="font-size:14px;font-weight:800;color:#86efac;margin-top:2px;">🛵 ' + data.onlineCouriers + ' activos</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="font-size:12px;color:#94a3b8;margin-bottom:6px;font-weight:700;">Tiendas abiertas ahora mismo:</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;">' + storesHtml + '</div>';
+
+      const gpsBtn = document.getElementById("yvDetectGpsBtn");
+      if (gpsBtn) {
+        gpsBtn.onclick = function () {
+          if (!navigator.geolocation) return alert("Tu navegador no soporta geolocalización GPS.");
+          gpsBtn.textContent = "⏳ Ubicando...";
+          navigator.geolocation.getCurrentPosition(async (pos) => {
+            try {
+              const lat = pos.coords.latitude;
+              const lon = pos.coords.longitude;
+              const geoRes = await fetch("https://openstreetmap.org" + lat + "&lon=" + lon);
+              const geo = await geoRes.json();
+              const a = geo.address || {};
+              const street = [a.road, a.house_number].filter(Boolean).join(" #");
+              const hood = a.neighbourhood || a.suburb || a.quarter || a.city_district || "";
+              const city = a.city || a.town || a.village || "Dosquebradas";
+              __yvClientGpsAddress = [street, hood, city].filter(Boolean).join(", ") || geo.display_name || (lat.toFixed(5) + ", " + lon.toFixed(5));
+
+              // Rellenar automaticamente cualquier campo de direccion visible en el panel cliente
+              document.querySelectorAll("#clienteWrap input").forEach(inp => {
+                const ph = (inp.placeholder || "").toLowerCase();
+                if (ph.includes("direcci") || ph.includes("barrio") || ph.includes("destino")) {
+                  inp.value = __yvClientGpsAddress;
+                }
+              });
+              refreshClientLiveRadar();
+            } catch {
+              __yvClientGpsAddress = pos.coords.latitude.toFixed(5) + ", " + pos.coords.longitude.toFixed(5);
+              refreshClientLiveRadar();
+            }
+          }, () => {
+            gpsBtn.textContent = "📍 Usar mi GPS";
+            alert("Permite el acceso a la ubicación en tu navegador para detectar tu dirección exacta.");
+          }, { enableHighAccuracy: true, timeout: 10000 });
+        };
+      }
+    } catch {}
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    setTimeout(refreshClientLiveRadar, 600);
+    setInterval(refreshClientLiveRadar, 15000);
+  });

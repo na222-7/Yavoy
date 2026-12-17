@@ -1983,6 +1983,53 @@ document.querySelectorAll("button").forEach(b => {
     setInterval(enhanceDomiModal, 700);
   })();
 </script>
+<script id="yv-store-bot-link-btn">
+  (function () {
+    async function copyStoreBotLink(storeId, btn) {
+      const r = await fetch("/api/store/bot-link?storeId=" + encodeURIComponent(storeId || "tienda-ferre"));
+      const d = await r.json();
+      if (!d || !d.link) return;
+      try { await navigator.clipboard.writeText(d.link); } catch { prompt("Copia el link del bot de esta tienda:", d.link); }
+      const prev = btn.textContent;
+      btn.textContent = "Link copiado";
+      setTimeout(() => { btn.textContent = prev; }, 2200);
+    }
+
+    function mountStorePanelBtn() {
+      const bar = document.querySelector("#homeWrap .dash-toolbar");
+      if (bar && !document.getElementById("yvCopyMyBotLink")) {
+        const b = document.createElement("button");
+        b.id = "yvCopyMyBotLink";
+        b.type = "button";
+        b.className = "chip-btn";
+        b.textContent = "Link Bot Tienda";
+        b.onclick = () => {
+          const raw = String(localStorage.getItem("yavoy_store") || "tienda-ferre");
+          let sid = raw;
+          if (raw.startsWith("{")) { try { const o = JSON.parse(raw); sid = o.storeId || o.id || o.name || "tienda-ferre"; } catch {} }
+          copyStoreBotLink(sid, b);
+        };
+        bar.appendChild(b);
+      }
+      document.querySelectorAll("#tiendasTableBody tr").forEach((tr) => {
+        if (tr.dataset.yvBotBtn === "1") return;
+        const name = String(tr.querySelector("strong")?.textContent || "").trim();
+        const lastTd = tr.lastElementChild;
+        if (!name || !lastTd) return;
+        tr.dataset.yvBotBtn = "1";
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn";
+        b.style.cssText = "margin-left:6px;font-size:11px;padding:5px 8px;background:#0284c7;color:#fff;";
+        b.textContent = "Link Bot";
+        b.onclick = () => copyStoreBotLink(name, b);
+        lastTd.appendChild(b);
+      });
+    }
+    mountStorePanelBtn();
+    setInterval(mountStorePanelBtn, 1200);
+  })();
+</script>
 </body>
 </html>
 

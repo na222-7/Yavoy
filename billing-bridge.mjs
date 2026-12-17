@@ -39,6 +39,15 @@ function handleDomiLegal(req, res) {
     });
     return true;
   }
+    if (url.pathname === '/api/store/bot-link' && req.method === 'GET') {
+    const raw = String(url.searchParams.get('storeId') || 'tienda-ferre').trim().toLowerCase();
+    const slug = raw.replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'tienda-ferre';
+    const botUser = String(process.env.TELEGRAM_BOT_USERNAME || process.env.BOT_USERNAME || 'YavoyDomiBot').replace(/^@/, '').trim();
+    const link = 'https://t.me' + botUser + '?start=tienda_' + slug;
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: true, storeId: slug, botUsername: botUser, link }));
+    return true;
+  }
   if (url.pathname !== '/api/domi/legal-profile') return false;
   if (req.method === 'GET') {
     const list = fs.existsSync(DOMI_LEGAL_FILE) ? JSON.parse(fs.readFileSync(DOMI_LEGAL_FILE, "utf8")) : [];

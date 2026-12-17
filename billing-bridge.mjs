@@ -1,3 +1,4 @@
+import { createUpdatesSliderHandler } from './updates-slider.mjs';
 ﻿import { createBillingHandler } from './billing-routes.mjs';
 import { loadBillingState, saveBillingState, startDailyCycle, evaluateStoreAccess } from './billing-control.mjs';
 
@@ -31,9 +32,10 @@ export function createBillingMiddleware({ readVerifiedRole, onEvent = () => {} }
     onEvent,
   });
 
+  const handleUpdates = createUpdatesSliderHandler({ onEvent });
   return async function billingMiddleware(req, res, next) {
     try {
-      const handled = await handleBilling(req, res);
+      const handled = (await handleBilling(req, res)) || (await handleUpdates(req, res));
       if (!handled && typeof next === 'function') next();
     } catch (err) {
       if (typeof next === 'function') next(err);

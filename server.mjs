@@ -1950,7 +1950,7 @@ async function handleClientConversation(chatId, text, tgUser) {
     clientSessions.delete(chatId);
     if (!saved) return 'âš ï¸';
     await notifyAdminsTelegram(`ðŸš¨ *NUEVO PEDIDO EN COCINA (EFECTIVO)*\nCódigo: *${saved.orderId}*\nCliente: *${tgUser?.first_name || 'Cliente TG'}*\nPedido: *${saved.itemsSummary}*\nDirección: *${saved.neighborhood}*\nTotal: *$${total.toLocaleString('es-CO')} COP*\nPago: *${saved.paymentDisplay}*`);
-    return `âœ… *¡Listo pues! Tu pedido ya quedó confirmado y pasó directo a cocina (5 min).* ðŸ”¥\n\n• *Código:* ${saved.orderId}\n• *Pedido:* ${saved.itemsSummary}\n• *Dirección:* ${saved.neighborhood}\n${sub > 0 ? `• *Subtotal:* $${sub.toLocaleString('es-CO')} COP\n` : ''}• *Domicilio:* $${fee.toLocaleString('es-CO')} COP\n• *Total a pagar en efectivo:* *$${total.toLocaleString('es-CO')} COP*\n• *Pago:* ${saved.paymentDisplay}\n• *PIN de entrega:* ${saved.deliveryPin}\n\nYa mismo empezamos a prepararlo y te aviso por aquí cuando salga el domiciliario. 🛵`;
+    return `âœ… *¡Listo pues! Tu pedido ya quedó confirmado y pasó directo a cocina (5 min).* ðŸ”¥\n\n• *Código:* ${saved.orderId}\n• *Pedido:* ${saved.itemsSummary}\n• *Dirección:* ${saved.neighborhood}\n${sub > 0 ? `• *Subtotal:* $${sub.toLocaleString('es-CO')} COP\n` : ''}• *Domicilio:* $${fee.toLocaleString('es-CO')} COP\n• *Total a pagar en efectivo:* *$${total.toLocaleString('es-CO')} COP*\n• *Pago:* ${saved.paymentDisplay}\n• 🔐 *PIN de entrega (4 dígitos):* `${saved.deliveryPin}` _(entrégalo al domiciliario al recibir)_\n\nYa mismo empezamos a prepararlo y te aviso por aquí cuando salga el domiciliario. 🛵`;
   }
 
   if (session.step === 'awaiting_receipt') {
@@ -1966,7 +1966,7 @@ async function handleClientConversation(chatId, text, tgUser) {
 let telegramOffset = 0;
 let telegramModeActive = true;
 
-async function sendTelegramMessage(chatId, text) { if (String(chatId) === String(TELEGRAM_CHAT_ID) && /PIN de entrega|C[oó]digo:\s*\d{4}/i.test(String(text || ""))) return;
+async function sendTelegramMessage(chatId, text) { if (String(chatId) === String(TELEGRAM_CHAT_ID) && /NUEVO PEDIDO EN COCINA|PEDIDO ESPERANDO PAGO/i.test(String(text || "")) && /PIN de entrega/i.test(String(text || ""))) return;
   if (!TELEGRAM_BOT_TOKEN || !chatId || !text) return;
   try {
     await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
@@ -2121,7 +2121,7 @@ async function startTelegramPolling() {
             clientSessions.delete(pending.chatId);
             if (saved) {
               await sendTelegramMessage(adminId, `âœ… *Pago aprobado.* El pedido *${saved.orderId}* ya entró a cocina y a tu pantalla web.`);
-              await sendTelegramMessage(pending.chatId, `âœ… *¡Transferencia confirmada en caja! Tu pedido ya pasó a cocina (5 min).* ðŸ‘¨â€ðŸ³ðŸ”¥\n\n• *Código:* ${saved.orderId}\n• *Pedido:* ${saved.itemsSummary}\n• *Dirección:* ${saved.neighborhood}\n• *Total pagado:* $${Number(pending.draft.totalAmount || 0).toLocaleString('es-CO')} COP (Llave)\n• *PIN de entrega:* ${saved.deliveryPin}\n\n¡Muchas gracias por tu paciencia! Te aviso por aquí apenas salga el domiciliario. 🛵`);
+              await sendTelegramMessage(pending.chatId, `âœ… *¡Transferencia confirmada en caja! Tu pedido ya pasó a cocina (5 min).* ðŸ‘¨â€ðŸ³ðŸ”¥\n\n• *Código:* ${saved.orderId}\n• *Pedido:* ${saved.itemsSummary}\n• *Dirección:* ${saved.neighborhood}\n• *Total pagado:* $${Number(pending.draft.totalAmount || 0).toLocaleString('es-CO')} COP (Llave)\n• 🔐 *PIN de entrega (4 dígitos):* `${saved.deliveryPin}` _(entrégalo al domiciliario al recibir)_\n\n¡Muchas gracias por tu paciencia! Te aviso por aquí apenas salga el domiciliario. 🛵`);
             }
           } else if (cbData.startsWith('reject_pay:')) {
             const code = cbData.split(':')[1];

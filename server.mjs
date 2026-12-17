@@ -1291,6 +1291,55 @@ function normalizePaymentMethod(rawText = '') {
   }
 }
 
+
+function getAllRegisteredStores() {
+  const map = new Map();
+  for (const [k, v] of Object.entries(db.stores || {})) {
+    if (v && typeof v === 'object') {
+      const id = String(v.storeId || k).trim();
+      map.set(id, { ...v, storeId: id, name: v.name || id });
+    }
+  }
+  try {
+    const sp = path.join(__dirname, 'stores.json');
+    if (fs.existsSync(sp)) {
+      const raw = JSON.parse(fs.readFileSync(sp, 'utf8'));
+      const arr = Array.isArray(raw) ? raw : (raw.stores || []);
+      for (const s of arr) {
+        const id = String(s.id || s.storeId || '').trim();
+        if (id && !map.has(id)) {
+          map.set(id, { storeId: id, name: s.name || id, barrio: s.location || s.barrio || 'Dosquebradas', pin: s.pin, status: 'open' });
+        }
+      }
+    }
+  } catch {}
+  return Array.from(map.values());
+}
+
+function resolveSessionStore(session) {
+  const all = getAllRegisteredStores();
+  const wanted = String(session?.draft?.storeId || '').trim().toLowerCase();
+  if (wanted) {
+    const hit = all.find(s => s.storeId.toLowerCase() === wanted || s.name.toLowerCase() === wanted);
+    if (hit) return hit;
+  }
+  return all.find(s => s.storeId === 'tienda-ferre') || all[0] || {};
+}
+
+function detectStoreFromText(text) {
+  const low = String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  if (!low) return null;
+  const all = getAllRegisteredStores();
+  for (const s of all) {
+    const n = s.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const id = s.storeId.toLowerCase().replace(/[-_]+/g, ' ');
+    if ((n.length >= 3 && low.includes(n)) || (id.length >= 3 && low.includes(id))) {
+      return s;
+    }
+  }
+  return null;
+}
+
 function saveConfirmedOrderToSystem(session, tgUser, chatId = null) {
   const storeEntries = Object.entries(db.stores || {}); const preferredId = session?.draft?.storeId || 'tienda-ferre'; const foundEntry = storeEntries.find(([k, v]) => k === preferredId || v?.storeId === preferredId) || storeEntries.find(([, v]) => v?.status === 'open') || storeEntries[0]; const storeKey = foundEntry ? foundEntry[0] : null;
   const store = storeKey ? db.stores[storeKey] : null;
@@ -1607,8 +1656,13 @@ const yavoyAi = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.e
 
 async function askGeminiAssistant(session, userText) {
   const strictMenu = getStrictAvailableMenu();
-  const menuDesc = strictMenu.length > 0 ? formatMenuForChat(strictMenu) : 'Sin productos disponibles cargados en este momento.';
-  const _q1 = await calculateFairDeliveryQuote({ store: db.stores?.['tienda-ferre'] || {}, neighborhood: session.draft.address }); const fee = _q1.deliveryFee; session.draft.deliveryFee = fee; session.draft.rainFee = _q1.rainFee; session.draft.rainPoint = _q1.rainPoint; session.draft.nightFee = _q1.nightFee;
+  const activeStoreObj = resolveSessionStore(session);
+  const allStoresNames = getAllRegisteredStores().map(s => s.name + ' (' + (s.barrio || 'Local') + ')').join(', ');
+  const storeContextLine = session?.draft?.storeId
+    ? 'TIENDA ELEGIDA POR EL CLIENTE: ' + (activeStoreObj.name || session.draft.storeId) + ' (Ubicación: ' + (activeStoreObj.barrio || 'Local') + ').'
+    : 'TIENDAS ALIADAS DISPONIBLES HOY: ' + (allStoresNames || 'Tienda Ferre') + '. (Si el cliente no ha dicho de qué tienda quiere pedir y pide ver opciones, menciónale las tiendas aliadas disponibles).';
+  const menuDesc = storeContextLine + '\n' + (strictMenu.length > 0 ? formatMenuForChat(strictMenu) : 'Sin productos disponibles cargados en este momento.');
+  const _q1 = await calculateFairDeliveryQuote({ store: resolveSessionStore(session), neighborhood: session.draft.address }); const fee = _q1.deliveryFee; session.draft.deliveryFee = fee; session.draft.rainFee = _q1.rainFee; session.draft.rainPoint = _q1.rainPoint; session.draft.nightFee = _q1.nightFee;
   if (!Array.isArray(session.history)) session.history = [];
   session.history.push({ role: 'Cliente', text: userText });
   if (session.history.length > 8) session.history = session.history.slice(-8);
@@ -1658,7 +1712,7 @@ DATA_JSON:{"items":"...","subtotal":0,"address":"...","paymentMethod":"Llave|Efe
         if (Number(parsed.subtotal) > 0) session.draft.subtotal = Number(parsed.subtotal);
         if (parsed.address && parsed.address !== 'Pendiente') {
           session.draft.address = String(parsed.address).trim();
-          const _q2 = await calculateFairDeliveryQuote({ store: db.stores?.['tienda-ferre'] || {}, neighborhood: session.draft.address });
+          const _q2 = await calculateFairDeliveryQuote({ store: resolveSessionStore(session), neighborhood: session.draft.address });
           session.draft.deliveryFee = _q2.deliveryFee;
           session.draft.rainFee = _q2.rainFee;
           session.draft.rainPoint = _q2.rainPoint;
@@ -1916,11 +1970,30 @@ async function handleClientConversation(chatId, text, tgUser) {
 
   const activeOrders = getActiveCustomerOrders(chatId);
 
-  if (['/start', 'start', 'reiniciar', 'cancelar'].includes(lower)) {
+  if (lower.startsWith('/start ') || lower.startsWith('start ')) {
+    const payload = clean.split(/\s+/)[1] || '';
+    const storeSlug = payload.replace(/^tienda[_-]/i, '').trim();
+    session = createFreshSession();
+    session.step = 'items';
+    session.history = [];
+    if (storeSlug) {
+      const matched = detectStoreFromText(storeSlug) || getAllRegisteredStores().find(s => s.storeId.toLowerCase() === storeSlug.toLowerCase());
+      if (matched) {
+        session.draft.storeId = matched.storeId;
+        session.draft.storeName = matched.name;
+      }
+    }
+    clientSessions.set(chatId, session);
+  } else if (['/start', 'start', 'reiniciar', 'cancelar'].includes(lower)) {
     session = createFreshSession();
     session.step = 'items';
     session.history = [];
     clientSessions.set(chatId, session);
+  }
+  const mentionedStore = detectStoreFromText(clean);
+  if (mentionedStore && session?.draft) {
+    session.draft.storeId = mentionedStore.storeId;
+    session.draft.storeName = mentionedStore.name;
   }
 
   if (!session.warnedActiveOrder && activeOrders.length > 0 && !session.draft.items) {
@@ -1933,7 +2006,7 @@ async function handleClientConversation(chatId, text, tgUser) {
   const hasAllDraft = Boolean(session.draft?.items && session.draft?.address && session.draft?.paymentMethod);
   if (hasAllDraft && isConfirmWord && session.step !== 'awaiting_receipt') session.step = 'confirm';
   if (session.step === 'confirm' && isConfirmWord) {
-    const _q3 = await calculateFairDeliveryQuote({ store: db.stores?.['tienda-ferre'] || {}, neighborhood: session.draft.address }); const fee = _q3.deliveryFee; session.draft.deliveryFee = fee; session.draft.rainFee = _q3.rainFee; session.draft.rainPoint = _q3.rainPoint; session.draft.nightFee = _q3.nightFee;
+    const _q3 = await calculateFairDeliveryQuote({ store: resolveSessionStore(session), neighborhood: session.draft.address }); const fee = _q3.deliveryFee; session.draft.deliveryFee = fee; session.draft.rainFee = _q3.rainFee; session.draft.rainPoint = _q3.rainPoint; session.draft.nightFee = _q3.nightFee;
     const sub = Number(session.draft.subtotal || 0);
     const total = sub + fee;
     const isLlave = String(session.draft.paymentMethod || '').toLowerCase().includes('llave');

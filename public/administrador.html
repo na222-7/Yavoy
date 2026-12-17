@@ -975,6 +975,61 @@
     }, 1500);
   })();
 </script>
+<style id="yv-legal-badge-styles">
+  .yv-legal-card {
+    margin-top: 10px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(17, 97, 73, 0.24));
+    border: 1px solid rgba(132, 204, 22, 0.34);
+    color: #e2e8f0;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .yv-legal-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .yv-legal-title {
+    font-weight: 800;
+    font-size: 12.5px;
+    color: #f8fafc;
+  }
+  .yv-legal-pill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    background: rgba(132, 204, 22, 0.16);
+    color: #bef264;
+    border: 1px solid rgba(132, 204, 22, 0.38);
+  }
+  .yv-legal-copy {
+    margin: 0 0 8px;
+    color: #cbd5e1;
+    font-size: 11.5px;
+  }
+  .yv-legal-links {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .yv-legal-links a {
+    color: #86efac;
+    font-weight: 700;
+    font-size: 11px;
+    text-decoration: none;
+    border-bottom: 1px solid rgba(134, 239, 172, 0.45);
+  }
+  .yv-legal-links a:hover {
+    color: #dcfce7;
+  }
+</style>
 </head>
 <body>
 
@@ -2346,6 +2401,39 @@
     btn.onclick = openSliderManager;
     document.body.appendChild(btn);
   }
+</script>
+<script id="yv-legal-upgrade">
+  (function () {
+    function upgradeLegalNotice() {
+      document.querySelectorAll("div, p, span, small").forEach((el) => {
+        if (el.dataset.yvLegalDone === "1") return;
+        const txt = String(el.textContent || "").trim();
+        if (el.children.length === 0 && /hash scrypt.*1581/i.test(txt)) {
+          el.dataset.yvLegalDone = "1";
+          const card = document.createElement("div");
+          card.className = "yv-legal-card";
+          card.innerHTML = [
+            '<div class="yv-legal-top">',
+            '<span class="yv-legal-title">Protección de datos personales</span>',
+            '<span class="yv-legal-pill">Ley 1581 de 2012 · Colombia</span>',
+            '</div>',
+            '<p class="yv-legal-copy">Autorización previa e informada para fines operativos de ¡Yavoy!. Las credenciales se resguardan mediante hash <strong>scrypt</strong>. Puedes ejercer consulta, actualización, rectificación o supresión conforme a nuestros documentos vigentes.</p>',
+            '<div class="yv-legal-links">',
+            '<a href="/privacidad.html" target="_blank" rel="noopener">Política de privacidad</a>',
+            '<a href="/terminos.html" target="_blank" rel="noopener">Términos y condiciones</a>',
+            '</div>',
+          ].join("");
+          el.replaceWith(card);
+        }
+        if (el.children.length === 0 && /^Autorizaci[oó]?n\s+datos$/i.test(txt)) {
+          el.dataset.yvLegalDone = "1";
+          el.textContent = "Autorización de tratamiento (Ley 1581)";
+        }
+      });
+    }
+    upgradeLegalNotice();
+    setInterval(upgradeLegalNotice, 1500);
+  })();
 </script>
 </body>
 </html>

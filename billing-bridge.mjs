@@ -1,3 +1,58 @@
+import fs from 'node:fs';
+import path from 'node:path';
+const DOMI_LEGAL_FILE = path.join(process.cwd(), 'domi-legal-records.json');
+function handleDomiLegal(req, res) {
+  const url = new URL(req.url || '/', 'http://localhost');
+  if (url.pathname !== '/api/domi/legal-profile') return false;
+  if (req.method === 'GET') {
+    const list = fs.existsSync(DOMI_LEGAL_FILE) ? JSON.parse(fs.readFileSync(DOMI_LEGAL_FILE, "utf8")) : [];
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: true, records: list }));
+    return true;
+  }
+  if (req.method === 'POST') {
+    let raw = '';
+    req.on('data', (c) => { raw += c; });
+    req.on('end', () => {
+      try {
+        const body = JSON.parse(raw || "{}");
+        const cedula = String(body.cedula || "").replace(/\D/g, "");
+        if (cedula.length < 5) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          return res.end(JSON.stringify({ ok: false, error: "Cedula invalida" }));
+        }
+        const list = fs.existsSync(DOMI_LEGAL_FILE) ? JSON.parse(fs.readFileSync(DOMI_LEGAL_FILE, "utf8")) : [];
+        const record = {
+          cedula,
+          nombre: String(body.nombre || "").trim(),
+          celular: String(body.celular || "").trim(),
+          vehiculo: String(body.vehiculo || "").trim(),
+          placa: String(body.placa || "").trim().toUpperCase(),
+          ciudad: String(body.ciudad || "Dosquebradas, Risaralda").trim(),
+          soatNumero: String(body.soatNumero || "").trim(),
+          soatVence: String(body.soatVence || "").trim(),
+          rtmVence: String(body.rtmVence || "").trim(),
+          tarjetaPropiedad: String(body.tarjetaPropiedad || "").trim(),
+          emergenciaNombre: String(body.emergenciaNombre || "").trim(),
+          emergenciaTel: String(body.emergenciaTel || "").trim(),
+          aceptoLey1581: body.aceptoLey1581 === true,
+          aceptoVeracidad: body.aceptoVeracidad === true,
+          acceptedAt: new Date().toISOString(),
+        };
+        const idx = list.findIndex((x) => x.cedula === cedula);
+        if (idx >= 0) list[idx] = record; else list.unshift(record);
+        fs.writeFileSync(DOMI_LEGAL_FILE, JSON.stringify(list, null, 2), "utf8");
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: true, record }));
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: "Datos invalidos" }));
+      }
+    });
+    return true;
+  }
+  return false;
+}
 import { createUpdatesSliderHandler } from './updates-slider.mjs';
 ﻿import { createBillingHandler } from './billing-routes.mjs';
 import { loadBillingState, saveBillingState, startDailyCycle, evaluateStoreAccess } from './billing-control.mjs';
@@ -35,6 +90,7 @@ export function createBillingMiddleware({ readVerifiedRole, onEvent = () => {} }
   const handleUpdates = createUpdatesSliderHandler({ onEvent });
   return async function billingMiddleware(req, res, next) {
     try {
+      if (handleDomiLegal(req, res)) return;
       const handled = (await handleBilling(req, res)) || (await handleUpdates(req, res));
       if (!handled && typeof next === 'function') next();
     } catch (err) {

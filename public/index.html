@@ -1871,6 +1871,118 @@ document.querySelectorAll("button").forEach(b => {
   import { startClientUpdatesSlider } from './updates-slider.js';
   startClientUpdatesSlider();
 </script>
+<script id="yv-domi-legal-enhancer">
+  (function () {
+    function enhanceDomiModal() {
+      const headings = Array.from(document.querySelectorAll("h1,h2,h3,h4,div")).filter(
+        (el) => el.children.length === 0 && /Registro Domiciliario/i.test(el.textContent || "")
+      );
+      if (!headings.length) return;
+      const box = headings[0].closest("form, .modal-card, .modal-box, div[style*=border-radius]") || headings[0].parentElement?.parentElement;
+      if (!box || box.dataset.yvDomiLegal === "1") return;
+      box.dataset.yvDomiLegal = "1";
+      box.style.maxHeight = "90vh";
+      box.style.overflowY = "auto";
+
+      const submitBtn = Array.from(box.querySelectorAll("button")).find((b) =>
+        /Registrarme y entrar/i.test(b.textContent || "")
+      );
+      if (!submitBtn) return;
+
+      const block = document.createElement("div");
+      block.id = "yv-domi-legal-fields";
+      block.style.cssText = "margin:10px 0 12px;padding:11px;border:1px solid #d1fae5;background:#f0fdf4;border-radius:12px;display:grid;gap:7px;font-size:12px;color:#0f172a;text-align:left;";
+      block.innerHTML = [
+        "<div style=\"font-weight:800;color:#116149;font-size:12.5px;\">Documentaci\u00f3n legal del veh\u00edculo y respaldo</div>",
+        "<input id=\"yvDomiCiudad\" placeholder=\"Municipio de operaci\u00f3n\" value=\"Dosquebradas, Risaralda\" style=\"padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;\" />",
+        "<div id=\"yvDomiMotorWrap\" style=\"display:grid;gap:7px;\">",
+        "<input id=\"yvDomiSoatNum\" placeholder=\"N\u00famero de p\u00f3liza SOAT vigente\" style=\"padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;\" />",
+        "<div style=\"display:grid;grid-template-columns:1fr 1fr;gap:6px;\">",
+        "<label style=\"display:grid;gap:2px;font-size:11px;color:#334155;\">Vence SOAT<input id=\"yvDomiSoatVence\" type=\"date\" style=\"padding:7px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;\" /></label>",
+        "<label style=\"display:grid;gap:2px;font-size:11px;color:#334155;\">Vence RTM (o exento)<input id=\"yvDomiRtmVence\" type=\"date\" style=\"padding:7px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;\" /></label>",
+        "</div>",
+        "<input id=\"yvDomiTarjeta\" placeholder=\"N\u00famero tarjeta de propiedad / matr\u00edcula\" style=\"padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;\" />",
+        "</div>",
+        "<div style=\"display:grid;grid-template-columns:1fr 1fr;gap:6px;\">",
+        "<input id=\"yvDomiEmergNom\" placeholder=\"Contacto de emergencia\" style=\"padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;\" />",
+        "<input id=\"yvDomiEmergTel\" placeholder=\"Tel\u00e9fono emergencia\" inputmode=\"tel\" style=\"padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;\" />",
+        "</div>",
+        "<label style=\"display:flex;gap:7px;align-items:flex-start;font-size:11px;color:#1e293b;cursor:pointer;\"><input id=\"yvDomiLey1581\" type=\"checkbox\" style=\"margin-top:2px;\" /><span>Autorizo el tratamiento de mis datos personales (Ley 1581 de 2012) seg\u00fan la <a href=\"/privacidad.html\" target=\"_blank\" style=\"color:#116149;font-weight:700;\">Pol\u00edtica de privacidad</a> y los <a href=\"/terminos.html\" target=\"_blank\" style=\"color:#116149;font-weight:700;\">T\u00e9rminos</a>.</span></label>",
+        "<label style=\"display:flex;gap:7px;align-items:flex-start;font-size:11px;color:#1e293b;cursor:pointer;\"><input id=\"yvDomiVeraz\" type=\"checkbox\" style=\"margin-top:2px;\" /><span>Declaro que los datos y documentos del veh\u00edculo son reales y se encuentran vigentes.</span></label>",
+        "<div id=\"yvDomiLegalErr\" style=\"color:#b91c1c;font-size:11.5px;font-weight:700;\"></div>",
+      ].join("");
+
+      submitBtn.parentElement.insertBefore(block, submitBtn);
+
+      const vehSelect = box.querySelector("select");
+      const motorWrap = block.querySelector("#yvDomiMotorWrap");
+      const syncVehicle = () => {
+        const v = String(vehSelect ? vehSelect.value : "moto").toLowerCase();
+        const isMotor = /moto|carro|auto|vehic/.test(v);
+        motorWrap.style.display = isMotor ? "grid" : "none";
+      };
+      if (vehSelect) vehSelect.addEventListener("change", syncVehicle);
+      syncVehicle();
+
+      submitBtn.addEventListener("click", (ev) => {
+        const errEl = block.querySelector("#yvDomiLegalErr");
+        errEl.textContent = "";
+        const isMotor = motorWrap.style.display !== "none";
+        const soatNum = block.querySelector("#yvDomiSoatNum").value.trim();
+        const soatVence = block.querySelector("#yvDomiSoatVence").value;
+        const rtmVence = block.querySelector("#yvDomiRtmVence").value;
+        const tarjeta = block.querySelector("#yvDomiTarjeta").value.trim();
+        const emergNom = block.querySelector("#yvDomiEmergNom").value.trim();
+        const emergTel = block.querySelector("#yvDomiEmergTel").value.trim();
+        const okLey = block.querySelector("#yvDomiLey1581").checked;
+        const okVeraz = block.querySelector("#yvDomiVeraz").checked;
+
+        if (isMotor && (!soatNum || !soatVence || !tarjeta)) {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          errEl.textContent = "Completa p\u00f3liza SOAT, fecha de vencimiento y tarjeta de propiedad.";
+          return;
+        }
+        if (!emergNom || !emergTel) {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          errEl.textContent = "Indica un contacto y tel\u00e9fono de emergencia.";
+          return;
+        }
+        if (!okLey || !okVeraz) {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          errEl.textContent = "Debes aceptar la autorizaci\u00f3n de datos (Ley 1581) y la declaraci\u00f3n de veracidad.";
+          return;
+        }
+
+        const inputs = Array.from(box.querySelectorAll("input")).filter((i) => !block.contains(i));
+        fetch("/api/domi/legal-profile", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nombre: inputs[0]?.value || "",
+            cedula: inputs[1]?.value || "",
+            celular: inputs[2]?.value || "",
+            placa: inputs[3]?.value || "",
+            vehiculo: vehSelect?.value || "Moto",
+            ciudad: block.querySelector("#yvDomiCiudad").value.trim(),
+            soatNumero: soatNum,
+            soatVence,
+            rtmVence: rtmVence || "Exento / N/A",
+            tarjetaPropiedad: tarjeta,
+            emergenciaNombre: emergNom,
+            emergenciaTel: emergTel,
+            aceptoLey1581: okLey,
+            aceptoVeracidad: okVeraz,
+          }),
+        }).catch(() => {});
+      }, true);
+    }
+    enhanceDomiModal();
+    setInterval(enhanceDomiModal, 700);
+  })();
+</script>
 </body>
 </html>
 

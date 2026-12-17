@@ -39,7 +39,6 @@ try {
   process.on('exit', cleanup);
   setTimeout(cleanup, 4000);
   await import(pathToFileURL(tmpFile).href);
-} catch {
-  console.error('[SEGURIDAD] Clave maestra inválida o archivo alterado. Acceso bloqueado.');
+} catch (err) { console.error('[SEGURIDAD] Detalle real:', err);
   process.exit(1);
 }

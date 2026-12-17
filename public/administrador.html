@@ -1307,8 +1307,15 @@
         if (targetBtn) targetBtn.classList.add('active');
       }
 
-      document.querySelectorAll('.tab-view').forEach(view => view.classList.remove('active'));
-      document.getElementById(`tab-${tabName}`).classList.add('active');
+      document.querySelectorAll('.tab-view').forEach(view => {
+        view.classList.remove('active');
+        view.style.display = '';
+      });
+      const targetView = document.getElementById(`tab-${tabName}`);
+      if (targetView) {
+        targetView.classList.add('active');
+        targetView.style.display = 'block';
+      }
       renderSecondaryTables();
       if (tabName === 'soporte') {
         renderSupportChat();
@@ -2025,11 +2032,8 @@
       btn.className = liqBtn.className.replace("active", "").trim();
       btn.textContent = "Historial";
       btn.onclick = function () {
-        if (typeof window.switchTab === "function") window.switchTab("historial");
-        document.querySelectorAll(".tab-view").forEach(v => v.style.display = "none");
-        const hv = document.getElementById("tab-historial");
-        if (hv) hv.style.display = "block";
-        window.cargarHistorialAdmin();
+        if (typeof window.switchTab === "function") window.switchTab("historial", btn);
+        if (typeof window.cargarHistorialAdmin === "function") window.cargarHistorialAdmin();
       };
       liqBtn.parentElement.appendChild(btn);
 

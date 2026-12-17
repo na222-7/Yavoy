@@ -1,5 +1,5 @@
 ﻿import { createBillingHandler } from './billing-routes.mjs';
-import { loadBillingState, evaluateStoreAccess } from './billing-control.mjs';
+import { loadBillingState, saveBillingState, startDailyCycle, evaluateStoreAccess } from './billing-control.mjs';
 
 export function createBillingMiddleware({ readVerifiedRole, onEvent = () => {} }) {
   const handleBilling = createBillingHandler({
@@ -25,6 +25,67 @@ export function createBillingMiddleware({ readVerifiedRole, onEvent = () => {} }
     } catch (err) {
       if (typeof next === 'function') next(err);
     }
+  };
+}
+
+export function createStoreGateMiddleware({ defaultExpectedAmount = 0 } = {}) {
+  return function storeGateMiddleware(req, res, next) {
+    if (req.method !== 'POST') return next();
+    const p = req.path || '';
+
+    if (
+      p.startsWith('/billing/') ||
+      p.startsWith('/admin/') ||
+      /\/(close|store-login|register)$/.test(p)
+    ) {
+      return next();
+    }
+
+    const openMatch = p.match(/^\/stores\/([^/]+)\/open$/);
+    if (openMatch) {
+      const storeId = decodeURIComponent(openMatch[1]);
+      const state = loadBillingState();
+      const current = state.stores[storeId];
+      const gate = evaluateStoreAccess(current, true);
+      if (!gate.open && (gate.reason === 'PAYMENT_OVERDUE' || gate.reason === 'ADMIN_LOCK')) {
+        return res.status(403).json({
+          ok: false,
+          error: gate.reason === 'PAYMENT_OVERDUE'
+            ? 'Tienda bloqueada: vencieron las 12h + 5min sin confirmacion bancaria de nomina.'
+            : 'Tienda cerrada manualmente por administracion.',
+          reason: gate.reason,
+        });
+      }
+      if (!current?.billingCycle || current.billingCycle.status === 'confirmed') {
+        const amount = Number(req.body?.expectedAmount ?? defaultExpectedAmount) || 0;
+        startDailyCycle(state, storeId, { expectedAmount: amount, windowMinutes: 720, graceMinutes: 5 });
+        saveBillingState(state);
+      }
+      return next();
+    }
+
+    const storeMatch = p.match(/^\/stores\/([^/]+)\/assign-delivery$/);
+    const candidateStoreId = storeMatch
+      ? decodeURIComponent(storeMatch[1])
+      : String(req.body?.storeId || '').trim();
+
+    if (!candidateStoreId) return next();
+
+    const state = loadBillingState();
+    const store = state.stores[candidateStoreId];
+    if (!store) return next();
+
+    const access = evaluateStoreAccess(store, true);
+    if (!access.open) {
+      return res.status(403).json({
+        ok: false,
+        error: access.reason === 'PAYMENT_OVERDUE'
+          ? 'Tienda cerrada automaticamente por desembolso vencido (12h + 5min sin OK de nomina).'
+          : 'Tienda cerrada manualmente por administracion.',
+        reason: access.reason,
+      });
+    }
+    return next();
   };
 }
 

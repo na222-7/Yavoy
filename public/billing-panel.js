@@ -220,7 +220,7 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
               '<div>Monto: <strong>' + fmtCop(r.expectedAmount) + '</strong> · Ultimas 4 cifras: <span class="yv-bill-pin">' + esc(r.last4) + '</span></div>',
               '<div>Estado: <strong>' + esc(r.status) + '</strong></div>',
               '<div class="yv-bill-row" style="margin-top:8px;">',
-              '<a href="/api/billing/reports/' + encodeURIComponent(r.id) + '/pdf" target="_blank" rel="noopener">Ver formulario PDF</a>',
+              '<button type="button" class="sec" data-pdf="' + esc(r.id) + '">Ver formulario PDF</button>',
               actionHtml,
               '</div>',
               '</div>',
@@ -239,6 +239,15 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
       ].join('\n');
 
       container.querySelector('#yv-nom-refresh').onclick = () => loadPayrollView();
+      container.querySelectorAll('[data-pdf]').forEach((btn) => {
+        btn.onclick = async () => {
+          const res = await fetch('/api/billing/reports/' + encodeURIComponent(btn.dataset.pdf) + '/pdf', { headers });
+          if (!res.ok) return alert("No se pudo abrir el PDF (" + res.status + ")");
+          const blobUrl = URL.createObjectURL(await res.blob());
+          window.open(blobUrl, '_blank', 'noopener');
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+        };
+      });
       container.querySelectorAll('[data-confirm]').forEach((btn) => {
         btn.onclick = async () => {
           await api('/api/billing/reports/' + encodeURIComponent(btn.dataset.confirm) + '/confirm', {

@@ -990,20 +990,22 @@ function tryAutoAssignCourier(delivery, specificCourier = null) {
   if (!delivery || delivery.cancelled) return false;
   if (delivery.courierId && delivery.courierName && delivery.courierName !== 'Por asignar') return false;
 
-  const busyIds = new Set();
+  const activeCountByCourier = new Map();
   for (const sh of Object.values(db.shifts || {})) {
     for (const d of (sh.deliveries || [])) {
       if (!d.cancelled && d.courierId && !['done', 'entregado', 'completado'].includes(String(d.dispatchStatus).toLowerCase())) {
-        busyIds.add(String(d.courierId));
+        const cid = String(d.courierId);
+        activeCountByCourier.set(cid, (activeCountByCourier.get(cid) || 0) + 1);
       }
     }
   }
+  const isCourierFull = (cid) => (activeCountByCourier.get(String(cid)) || 0) >= 3;
 
   let candidate = null;
-  if (specificCourier && specificCourier.online !== false && !busyIds.has(String(specificCourier.id))) {
+  if (specificCourier && specificCourier.online !== false && !isCourierFull(specificCourier.id)) {
     candidate = specificCourier;
   } else if (Array.isArray(db.couriers)) {
-    candidate = db.couriers.find(c => c.online !== false && !busyIds.has(String(c.id)));
+    candidate = db.couriers.find(c => c.online !== false && !isCourierFull(c.id));
   }
 
   if (!candidate) return false;

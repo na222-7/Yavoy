@@ -8,7 +8,8 @@
   const notify = (t) => (typeof showToast === "function" ? showToast(t) : alert(t));
   const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  let activeOrder = null;
+  let activeOrders = [];
+  const MAX_ACTIVE_ROUTES = 3;
   let commCfg = { enabled: true, feePerDelivery: 1000 };
   let busy = false;
 
@@ -74,7 +75,7 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) return notify(data.error || "No se pudo actualizar el pedido.");
       if (status === "Entregado") {
-        activeOrder = null;
+        activeOrders = activeOrders.filter((x) => String(x.orderId) !== String(orderId));
         notify("Entrega " + orderId + " confirmada y sumada a tu turno.");
       } else {
         notify("Pedido " + orderId + " actualizado a: " + status);
@@ -87,8 +88,9 @@
 
   window.selectDomiOrder = async function (orderId) {
     if (window.__yvDomiOnline === false) return notify("Activa primero tu estado En línea para tomar pedidos.");
-    if (activeOrder && String(activeOrder.orderId) !== String(orderId)) {
-      return notify("Primero finaliza tu entrega en curso (" + activeOrder.orderId + ").");
+    const alreadyMine = activeOrders.some((x) => String(x.orderId) === String(orderId));
+    if (!alreadyMine && activeOrders.length >= MAX_ACTIVE_ROUTES) {
+      return notify("Ya tienes el máximo de " + MAX_ACTIVE_ROUTES + " entregas activas. Finaliza una para tomar otra.");
     }
     await window.domiSetStage(orderId, "Recogiendo");
   };
@@ -234,53 +236,75 @@
       const openOrders = orders.filter(
         (d) => !String(d.dispatchStatus || "").toLowerCase().includes("entregado")
       );
-      activeOrder = openOrders.find((d) => isMine(d)) || null;
-      const available = openOrders.filter(
-        (d) => (!activeOrder || String(d.orderId) !== String(activeOrder.orderId)) && (isUnassigned(d) || !isMine(d))
-      );
+      activeOrders = openOrders.filter((d) => isMine(d)).slice(0, MAX_ACTIVE_ROUTES);
+      const myIds = new Set(activeOrders.map((d) => String(d.orderId)));
+      const available = openOrders.filter((d) => !myIds.has(String(d.orderId)) && isUnassigned(d));
 
       if (document.getElementById("domiDoneKpi")) document.getElementById("domiDoneKpi").textContent = String(delivered.length);
       if (document.getElementById("domiEarnKpi")) document.getElementById("domiEarnKpi").textContent = cop(netRuns + tipsTotal);
-      if (document.getElementById("domiActiveKpi")) document.getElementById("domiActiveKpi").textContent = activeOrder ? "1" : "0";
+      if (document.getElementById("domiActiveKpi")) document.getElementById("domiActiveKpi").textContent = activeOrders.length + "/" + MAX_ACTIVE_ROUTES;
       if (document.getElementById("domiAvailKpi")) document.getElementById("domiAvailKpi").textContent = String(available.length);
       if (document.getElementById("domiAvailCount")) document.getElementById("domiAvailCount").textContent = String(available.length);
 
       const availBox = document.getElementById("domiAvailList");
       if (availBox) {
+        const isFull = activeOrders.length >= MAX_ACTIVE_ROUTES;
         availBox.innerHTML = !available.length
           ? '<p style="font-size:13px;color:var(--muted);padding:6px 0;">No hay otros pedidos libres en este momento.</p>'
           : available.map((o) => {
               const pay = netForCourier(o);
+              const btnLabel = isFull ? "Cupo lleno (3/3)" : (activeOrders.length > 0 ? "+ Agregar ruta (" + (activeOrders.length + 1) + "/3)" : "Tomar ruta");
+              const btnStyle = isFull ? ' style="opacity:0.55;cursor:not-allowed;" disabled' : '';
               return '<div class="order-item">' +
                 '<div class="order-top"><span class="order-client">' + esc(o.orderId) + ' · ' + esc(o.neighborhood || "Sin dirección") + '</span><span class="status-pill st-ruta">Neto ' + cop(pay.totalEarn) + '</span></div>' +
                 '<div class="order-meta"><span>Tienda: ' + esc(o.storeName || o.storeId) + '</span><strong>Pedido: ' + cop(o.orderTotal) + '</strong></div>' +
-                '<div class="order-actions"><button class="mini-btn ok" type="button" onclick="selectDomiOrder(\'' + esc(o.orderId) + '\')">' + (activeOrder ? "Entrega en curso" : "Tomar ruta") + '</button></div>' +
+                '<div class="order-actions"><button class="mini-btn ok" type="button"' + btnStyle + ' onclick="selectDomiOrder(\'' + esc(o.orderId) + '\')">' + btnLabel + '</button></div>' +
               '</div>';
             }).join("");
       }
+
       const card = document.getElementById("domiActiveCard");
       const elStep = document.getElementById("domiStepTag");
       if (card) {
-        if (!activeOrder) {
-          if (elStep) elStep.textContent = "Sin entrega";
-          card.innerHTML = '<p style="font-size:13px;color:var(--muted);padding:6px 0;">No tienes una entrega activa. Toma un pedido disponible para iniciar ruta.</p>';
+        if (!activeOrders.length) {
+          if (elStep) elStep.textContent = "Sin entrega (0/3)";
+          card.innerHTML = '<p style="font-size:13px;color:var(--muted);padding:6px 0;">No tienes entregas activas. Toma hasta 3 pedidos disponibles para agrupar tu ruta.</p>';
         } else {
-          const pay = netForCourier(activeOrder);
-          const pct = stageProgress(activeOrder.dispatchStatus);
-          const curSt = String(activeOrder.dispatchStatus || "").toLowerCase();
-          const isLlave = /llave|transferencia|ya pago/i.test(String(activeOrder.paymentMethod || activeOrder.paymentDisplay || "")) || Boolean(activeOrder.prepaidTransfer || activeOrder.forThirdParty);
-          const doorCash = isLlave ? 0 : Number(activeOrder.orderTotal || 0) + pay.gross;
-          const phone = String(activeOrder.clientPhone || "").replace(/\D/g, "");
-          const waPhone = phone ? (phone.startsWith("57") ? phone : "57" + phone) : "";
-          const waHref = "https://wa.me" + waPhone + "?text=" + encodeURIComponent("Hola, soy tu domiciliario de ¡Ya voy! con el pedido " + activeOrder.orderId + ".");
-          const prevPin = document.getElementById("domiPinConfirmInput")?.value || "";
-          if (elStep) elStep.textContent = "Pedido " + activeOrder.orderId;
-
+          if (elStep) elStep.textContent = activeOrders.length + " / " + MAX_ACTIVE_ROUTES + " en ruta";
           const isTypingPin = document.activeElement && document.activeElement.id === "domiPinConfirmInput";
           if (!isTypingPin && typeof window.renderYavoyDomiActiveCard === "function") {
-            card.innerHTML = window.renderYavoyDomiActiveCard(activeOrder, {
-              esc, cop, pay, pct, curSt, isLlave, doorCash, phone, waHref, prevPin
-            });
+            const totalRouteEarn = activeOrders.reduce((acc, ord) => acc + Number(netForCourier(ord).totalEarn || 0), 0);
+            const headerBar = activeOrders.length > 1
+              ? '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;margin-bottom:12px;border-radius:14px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#fff;">' +
+                  '<div style="font-size:13px;font-weight:800;">🛵 Ruta agrupada: ' + activeOrders.length + ' de 3 pedidos activos</div>' +
+                  '<div style="font-size:12px;font-weight:700;color:#86efac;">Ganancia neta ruta: ' + cop(totalRouteEarn) + '</div>' +
+                '</div>'
+              : '';
+
+            const cardsHtml = activeOrders.map((ord, idx) => {
+              const pay = netForCourier(ord);
+              const pct = stageProgress(ord.dispatchStatus);
+              const curSt = String(ord.dispatchStatus || "").toLowerCase();
+              const isLlave = /llave|transferencia|ya pago/i.test(String(ord.paymentMethod || ord.paymentDisplay || "")) || Boolean(ord.prepaidTransfer || ord.forThirdParty);
+              const doorCash = isLlave ? 0 : Number(ord.orderTotal || 0) + pay.gross;
+              const phone = String(ord.clientPhone || "").replace(/\D/g, "");
+              const waPhone = phone ? (phone.startsWith("57") ? phone : "57" + phone) : "";
+              const waHref = "https://wa.me" + waPhone + "?text=" + encodeURIComponent("Hola, soy tu domiciliario de ¡Ya voy! con el pedido " + ord.orderId + ".");
+              const existingBox = card.querySelector('[data-order-slot="' + ord.orderId + '"]');
+              const prevPin = existingBox?.querySelector("#domiPinConfirmInput")?.value || "";
+              const stopBadge = activeOrders.length > 1
+                ? '<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;margin-bottom:8px;border-radius:10px;background:#f1f5f9;border:1px solid #cbd5e1;font-size:12px;font-weight:800;color:#0f172a;">' +
+                    '<span>📍 Parada #' + (idx + 1) + ' de ' + activeOrders.length + '</span>' +
+                    '<a href="https://google.com' + encodeURIComponent((ord.neighborhood || "") + ", Dosquebradas, Risaralda") + '" target="_blank" style="color:#15803d;text-decoration:none;font-weight:800;">🧭 Abrir GPS</a>' +
+                  '</div>'
+                : '';
+
+              const innerCard = window.renderYavoyDomiActiveCard(ord, { esc, cop, pay, pct, curSt, isLlave, doorCash, phone, waHref, prevPin });
+              return '<div data-order-slot="' + esc(ord.orderId) + '" style="border:1.5px solid #e2e8f0;border-radius:16px;padding:10px;background:#ffffff;box-shadow:0 4px 14px rgba(15,23,42,0.05);display:flex;flex-direction:column;justify-content:space-between;">' + stopBadge + innerCard + '</div>';
+            }).join("");
+
+            const gridStyle = activeOrders.length > 1 ? 'display:grid;grid-template-columns:repeat(auto-fit,minmax(285px,1fr));gap:14px;align-items:stretch;' : 'display:block;';
+            card.innerHTML = headerBar + '<div style="' + gridStyle + '">' + cardsHtml + '</div>';
           }
         }
       }
@@ -325,7 +349,8 @@
       gpsBtn.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopImmediatePropagation();
-        const dest = (activeOrder && activeOrder.neighborhood) ? activeOrder.neighborhood + ", Risaralda, Colombia" : "Dosquebradas, Risaralda, Colombia";
+        const firstOrd = activeOrders[0];
+        const dest = (firstOrd && firstOrd.neighborhood) ? firstOrd.neighborhood + ", Risaralda, Colombia" : "Dosquebradas, Risaralda, Colombia";
         window.open("https://google.com" + encodeURIComponent(dest), "_blank");
       }, true);
     }

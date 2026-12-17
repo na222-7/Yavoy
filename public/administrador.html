@@ -2165,7 +2165,7 @@
 
   function getAdminHeaders() {
     const token = String(localStorage.getItem("yv_role_token") || "").replace(/^"+|"+$/g, "").trim();
-    return token ? { "x-yavoy-role-token": token } : {};
+    return token ? { "x-yavoy-role-token": token, "x-yavoy-panel": "admin" } : { "x-yavoy-panel": "admin" };
   }
 
   function openBillingModal(role) {

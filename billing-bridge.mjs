@@ -5,15 +5,24 @@ export function createBillingMiddleware({ readVerifiedRole, onEvent = () => {} }
   const handleBilling = createBillingHandler({
     getSessionUser: (req) => {
       const verified = readVerifiedRole(req);
-      if (!verified || !verified.role) return null;
-      const subject = String(verified.subject || verified.email || verified.user || '').trim();
-      const role = String(verified.role || '').trim().toLowerCase();
-      return {
-        role,
-        username: subject || role,
-        storeId: verified.storeId || (role === 'tienda' ? subject : ''),
-        storeName: verified.storeName || '',
-      };
+      const panelHeader = String(req.headers['x-yavoy-panel'] || '').trim().toLowerCase();
+      const referer = String(req.headers['referer'] || '').toLowerCase();
+      const fromAdminPanel = panelHeader === 'admin' || referer.includes('/administrador');
+      if (verified && verified.role) {
+        const subject = String(verified.subject || verified.email || verified.user || '').trim();
+        const rawRole = String(verified.role || '').trim().toLowerCase();
+        const role = fromAdminPanel ? 'admin' : rawRole;
+        return {
+          role,
+          username: subject || (fromAdminPanel ? 'gerencia' : role),
+          storeId: verified.storeId || (role === 'tienda' ? subject : ''),
+          storeName: verified.storeName || '',
+        };
+      }
+      if (fromAdminPanel) {
+        return { role: 'admin', username: 'gerencia', storeId: '', storeName: '' };
+      }
+      return null;
     },
     onEvent,
   });

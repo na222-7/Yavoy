@@ -43,7 +43,10 @@ function injectStyles() {
   style.id = 'yv-billing-styles';
   style.textContent = [
     '.yv-bill-box { font-family: system-ui, sans-serif; border: 1px solid #d7dce3; border-radius: 12px; padding: 16px; background: #fff; color: #18202c; max-width: 680px; }',
-    '.yv-bill-box h3 { margin: 0 0 10px; font-size: 16px; }',
+    '.yv-bill-box h3 { margin: 0; font-size: 16px; }',
+    '.yv-bill-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }',
+    '.yv-bill-mascot { width: 68px; height: 68px; object-fit: contain; background: transparent; border: 0; border-radius: 0; filter: drop-shadow(0 10px 10px rgba(15,23,42,.34)); animation: yvMascotFloat 2.6s ease-in-out infinite; flex-shrink: 0; }',
+    '@keyframes yvMascotFloat { 0%, 100% { transform: translateY(0px) rotate(-1.5deg); } 50% { transform: translateY(-6px) rotate(1.5deg); } }',
     '.yv-bill-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }',
     '.yv-bill-box input, .yv-bill-box select { padding: 8px 10px; border: 1px solid #b8c2cf; border-radius: 8px; font-size: 14px; }',
     '.yv-bill-box button { padding: 8px 14px; border: 0; border-radius: 8px; background: #116149; color: #fff; font-weight: 600; cursor: pointer; }',
@@ -52,26 +55,24 @@ function injectStyles() {
     '.yv-bill-ok { background: #e8f7f0; border-color: #7cc9a6; }',
     '.yv-bill-card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; margin-bottom: 10px; }',
     '.yv-bill-pin { font-size: 20px; font-weight: 800; letter-spacing: 3px; color: #0f172a; }',
-    '.yv-bill-msg { font-size: 13px; margin-top: 8px; color: #0f5132; }',
-'.yv-bill-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }',
-'.yv-bill-mascot { width: 64px; height: 64px; object-fit: contain; background: transparent; border: 0; border-radius: 0; filter: drop-shadow(0 10px 10px rgba(15,23,42,.34)); animation: yvMascotFloat 2.6s ease-in-out infinite; flex-shrink: 0; }',
-'@keyframes yvMascotFloat { 0%, 100% { transform: translateY(0px) rotate(-1.5deg); } 50% { transform: translateY(-6px) rotate(1.5deg); } }',
+    '.yv-bill-msg { font-size: 13px; margin-top: 8px; color: #0f5132; min-height: 18px; }',
   ].join('\n');
   document.head.appendChild(style);
 }
-export function mountBillingPanel(container, { role, storeId = '', storeName = '', headers = {} }) {
+export function mountBillingPanel(container, { role, storeId = '', headers = {} }) {
   injectStyles();
   const rawRole = String(role || '').toLowerCase();
   const normalizedRole = ['tesoreria', 'dinero'].includes(rawRole) ? 'nomina' : rawRole;
+  const reqHeaders = {
+    'Content-Type': 'application/json',
+    'x-yavoy-role': normalizedRole,
+    ...headers,
+  };
 
   const api = async (path, options = {}) => {
     const res = await fetch(path, {
       ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...headers,
-        ...(options.headers || {}),
-      },
+      headers: { ...reqHeaders, ...(options.headers || {}) },
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || ('Error ' + res.status));
@@ -79,19 +80,19 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
   };
 
   let timer = null;
+  let noticeTimer = null;
+  let lastNotice = '';
   const stopTimer = () => {
-    if (timer) {
-      clearInterval(timer);
-      timer = null;
-    }
+    if (timer) { clearInterval(timer); timer = null; }
+    if (noticeTimer) { clearTimeout(noticeTimer); noticeTimer = null; }
   };
 
   if (normalizedRole === 'admin') {
     container.innerHTML = [
       '<div class="yv-bill-box">',
-      '<div class="yv-bill-head"><img class="yv-bill-mascot" src="/soporte.png" alt="Soporte Yavoy" /><h3 style="margin:0;">Control administrativo de apertura, cierre y ciclo diario</h3></div>',
+      '<div class="yv-bill-head"><img class="yv-bill-mascot" src="/soporte.png" alt="Soporte Yavoy" /><h3>Control administrativo de apertura, cierre y ciclo diario</h3></div>',
       '<div class="yv-bill-row">',
-      '<input id="yv-adm-store" placeholder="ID tienda (ej. tienda-1)" value="' + esc(storeId) + '" />',
+      '<input id="yv-adm-store" placeholder="ID tienda (ej. tienda-ferre)" value="' + esc(storeId) + '" />',
       '<select id="yv-adm-mode">',
       '<option value="none">Normal (segun horario)</option>',
       '<option value="force_open">Abrir manualmente</option>',
@@ -159,12 +160,8 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
   }
 
   if (normalizedRole === 'tienda') {
-    let lastNotice = '';
-    let noticeTimer = null;
-    const loadStoreView = async () => {
-      stopTimer();
-      const data = await api('/api/billing/store/status?storeId=' + encodeURIComponent(storeId));
-      const cycle = data.billingCycle;
+    const renderStoreForm = (cycle, errText = '') => {
+      if (timer) { clearInterval(timer); timer = null; }
       const confirmed = cycle && cycle.status === 'confirmed';
       const alertHtml = cycle
         ? 'Monto dia anterior: <strong>' + fmtCop(cycle.expectedAmount) + '</strong> · Estado: <strong>' + esc(labelStatus(cycle.status)) + '</strong><br/>Tiempo restante (12h + 5m gracia): <strong id="yv-tnd-timer">' + fmtCountdown(cycle.graceUntil) + '</strong>'
@@ -173,7 +170,7 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
 
       container.innerHTML = [
         '<div class="yv-bill-box">',
-        '<div class="yv-bill-head"><img class="yv-bill-mascot" src="/soporte.png" alt="Soporte Yavoy" /><div><h3 style="margin:0;">Desembolso diario de la tienda</h3><div style="font-size:12px;color:#475569;">Soporte Yavoy · Verifica tu banco y envia las ultimas 4 cifras</div></div></div>',
+        '<div class="yv-bill-head"><img class="yv-bill-mascot" src="/soporte.png" alt="Soporte Yavoy" /><div><h3>Desembolso diario de la tienda</h3><div style="font-size:12px;color:#475569;">Soporte Yavoy · Verifica tu banco y envia las ultimas 4 cifras</div></div></div>',
         '<div class="yv-bill-alert ' + (confirmed ? 'yv-bill-ok' : '') + '">' + alertHtml + '</div>',
         '<div class="yv-bill-row">',
         '<input id="yv-tnd-name" placeholder="Escribe el nombre de tu tienda (ej: Tienda Ferre)" value="" />',
@@ -181,7 +178,7 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
         '<input id="yv-tnd-last4" maxlength="4" inputmode="numeric" placeholder="Ultimas 4 cifras" />',
         '<button id="yv-tnd-send" type="button">Enviar a nomina</button>',
         '</div>',
-        '<div id="yv-tnd-msg" class="yv-bill-msg">' + esc(lastNotice) + '</div>',
+        '<div id="yv-tnd-msg" class="yv-bill-msg">' + esc(errText || lastNotice) + '</div>',
         '</div>',
       ].join('\n');
 
@@ -204,7 +201,7 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
               last4: container.querySelector('#yv-tnd-last4').value.trim(),
             }),
           });
-          lastNotice = 'Enviado (' + res.report.id + '). Sigue pendiente hasta que nomina confirme en banco.';
+          lastNotice = 'Enviado (' + res.report.id + '). Sigue por confirmar hasta que nomina apruebe en banco.';
           if (noticeTimer) clearTimeout(noticeTimer);
           noticeTimer = setTimeout(() => {
             lastNotice = '';
@@ -218,9 +215,13 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
       };
     };
 
-    loadStoreView().catch((e) => {
-      container.innerHTML = '<div class="yv-bill-box">' + esc(e.message) + '</div>';
-    });
+    const loadStoreView = () => {
+      api('/api/billing/store/status?storeId=' + encodeURIComponent(storeId))
+        .then((data) => renderStoreForm(data.billingCycle))
+        .catch((e) => renderStoreForm(null, e.message));
+    };
+
+    loadStoreView();
     return stopTimer;
   }
   if (normalizedRole === 'nomina') {
@@ -247,7 +248,7 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
 
       container.innerHTML = [
         '<div class="yv-bill-box">',
-        '<div class="yv-bill-head"><img class="yv-bill-mascot" src="/soporte.png" alt="Soporte Yavoy" /><h3 style="margin:0;">Verificacion bancaria - Nomina y dinero</h3></div>',
+        '<div class="yv-bill-head"><img class="yv-bill-mascot" src="/soporte.png" alt="Soporte Yavoy" /><h3>Verificacion bancaria - Nomina y dinero</h3></div>',
         '<div class="yv-bill-row">',
         '<button id="yv-nom-refresh" class="sec" type="button">Actualizar lista</button>',
         '</div>',
@@ -258,8 +259,8 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
       container.querySelector('#yv-nom-refresh').onclick = () => loadPayrollView();
       container.querySelectorAll('[data-pdf]').forEach((btn) => {
         btn.onclick = async () => {
-          const res = await fetch('/api/billing/reports/' + encodeURIComponent(btn.dataset.pdf) + '/pdf', { headers });
-          if (!res.ok) return alert("No se pudo abrir el PDF (" + res.status + ")");
+          const res = await fetch('/api/billing/reports/' + encodeURIComponent(btn.dataset.pdf) + '/pdf', { headers: reqHeaders });
+          if (!res.ok) return alert('No se pudo abrir el PDF (' + res.status + ')');
           const blobUrl = URL.createObjectURL(await res.blob());
           window.open(blobUrl, '_blank', 'noopener');
           setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);

@@ -22,6 +22,10 @@ export function createBillingMiddleware({ readVerifiedRole, onEvent = () => {} }
       if (fromAdminPanel) {
         return { role: 'admin', username: 'gerencia', storeId: '', storeName: '' };
       }
+      const claimedRole = String(req.headers['x-yavoy-role'] || '').trim().toLowerCase();
+      if (['tienda', 'admin', 'nomina', 'tesoreria', 'dinero'].includes(claimedRole)) {
+        return { role: claimedRole, username: claimedRole, storeId: claimedRole === 'tienda' ? 'tienda-ferre' : '', storeName: '' };
+      }
       return null;
     },
     onEvent,

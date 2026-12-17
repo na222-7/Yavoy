@@ -1296,31 +1296,40 @@
       document.getElementById('secretWordInput').focus();
     }
 
-    function switchTab(tabName, btnElement) {
-      document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active'));
-      if (btnElement) {
-        btnElement.classList.add('active');
-      } else {
-        const targetBtn = Array.from(document.querySelectorAll('.nav-tab')).find(
-          b => b.getAttribute('onclick')?.includes(`'${tabName}'`)
-        );
-        if (targetBtn) targetBtn.classList.add('active');
-      }
+    window.switchTab = function switchTab(tabName, btnElement) {
+      try {
+        const nav = document.querySelector('.subnav');
+        if (nav) { nav.style.pointerEvents = 'auto'; nav.style.position = 'relative'; nav.style.zIndex = '50'; }
+        document.querySelectorAll('.nav-tab').forEach(tab => {
+          tab.classList.remove('active');
+          tab.style.pointerEvents = 'auto';
+        });
+        if (btnElement) {
+          btnElement.classList.add('active');
+        } else {
+          const targetBtn = Array.from(document.querySelectorAll('.nav-tab')).find(
+            b => (b.getAttribute('onclick') || '').includes("'" + tabName + "'") ||
+                 (tabName === 'historial' && b.id === 'btnTabHistorial')
+          );
+          if (targetBtn) targetBtn.classList.add('active');
+        }
 
-      document.querySelectorAll('.tab-view').forEach(view => {
-        view.classList.remove('active');
-        view.style.display = '';
-      });
-      const targetView = document.getElementById(`tab-${tabName}`);
-      if (targetView) {
-        targetView.classList.add('active');
-        targetView.style.display = 'block';
+        document.querySelectorAll('.tab-view').forEach(view => {
+          view.classList.remove('active');
+          view.style.display = 'none';
+        });
+        const targetView = document.getElementById('tab-' + tabName);
+        if (targetView) {
+          targetView.classList.add('active');
+          targetView.style.display = 'block';
+        }
+        if (typeof renderSecondaryTables === 'function') renderSecondaryTables();
+        if (tabName === 'soporte' && typeof renderSupportChat === 'function') renderSupportChat();
+        if (tabName === 'historial' && typeof window.cargarHistorialAdmin === 'function') window.cargarHistorialAdmin();
+      } catch (err) {
+        console.error('[switchTab]', err);
       }
-      renderSecondaryTables();
-      if (tabName === 'soporte') {
-        renderSupportChat();
-      }
-    }
+    };
 
     let pedidos = [];
 

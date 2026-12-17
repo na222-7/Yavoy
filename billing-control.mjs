@@ -92,10 +92,19 @@ export function confirmPaymentReport(state, reportId, payrollUser, now = new Dat
   report.confirmedBy = payrollUser;
   report.confirmedAt = now.toISOString();
 
-  const store = state.stores[report.storeId];
-  if (store && store.billingCycle) {
-    store.billingCycle.status = 'confirmed';
-  }
+  const store = (state.stores[report.storeId] ||= {});
+  const prevAmount = store.billingCycle?.expectedAmount ?? report.expectedAmount ?? 0;
+  const nextDue = new Date(now.getTime() + 720 * 60 * 1000);
+  const nextGrace = new Date(nextDue.getTime() + 5 * 60 * 1000);
+  store.billingCycle = {
+    required: true,
+    expectedAmount: Number(prevAmount) || 0,
+    openedAt: now.toISOString(),
+    dueAt: nextDue.toISOString(),
+    graceUntil: nextGrace.toISOString(),
+    status: 'confirmed',
+    lastReportId: report.id,
+  };
   return report;
 }
 

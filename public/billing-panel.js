@@ -16,6 +16,12 @@ function esc(value) {
     .replace(/"/g, '&quot;');
 }
 
+function labelStatus(status) {
+  if (status === 'confirmed') return 'Confirmado';
+  if (status === 'submitted' || status === 'pending') return 'Por confirmar';
+  return status || 'Por confirmar';
+}
+
 function fmtCop(value) {
   return '$' + (Number(value) || 0).toLocaleString('es-CO') + ' COP';
 }
@@ -161,7 +167,7 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
       const cycle = data.billingCycle;
       const confirmed = cycle && cycle.status === 'confirmed';
       const alertHtml = cycle
-        ? 'Monto dia anterior: <strong>' + fmtCop(cycle.expectedAmount) + '</strong> · Estado: <strong>' + esc(cycle.status) + '</strong><br/>Tiempo restante (12h + 5m gracia): <strong id="yv-tnd-timer">' + fmtCountdown(cycle.graceUntil) + '</strong>'
+        ? 'Monto dia anterior: <strong>' + fmtCop(cycle.expectedAmount) + '</strong> · Estado: <strong>' + esc(labelStatus(cycle.status)) + '</strong><br/>Tiempo restante (12h + 5m gracia): <strong id="yv-tnd-timer">' + fmtCountdown(cycle.graceUntil) + '</strong>'
         : 'Sin ciclo diario pendiente en este momento.';
       const bankOptions = BANKS.map((b) => '<option value="' + esc(b) + '">' + esc(b) + '</option>').join('');
 
@@ -179,7 +185,7 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
         '</div>',
       ].join('\n');
 
-      if (cycle && !confirmed) {
+      if (cycle) {
         timer = setInterval(() => {
           const el = container.querySelector('#yv-tnd-timer');
           if (el) el.textContent = fmtCountdown(cycle.graceUntil);
@@ -229,7 +235,7 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
               '<div class="yv-bill-card">',
               '<div><strong>' + esc(r.storeName) + '</strong> (' + esc(r.id) + ') · Banco: <strong>' + esc(r.bank) + '</strong></div>',
               '<div>Monto: <strong>' + fmtCop(r.expectedAmount) + '</strong> · Ultimas 4 cifras: <span class="yv-bill-pin">' + esc(r.last4) + '</span></div>',
-              '<div>Estado: <strong>' + esc(r.status) + '</strong></div>',
+              '<div>Estado: <strong>' + esc(labelStatus(r.status)) + '</strong></div>',
               '<div class="yv-bill-row" style="margin-top:8px;">',
               '<button type="button" class="sec" data-pdf="' + esc(r.id) + '">Ver formulario PDF</button>',
               actionHtml,

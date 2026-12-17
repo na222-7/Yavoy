@@ -156,13 +156,52 @@ export function mountBillingPanel(container, { role, storeId = '', headers = {} 
         msg.textContent = e.message;
       }
     };
+
+    const accWrap = document.createElement('div');
+    accWrap.style.marginTop = '12px';
+    accWrap.innerHTML = [
+      '<hr />',
+      '<div style="font-size:13px;font-weight:700;margin-bottom:6px;">Cuentas para recibir transferencias (una por linea: Banco | Numero | Llave | Titular)</div>',
+      '<textarea id="yv-adm-accounts" rows="4" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #b8c2cf;border-radius:8px;font-size:13px;"></textarea>',
+      '<div class="yv-bill-row" style="margin-top:6px;"><button id="yv-adm-save-acc" class="sec" type="button">Guardar cuentas bancarias</button></div>',
+    ].join('\n');
+    container.querySelector('.yv-bill-box').appendChild(accWrap);
+
+    const accArea = accWrap.querySelector('#yv-adm-accounts');
+    api('/api/billing/accounts').then((d) => {
+      const list = Array.isArray(d.accounts) ? d.accounts : [];
+      accArea.value = list.map((a) => [a.bank, a.account, a.key, a.holder].join(' | ')).join('\n');
+    }).catch(() => {});
+
+    accWrap.querySelector('#yv-adm-save-acc').onclick = async () => {
+      try {
+        const parsed = accArea.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
+          const parts = line.split('|').map((p) => p.trim());
+          return { bank: parts[0] || '', account: parts[1] || '', key: parts[2] || '', holder: parts[3] || '' };
+        });
+        await api('/api/billing/admin/accounts', { method: 'POST', body: JSON.stringify({ accounts: parsed }) });
+        msg.textContent = 'Cuentas bancarias actualizadas.';
+      } catch (e) {
+        msg.textContent = e.message;
+      }
+    };
     return stopTimer;
   }
 
   if (normalizedRole === 'tienda') {
-    const renderStoreForm = (cycle, errText = '') => {
+    const renderStoreForm = (cycle, accounts = [], errText = '') => {
       if (timer) { clearInterval(timer); timer = null; }
       const confirmed = cycle && cycle.status === 'confirmed';
+      const cycleLocked = Boolean(confirmed && Date.now() < new Date(cycle.graceUntil).getTime());
+      const activeAccounts = (Array.isArray(accounts) ? accounts : []).filter((a) => a.account || a.key);
+      const accountsHtml = activeAccounts.length
+        ? '<div class="yv-bill-card" style="background:#f8fafc;font-size:13px;"><strong>Cuentas habilitadas para transferir:</strong><br/>' +
+          activeAccounts.map((a) =>
+            '<strong>' + esc(a.bank) + ':</strong> ' + esc(a.account || '-') +
+            (a.key ? ' · Llave: <strong>' + esc(a.key) + '</strong>' : '') +
+            (a.holder ? ' (' + esc(a.holder) + ')' : '')
+          ).join('<br/>') + '</div>'
+        : '';
       const alertHtml = cycle
         ? 'Monto dia anterior: <strong>' + fmtCop(cycle.expectedAmount) + '</strong> · Estado: <strong>' + esc(labelStatus(cycle.status)) + '</strong><br/>Tiempo restante (12h + 5m gracia): <strong id="yv-tnd-timer">' + fmtCountdown(cycle.graceUntil) + '</strong>'
         : 'Sin ciclo diario pendiente en este momento.';
@@ -172,11 +211,13 @@ export function mountBillingPanel(container, { role, storeId = '', headers = {} 
         '<div class="yv-bill-box">',
         '<div class="yv-bill-head"><img class="yv-bill-mascot" src="/soporte.png" alt="Soporte Yavoy" /><div><h3>Desembolso diario de la tienda</h3><div style="font-size:12px;color:#475569;">Soporte Yavoy · Verifica tu banco y envia las ultimas 4 cifras</div></div></div>',
         '<div class="yv-bill-alert ' + (confirmed ? 'yv-bill-ok' : '') + '">' + alertHtml + '</div>',
+        accountsHtml,
+        cycleLocked ? '<div class="yv-bill-alert yv-bill-ok">Este ciclo ya fue aprobado por administracion. No necesitas volver a girar hasta que se cumpla el ciclo.</div>' : '',
         '<div class="yv-bill-row">',
         '<input id="yv-tnd-name" placeholder="Escribe el nombre de tu tienda (ej: Tienda Ferre)" value="" />',
         '<select id="yv-tnd-bank">' + bankOptions + '</select>',
         '<input id="yv-tnd-last4" maxlength="4" inputmode="numeric" placeholder="Ultimas 4 cifras" />',
-        '<button id="yv-tnd-send" type="button">Enviar a nomina</button>',
+        '<button id="yv-tnd-send" type="button"' + (cycleLocked ? ' disabled style="opacity:.55;cursor:not-allowed;"' : '') + '>' + (cycleLocked ? 'Ciclo ya aprobado' : 'Enviar a nomina') + '</button>',
         '</div>',
         '<div id="yv-tnd-msg" class="yv-bill-msg">' + esc(errText || lastNotice) + '</div>',
         '</div>',
@@ -217,8 +258,8 @@ export function mountBillingPanel(container, { role, storeId = '', headers = {} 
 
     const loadStoreView = () => {
       api('/api/billing/store/status?storeId=' + encodeURIComponent(storeId))
-        .then((data) => renderStoreForm(data.billingCycle))
-        .catch((e) => renderStoreForm(null, e.message));
+        .then((data) => renderStoreForm(data.billingCycle, data.paymentAccounts || []))
+        .catch((e) => renderStoreForm(null, [], e.message));
     };
 
     loadStoreView();

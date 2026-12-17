@@ -6,6 +6,8 @@
   submitPaymentReport,
   confirmPaymentReport,
   evaluateStoreAccess,
+  getPaymentAccounts,
+  setPaymentAccounts,
 } from './billing-control.mjs';
 import { generatePaymentReportPdf } from './billing-pdf.mjs';
 
@@ -107,6 +109,24 @@ export function createBillingHandler({ getSessionUser, onEvent = () => {} }) {
         return true;
       }
 
+      if (req.method === 'GET' && pathname === '/api/billing/accounts') {
+        sendJson(res, 200, { ok: true, accounts: getPaymentAccounts(state) });
+        return true;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/billing/admin/accounts') {
+        if (role !== 'admin' && role !== 'nomina') {
+          sendJson(res, 403, { error: 'Solo admin puede editar las cuentas receptoras' });
+          return true;
+        }
+        const body = await readJsonBody(req);
+        const accounts = setPaymentAccounts(state, body.accounts);
+        saveBillingState(state);
+        onEvent('billing:accounts-updated', { count: accounts.length });
+        sendJson(res, 200, { ok: true, accounts });
+        return true;
+      }
+
       if (req.method === 'GET' && pathname === '/api/billing/store/status') {
         const storeId = String(url.searchParams.get('storeId') || user.storeId || 'tienda-ferre').trim();
         const store = state.stores[storeId] || {};
@@ -116,6 +136,7 @@ export function createBillingHandler({ getSessionUser, onEvent = () => {} }) {
           access: evaluateStoreAccess(store, true),
           billingCycle: store.billingCycle || null,
           adminOverride: store.adminOverride || null,
+          paymentAccounts: getPaymentAccounts(state),
         });
         return true;
       }

@@ -1,3 +1,28 @@
+export const DEFAULT_PAYMENT_ACCOUNTS = [
+  { bank: 'Nequi', account: '3113346384', key: '@3113346384', holder: 'Yavoy' },
+  { bank: 'Bancolombia', account: '', key: '', holder: 'Yavoy' },
+  { bank: 'Daviplata', account: '', key: '', holder: 'Yavoy' },
+];
+
+export function getPaymentAccounts(state) {
+  if (Array.isArray(state?.paymentAccounts) && state.paymentAccounts.length) {
+    return state.paymentAccounts;
+  }
+  return DEFAULT_PAYMENT_ACCOUNTS;
+}
+
+export function setPaymentAccounts(state, accounts) {
+  if (!Array.isArray(accounts)) throw new Error("Lista de cuentas invalida");
+  state.paymentAccounts = accounts
+    .map((a) => ({
+      bank: String(a?.bank || '').trim(),
+      account: String(a?.account || '').trim(),
+      key: String(a?.key || '').trim(),
+      holder: String(a?.holder || '').trim(),
+    }))
+    .filter((a) => a.bank && (a.account || a.key));
+  return state.paymentAccounts;
+}
 ﻿import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -63,6 +88,10 @@ export function submitPaymentReport(state, { storeId, storeName, bank, last4 }, 
   const store = (state.stores[storeId] ||= {});
   if (!store.billingCycle) {
     startDailyCycle(state, storeId, { expectedAmount: 0, windowMinutes: 720, graceMinutes: 5 }, now);
+  }
+
+  if (store.billingCycle.status === 'confirmed' && now.getTime() < new Date(store.billingCycle.graceUntil).getTime()) {
+    throw new Error('Este ciclo ya fue aprobado por administracion. Podras enviar el siguiente giro cuando se cumpla el ciclo.');
   }
 
   const report = {

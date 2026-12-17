@@ -1,0 +1,23 @@
+[
+  {
+    "id": "SLD-DEFAULT1",
+    "title": "Rastreo 3D en Dosquebradas",
+    "subtitle": "Sigue tu domicilio minuto a minuto desde cocina hasta tu puerta",
+    "image": "/slides/01_envios_rapidos.png",
+    "createdAt": "2026-12-17T10:49:16.881Z"
+  },
+  {
+    "id": "SLD-DEFAULT2",
+    "title": "Combos y Promos Nocturnas",
+    "subtitle": "Activa descuentos por horas directo desde cada tienda aliada",
+    "image": "/slides/02_combos_nocturnos.png",
+    "createdAt": "2026-12-17T10:49:16.881Z"
+  },
+  {
+    "id": "SLD-DEFAULT3",
+    "title": "Pagos y PIN Verificados",
+    "subtitle": "Confirmacion bancaria rapida con Nequi, Daviplata y Bancolombia",
+    "image": "/slides/03_pagos_verificados.png",
+    "createdAt": "2026-12-17T10:49:16.881Z"
+  }
+]

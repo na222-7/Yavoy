@@ -1658,21 +1658,9 @@
     }
 
     function renderSecondaryTables() {
-      const tiendasUnicas = [...new Set(pedidos.map(p => p.tienda))];
-      document.getElementById('tiendasTableBody').innerHTML = tiendasUnicas.map(t => {
-        const lista = pedidos.filter(p => p.tienda === t);
-        const suma = lista.reduce((acc, item) => acc + Number(item.tarifa || 0), 0);
-        return `
-          <tr>
-            <td><strong>${t}</strong></td>
-            <td>Operación Local</td>
-            <td>${lista.length}</td>
-            <td>$${suma.toLocaleString('es-CO')} COP</td>
-            <td><span class="badge badge-green">Activa</span></td>
-            <td><button type="button" class="btn" onclick="abrirSoporteRapido('${t.replace(/'/g, "\\'")}')">Soporte</button></td>
-          </tr>
-        `;
-      }).join('');
+      if (typeof window.cargarLicenciasTiendasAdmin === 'function') {
+        window.cargarLicenciasTiendasAdmin();
+      }
 
       document.getElementById('flotaTableBody').innerHTML = domiciliarios.map((d, idx) => `
         <tr>

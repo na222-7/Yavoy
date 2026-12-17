@@ -168,7 +168,7 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
         '<div class="yv-bill-head"><img class="yv-bill-mascot" src="/soporte.jpg" alt="Soporte Yavoy" /><div><h3 style="margin:0;">Desembolso diario de la tienda</h3><div style="font-size:12px;color:#475569;">Soporte Yavoy · Verifica tu banco y envia las ultimas 4 cifras</div></div></div>',
         '<div class="yv-bill-alert ' + (confirmed ? 'yv-bill-ok' : '') + '">' + alertHtml + '</div>',
         '<div class="yv-bill-row">',
-        '<input id="yv-tnd-name" placeholder="Nombre de la tienda" value="' + esc(storeName) + '" />',
+        '<input id="yv-tnd-name" placeholder="Escribe el nombre de tu tienda (ej: Tienda Ferre)" value="" />',
         '<select id="yv-tnd-bank">' + bankOptions + '</select>',
         '<input id="yv-tnd-last4" maxlength="4" inputmode="numeric" placeholder="Ultimas 4 cifras" />',
         '<button id="yv-tnd-send" type="button">Enviar a nomina</button>',

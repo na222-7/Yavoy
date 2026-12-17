@@ -321,6 +321,21 @@ app.post('/api/owner/unblock-ip', (req, res) => {
   res.json({ ok: true });
 });
 
+
+let __cachedBotUsername = '';
+app.get('/api/bot-info', async (req, res) => {
+  try {
+    if (!__cachedBotUsername && TELEGRAM_BOT_TOKEN) {
+      const r = await fetch(`https://telegram.org{TELEGRAM_BOT_TOKEN}/getMe`);
+      const j = await r.json().catch(() => ({}));
+      if (j?.ok && j?.result?.username) __cachedBotUsername = j.result.username;
+    }
+    return res.json({ ok: true, username: __cachedBotUsername || '' });
+  } catch {
+    return res.json({ ok: false, username: '' });
+  }
+});
+
 app.get('/api/domi/presence', (req, res) => {
   const list = (Array.isArray(db.couriers) ? db.couriers : []).map((c) => ({
     cedula: String(c.cedula || ''),

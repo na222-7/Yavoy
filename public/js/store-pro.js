@@ -458,9 +458,20 @@ window.renderYavoyStageBar = function (statusText) {
 
 
   // Boton para copiar enlace directo del bot de Telegram para esta tienda
-  window.yvCopyStoreBotLink = function () {
+  window.yvCopyStoreBotLink = async function () {
     const storeId = (window.currentStore && (window.currentStore.storeId || window.currentStore.id)) || "tienda-ferre";
-    const botUser = window.YAVOY_BOT_USERNAME || "facturacionYAVOY_pedidos_bot";
+    let botUser = window.YAVOY_BOT_USERNAME || "";
+    if (!botUser) {
+      try {
+        const r = await fetch("/api/bot-info");
+        const j = await r.json();
+        if (j && j.username) {
+          botUser = j.username;
+          window.YAVOY_BOT_USERNAME = botUser;
+        }
+      } catch {}
+    }
+    if (!botUser) return alert("No se pudo obtener el usuario del bot. Verifica TELEGRAM_BOT_TOKEN en Render.");
     const url = "https://t.me" + botUser + "?start=tienda_" + encodeURIComponent(storeId);
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url).then(() => alert("Link directo de tu tienda copiado:\n" + url));

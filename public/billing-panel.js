@@ -48,7 +48,7 @@ function injectStyles() {
     '.yv-bill-pin { font-size: 20px; font-weight: 800; letter-spacing: 3px; color: #0f172a; }',
     '.yv-bill-msg { font-size: 13px; margin-top: 8px; color: #0f5132; }',
 '.yv-bill-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }',
-'.yv-bill-mascot { width: 64px; height: 64px; object-fit: contain; background: transparent; box-shadow: 0 6px 14px rgba(17,97,73,.28); animation: yvMascotFloat 2.6s ease-in-out infinite; flex-shrink: 0; }',
+'.yv-bill-mascot { width: 64px; height: 64px; object-fit: contain; background: transparent; border: 0; border-radius: 0; filter: drop-shadow(0 10px 10px rgba(15,23,42,.34)); animation: yvMascotFloat 2.6s ease-in-out infinite; flex-shrink: 0; }',
 '@keyframes yvMascotFloat { 0%, 100% { transform: translateY(0px) rotate(-1.5deg); } 50% { transform: translateY(-6px) rotate(1.5deg); } }',
   ].join('\n');
   document.head.appendChild(style);
@@ -153,6 +153,8 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
   }
 
   if (normalizedRole === 'tienda') {
+    let lastNotice = '';
+    let noticeTimer = null;
     const loadStoreView = async () => {
       stopTimer();
       const data = await api('/api/billing/store/status?storeId=' + encodeURIComponent(storeId));
@@ -173,7 +175,7 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
         '<input id="yv-tnd-last4" maxlength="4" inputmode="numeric" placeholder="Ultimas 4 cifras" />',
         '<button id="yv-tnd-send" type="button">Enviar a nomina</button>',
         '</div>',
-        '<div id="yv-tnd-msg" class="yv-bill-msg"></div>',
+        '<div id="yv-tnd-msg" class="yv-bill-msg">' + esc(lastNotice) + '</div>',
         '</div>',
       ].join('\n');
 
@@ -196,7 +198,13 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
               last4: container.querySelector('#yv-tnd-last4').value.trim(),
             }),
           });
-          msg.textContent = 'Enviado (' + res.report.id + '). Sigue pendiente hasta que nomina confirme en banco.';
+          lastNotice = 'Enviado (' + res.report.id + '). Sigue pendiente hasta que nomina confirme en banco.';
+          if (noticeTimer) clearTimeout(noticeTimer);
+          noticeTimer = setTimeout(() => {
+            lastNotice = '';
+            const el = container.querySelector('#yv-tnd-msg');
+            if (el) el.textContent = '';
+          }, 10000);
           loadStoreView();
         } catch (e) {
           msg.textContent = e.message;

@@ -1617,7 +1617,8 @@
               <strong>${p.tienda}</strong>
               <span style="color:var(--text-muted);">·  ${p.barrio} (${p.km || 'N/A'})</span>
               <span style="color:var(--text-soft);">${p.repartidor || p.pago}</span>
-              <span class="price-tag">$${Number(p.tarifa || 0).toLocaleString('es-CO')} COP</span>
+              <span class="price-tag">${Number(p.tarifa || 0).toLocaleString('es-CO')} COP</span>
+              <span style="background:rgba(251,191,36,0.16);color:#fde68a;border:1px solid rgba(251,191,36,0.4);padding:2px 8px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:0.5px;">PIN: ${p.codigo || '---'}</span>
             </div>
             <div class="queue-actions">
               ${nextBtn}
@@ -1968,10 +1969,10 @@
   window.limpiarTodosLosPendientes = async function () {
     const lista = Array.isArray(window.pedidos) ? [...window.pedidos] : [];
     if (!lista.length) {
-      alert("No hay ?rdenes activas para limpiar.");
+      alert("No hay órdenes activas para limpiar.");
       return;
     }
-    if (!confirm("?Seguro que deseas eliminar las " + lista.length + " ?rdenes activas actuales y moverlas al Historial?")) return;
+    if (!confirm("¿Seguro que deseas eliminar las " + lista.length + " órdenes activas actuales y moverlas al Historial?")) return;
     for (const p of lista) {
       try {
         await fetch("/api/domicilios/" + encodeURIComponent(String(p.id)) + "/cancel", {
@@ -2053,7 +2054,7 @@
         <div class="board-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
           <h1 class="board-title">Historial de Domicilios Eliminados y Finalizados</h1>
           <div style="display:flex;gap:8px;">
-            <button type="button" class="btn" style="background:#ef4444;color:#fff;border:none;" onclick="limpiarTodosLosPendientes()">Limpiar ?rdenes de Prueba Activas</button>
+            <button type="button" class="btn" style="background:#ef4444;color:#fff;border:none;" onclick="limpiarTodosLosPendientes()">Limpiar órdenes de Prueba Activas</button>
             <button type="button" class="btn btn-gold" onclick="cargarHistorialAdmin()">Actualizar Historial</button>
           </div>
         </div>

@@ -33,7 +33,7 @@ try {
   decipher.setAuthTag(TAG);
   const decrypted = Buffer.concat([decipher.update(PAYLOAD), decipher.final()]);
   const original = classicUnscramble(decrypted, MASTER).toString('utf8');
-  const tmpFile = path.join(os.tmpdir(), 'yv_runtime_' + crypto.randomBytes(8).toString('hex') + '.mjs');
+  const tmpFile = path.join(process.cwd(), '.yv_runtime_' + crypto.randomBytes(8).toString('hex') + '.mjs');
   fs.writeFileSync(tmpFile, original, { mode: 0o600 });
   const cleanup = () => { try { fs.unlinkSync(tmpFile); } catch {} };
   process.on('exit', cleanup);

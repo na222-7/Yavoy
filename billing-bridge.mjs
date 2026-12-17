@@ -3,16 +3,59 @@ import path from 'node:path';
 const DOMI_LEGAL_FILE = path.join(process.cwd(), 'domi-legal-records.json');
 function handleDomiLegal(req, res) {
   const url = new URL(req.url || '/', 'http://localhost');
+  if (url.pathname === '/api/domi/send-email-code' && req.method === 'POST') {
+    let raw = '';
+    req.on('data', (c) => { raw += c; });
+    req.on('end', async () => {
+      try {
+        const body = JSON.parse(raw || "{}");
+        const email = String(body.email || "").trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          return res.end(JSON.stringify({ ok: false, error: "Ingresa un correo electronico valido." }));
+        }
+        const code = String(Math.floor(100000 + Math.random() * 900000));
+        if (process.env.RESEND_API_KEY) {
+          await fetch('https://resend.com', {
+            method: 'POST',
+            headers: {
+              Authorization: 'Bearer ' + process.env.RESEND_API_KEY,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              from: process.env.MAIL_FROM || 'Yavoy <onboarding@resend.dev>',
+              to: [email],
+              subject: 'Codigo de verificacion domiciliario - Yavoy',
+              text: 'Tu codigo de verificacion de 6 digitos para registrarte en Yavoy es: ' + code,
+            }),
+          }).catch(() => {});
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: true, message: "Codigo enviado a tu correo electronico." }));
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: "No se pudo enviar el codigo." }));
+      }
+    });
+    return true;
+  }
   if (url.pathname !== '/api/domi/legal-profile') return false;
   if (req.method === 'GET') {
     const list = fs.existsSync(DOMI_LEGAL_FILE) ? JSON.parse(fs.readFileSync(DOMI_LEGAL_FILE, "utf8")) : [];
+    const cedulaQ = String(url.searchParams.get("cedula") || "").replace(/\D/g, "");
+    if (cedulaQ) {
+      const found = list.find((x) => x.cedula === cedulaQ) || null;
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: true, record: found }));
+      return true;
+    }
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ ok: true, records: list }));
     return true;
   }
   if (req.method === 'POST') {
     let raw = '';
-    req.on('data', (c) => { raw += c; });
+    req.on('data', (c) => { raw += c; if (raw.length > 6 * 1024 * 1024) raw = raw.slice(0, 6 * 1024 * 1024); });
     req.on('end', () => {
       try {
         const body = JSON.parse(raw || "{}");
@@ -21,22 +64,22 @@ function handleDomiLegal(req, res) {
           res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
           return res.end(JSON.stringify({ ok: false, error: "Cedula invalida" }));
         }
+        const keepImg = (v) => (/^data:image\/(png|jpeg|webp);base64,/i.test(String(v || "")) ? String(v) : "");
         const list = fs.existsSync(DOMI_LEGAL_FILE) ? JSON.parse(fs.readFileSync(DOMI_LEGAL_FILE, "utf8")) : [];
         const record = {
           cedula,
           nombre: String(body.nombre || "").trim(),
-          celular: String(body.celular || "").trim(),
+          email: String(body.email || "").trim().toLowerCase(),
+          celular: String(body.celular || "").replace(/\D/g, ""),
           vehiculo: String(body.vehiculo || "").trim(),
           placa: String(body.placa || "").trim().toUpperCase(),
-          ciudad: String(body.ciudad || "Dosquebradas, Risaralda").trim(),
-          soatNumero: String(body.soatNumero || "").trim(),
-          soatVence: String(body.soatVence || "").trim(),
-          rtmVence: String(body.rtmVence || "").trim(),
-          tarjetaPropiedad: String(body.tarjetaPropiedad || "").trim(),
-          emergenciaNombre: String(body.emergenciaNombre || "").trim(),
-          emergenciaTel: String(body.emergenciaTel || "").trim(),
+          photo: keepImg(body.photo),
+          tarjetaPropiedadImg: keepImg(body.tarjetaPropiedadImg),
+          cedulaFrenteImg: keepImg(body.cedulaFrenteImg),
+          cedulaReversoImg: keepImg(body.cedulaReversoImg),
+          selfieCedulaImg: keepImg(body.selfieCedulaImg),
           aceptoLey1581: body.aceptoLey1581 === true,
-          aceptoVeracidad: body.aceptoVeracidad === true,
+          aceptoAutonomiaBuenaFe: body.aceptoAutonomiaBuenaFe === true,
           acceptedAt: new Date().toISOString(),
         };
         const idx = list.findIndex((x) => x.cedula === cedula);

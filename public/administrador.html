@@ -2240,6 +2240,7 @@
       "<div style=\"display:grid;gap:8px;margin-bottom:14px;\">",
       "<input id=\"yv-sld-title\" placeholder=\"Titulo (opcional)\" style=\"padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;\" />",
       "<input id=\"yv-sld-sub\" placeholder=\"Subtitulo o fecha de estreno (opcional)\" style=\"padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;\" />",
+      "<div style=\"font-size:12px;color:#475569;background:#f1f5f9;padding:6px 10px;border-radius:8px;\">Medidas recomendadas: <strong>1280 x 380 px</strong> (PNG, JPG o WebP · deja el lado izquierdo libre para el texto).</div>",
       "<input id=\"yv-sld-file\" type=\"file\" accept=\"image/png,image/jpeg,image/webp\" />",
       "<button id=\"yv-sld-upload\" type=\"button\" style=\"padding:9px 14px;border:0;border-radius:8px;background:#7c3aed;color:#fff;font-weight:700;cursor:pointer;\">Subir foto al slider en vivo</button>",
       "<div id=\"yv-sld-msg\" style=\"font-size:13px;color:#116149;min-height:18px;\"></div>",
@@ -2267,7 +2268,7 @@
       }).join("") : "<div style=\"font-size:13px;opacity:.7;\">Aun no hay fotos en el slider.</div>";
       listEl.querySelectorAll("[data-del]").forEach(btn => {
         btn.onclick = async () => {
-          await fetch("/api/updates/slides/" + encodeURIComponent(btn.dataset.del), { method: "DELETE" });
+          const dr = await fetch("/api/updates/slides/" + encodeURIComponent(btn.dataset.del), { method: "DELETE" }); if (!dr.ok) { msgEl.textContent = "No se pudo eliminar (" + dr.status + ")"; return; } msgEl.textContent = "Slide eliminado.";
           refresh();
         };
       });

@@ -110,7 +110,7 @@ export function createUpdatesSliderHandler({ onEvent = () => {} } = {}) {
         return true;
       }
 
-      const delMatch = p.match(/^\/api\/updates\/slides\/(SLD-[A-F0-9]+)$/);
+      const delMatch = p.match(/^\/api\/updates\/slides\/([A-Za-z0-9_-]+)$/);
       if (req.method === 'DELETE' && delMatch) {
         const next = loadSlides().filter((s) => s.id !== delMatch[1]);
         saveSlides(next);

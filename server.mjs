@@ -1,3 +1,23 @@
+// === ESCUDO ANTI-CRASH Y ANTI-FLOOD ===
+process.on('uncaughtException', (err) => {
+  console.error('[ANTI-CRASH] Error no capturado:', err?.message || err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[ANTI-CRASH] Promesa rechazada:', reason);
+});
+const __yvUserCooldown = new Map();
+function __yvIsSpamOrFlood(chatId, text) {
+  const key = String(chatId || '');
+  if (!key) return false;
+  const now = Date.now();
+  const last = __yvUserCooldown.get(key) || 0;
+  if (now - last < 1200) return true;
+  __yvUserCooldown.set(key, now);
+  if (__yvUserCooldown.size > 5000) __yvUserCooldown.clear();
+  if (String(text || '').length > 700) return true;
+  return false;
+}
+
 
 import crypto from 'node:crypto';
 const __yvRoleGuardV1 = true;
@@ -1896,19 +1916,11 @@ async function handleClientConversation(chatId, text, tgUser) {
 
   const activeOrders = getActiveCustomerOrders(chatId);
 
-  if (['/start', 'start', 'hola', 'buenas', 'buenos dias', 'buenos días', 'buenas tardes', 'buenas noches', 'que mas', 'qué más', 'reiniciar', 'cancelar'].includes(lower)) {
-    const fresh = createFreshSession();
-    fresh.step = 'items';
-    fresh.history = [];
-    clientSessions.set(chatId, fresh);
-    const menuText = formatMenuForChat(getStrictAvailableMenu());
-    const nombre = tgUser?.first_name ? ` ${tgUser.first_name}` : '';
-    const activeNotice = activeOrders.length > 0
-      ? `\n\n🛵 *Para que lo tengas en cuenta:* Veo que aún tienes activo tu pedido *${activeOrders[0].orderId}* (${activeOrders[0].dispatchStatus || 'En proceso'}). Si deseas hacer otra orden nueva claro que te la despachamos, solo ten presente que iría en otro envío y tendría diferencia en el tiempo de llegada.`
-      : '';
-    const welcomeMsg = `¡Hola${nombre}! Qué más pues, qué gusto saludarte. Bienvenido a *¡Ya voy!* âœ¨\n\nHoy tenemos recién salido y disponible en nuestra carta:\n${menuText}${activeNotice}\n\nCuéntame, ¿qué se te antoja pedir hoy o a qué barrio de Pereira o Dosquebradas te lo llevamos?`;
-    fresh.history.push({ role: 'Asesor', text: welcomeMsg });
-    return welcomeMsg;
+  if (['/start', 'start', 'reiniciar', 'cancelar'].includes(lower)) {
+    session = createFreshSession();
+    session.step = 'items';
+    session.history = [];
+    clientSessions.set(chatId, session);
   }
 
   if (!session.warnedActiveOrder && activeOrders.length > 0 && !session.draft.items) {

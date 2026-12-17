@@ -48,7 +48,7 @@ function injectStyles() {
     '.yv-bill-pin { font-size: 20px; font-weight: 800; letter-spacing: 3px; color: #0f172a; }',
     '.yv-bill-msg { font-size: 13px; margin-top: 8px; color: #0f5132; }',
 '.yv-bill-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }',
-'.yv-bill-mascot { width: 64px; height: 64px; object-fit: cover; border-radius: 14px; background: #0b0f14; box-shadow: 0 6px 14px rgba(17,97,73,.28); animation: yvMascotFloat 2.6s ease-in-out infinite; flex-shrink: 0; }',
+'.yv-bill-mascot { width: 64px; height: 64px; object-fit: contain; background: transparent; box-shadow: 0 6px 14px rgba(17,97,73,.28); animation: yvMascotFloat 2.6s ease-in-out infinite; flex-shrink: 0; }',
 '@keyframes yvMascotFloat { 0%, 100% { transform: translateY(0px) rotate(-1.5deg); } 50% { transform: translateY(-6px) rotate(1.5deg); } }',
   ].join('\n');
   document.head.appendChild(style);
@@ -83,7 +83,7 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
   if (normalizedRole === 'admin') {
     container.innerHTML = [
       '<div class="yv-bill-box">',
-      '<div class="yv-bill-head"><img class="yv-bill-mascot" src="/soporte.jpg" alt="Soporte Yavoy" /><h3 style="margin:0;">Control administrativo de apertura, cierre y ciclo diario</h3></div>',
+      '<div class="yv-bill-head"><img class="yv-bill-mascot" src="/soporte.png" alt="Soporte Yavoy" /><h3 style="margin:0;">Control administrativo de apertura, cierre y ciclo diario</h3></div>',
       '<div class="yv-bill-row">',
       '<input id="yv-adm-store" placeholder="ID tienda (ej. tienda-1)" value="' + esc(storeId) + '" />',
       '<select id="yv-adm-mode">',
@@ -165,7 +165,7 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
 
       container.innerHTML = [
         '<div class="yv-bill-box">',
-        '<div class="yv-bill-head"><img class="yv-bill-mascot" src="/soporte.jpg" alt="Soporte Yavoy" /><div><h3 style="margin:0;">Desembolso diario de la tienda</h3><div style="font-size:12px;color:#475569;">Soporte Yavoy · Verifica tu banco y envia las ultimas 4 cifras</div></div></div>',
+        '<div class="yv-bill-head"><img class="yv-bill-mascot" src="/soporte.png" alt="Soporte Yavoy" /><div><h3 style="margin:0;">Desembolso diario de la tienda</h3><div style="font-size:12px;color:#475569;">Soporte Yavoy · Verifica tu banco y envia las ultimas 4 cifras</div></div></div>',
         '<div class="yv-bill-alert ' + (confirmed ? 'yv-bill-ok' : '') + '">' + alertHtml + '</div>',
         '<div class="yv-bill-row">',
         '<input id="yv-tnd-name" placeholder="Escribe el nombre de tu tienda (ej: Tienda Ferre)" value="" />',
@@ -233,7 +233,7 @@ export function mountBillingPanel(container, { role, storeId = '', storeName = '
 
       container.innerHTML = [
         '<div class="yv-bill-box">',
-        '<div class="yv-bill-head"><img class="yv-bill-mascot" src="/soporte.jpg" alt="Soporte Yavoy" /><h3 style="margin:0;">Verificacion bancaria - Nomina y dinero</h3></div>',
+        '<div class="yv-bill-head"><img class="yv-bill-mascot" src="/soporte.png" alt="Soporte Yavoy" /><h3 style="margin:0;">Verificacion bancaria - Nomina y dinero</h3></div>',
         '<div class="yv-bill-row">',
         '<button id="yv-nom-refresh" class="sec" type="button">Actualizar lista</button>',
         '</div>',

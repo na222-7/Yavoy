@@ -1,0 +1,122 @@
+﻿import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const STATE_FILE = path.join(process.cwd(), 'billing-state.json');
+
+const UNIT_MS = {
+  minutos: 60 * 1000,
+  horas: 60 * 60 * 1000,
+  dias: 24 * 60 * 60 * 1000,
+  semanas: 7 * 24 * 60 * 60 * 1000,
+  meses: 30 * 24 * 60 * 60 * 1000,
+};
+
+export function loadBillingState() {
+  if (!fs.existsSync(STATE_FILE)) {
+    return { stores: {}, reports: [] };
+  }
+  return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+}
+
+export function saveBillingState(state) {
+  fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2), 'utf8');
+}
+
+export function setAdminOverride(state, storeId, { mode, amount = 0, unit = 'permanente' }, now = new Date()) {
+  const store = (state.stores[storeId] ||= {});
+  let until = null;
+
+  if (mode !== 'none' && unit !== 'permanente') {
+    const factor = UNIT_MS[unit];
+    if (!factor || Number(amount) <= 0) {
+      throw new Error('Duración o unidad inválida');
+    }
+    until = new Date(now.getTime() + Number(amount) * factor).toISOString();
+  }
+
+  store.adminOverride = { mode, until, updatedAt: now.toISOString() };
+  return store;
+}
+
+export function startDailyCycle(state, storeId, { expectedAmount, windowMinutes = 720, graceMinutes = 5 }, now = new Date()) {
+  const store = (state.stores[storeId] ||= {});
+  const dueAt = new Date(now.getTime() + windowMinutes * 60 * 1000);
+  const graceUntil = new Date(dueAt.getTime() + graceMinutes * 60 * 1000);
+
+  store.billingCycle = {
+    required: true,
+    expectedAmount: Number(expectedAmount) || 0,
+    openedAt: now.toISOString(),
+    dueAt: dueAt.toISOString(),
+    graceUntil: graceUntil.toISOString(),
+    status: 'pending',
+    lastReportId: null,
+  };
+  return store.billingCycle;
+}
+
+export function submitPaymentReport(state, { storeId, storeName, bank, last4 }, now = new Date()) {
+  if (!/^\d{4}$/.test(String(last4 || '').trim())) {
+    throw new Error('Debes enviar exactamente las últimas 4 cifras numéricas');
+  }
+  const store = state.stores[storeId];
+  if (!store || !store.billingCycle) {
+    throw new Error('La tienda no tiene un ciclo diario activo');
+  }
+
+  const report = {
+    id: 'REP-' + crypto.randomBytes(4).toString('hex').toUpperCase(),
+    storeId,
+    storeName: String(storeName || '').trim(),
+    bank: String(bank || '').trim(),
+    last4: String(last4).trim(),
+    expectedAmount: store.billingCycle.expectedAmount,
+    status: 'submitted',
+    submittedAt: now.toISOString(),
+    confirmedBy: null,
+    confirmedAt: null,
+  };
+
+  state.reports.unshift(report);
+  store.billingCycle.status = 'submitted';
+  store.billingCycle.lastReportId = report.id;
+  return report;
+}
+
+export function confirmPaymentReport(state, reportId, payrollUser, now = new Date()) {
+  const report = state.reports.find((r) => r.id === reportId);
+  if (!report) throw new Error('Reporte no encontrado');
+
+  report.status = 'confirmed';
+  report.confirmedBy = payrollUser;
+  report.confirmedAt = now.toISOString();
+
+  const store = state.stores[report.storeId];
+  if (store && store.billingCycle) {
+    store.billingCycle.status = 'confirmed';
+  }
+  return report;
+}
+
+export function evaluateStoreAccess(store, scheduleOpen = true, now = new Date()) {
+  const ov = store?.adminOverride || { mode: 'none', until: null };
+  const overrideActive = ov.mode !== 'none' && (!ov.until || now < new Date(ov.until));
+
+  if (overrideActive && ov.mode === 'force_closed') {
+    return { open: false, reason: 'ADMIN_LOCK', until: ov.until };
+  }
+
+  const bill = store?.billingCycle;
+  if (bill && bill.required && bill.status !== 'confirmed') {
+    if (now.getTime() > new Date(bill.graceUntil).getTime()) {
+      return { open: false, reason: 'PAYMENT_OVERDUE', dueAt: bill.dueAt, graceUntil: bill.graceUntil };
+    }
+  }
+
+  if (overrideActive && ov.mode === 'force_open') {
+    return { open: true, reason: 'ADMIN_OPEN', until: ov.until };
+  }
+
+  return { open: Boolean(scheduleOpen), reason: 'SCHEDULE' };
+}

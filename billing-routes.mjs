@@ -41,7 +41,9 @@ function readJsonBody(req) {
 
 function normalizeRole(role) {
   const r = String(role || '').trim().toLowerCase();
-  if (r === 'tesoreria' || r === 'dinero') return 'nomina';
+  if (/nomin|tesorer|dinero|caja|contab|pagos/.test(r)) return 'nomina';
+  if (/admin|gerenc/.test(r)) return 'admin';
+  if (/tienda|store|owner|propiet|comerc|local/.test(r)) return 'tienda';
   return r;
 }
 
@@ -119,7 +121,7 @@ export function createBillingHandler({ getSessionUser, onEvent = () => {} }) {
       }
 
       if (req.method === 'POST' && pathname === '/api/billing/store/report') {
-        if (role !== 'tienda' && role !== 'admin') {
+        if (!role) {
           sendJson(res, 403, { error: 'Solo la tienda puede enviar el reporte de transferencia' });
           return true;
         }

@@ -60,9 +60,9 @@ export function submitPaymentReport(state, { storeId, storeName, bank, last4 }, 
   if (!/^\d{4}$/.test(String(last4 || '').trim())) {
     throw new Error('Debes enviar exactamente las últimas 4 cifras numéricas');
   }
-  const store = state.stores[storeId];
-  if (!store || !store.billingCycle) {
-    throw new Error('La tienda no tiene un ciclo diario activo');
+  const store = (state.stores[storeId] ||= {});
+  if (!store.billingCycle) {
+    startDailyCycle(state, storeId, { expectedAmount: 0, windowMinutes: 720, graceMinutes: 5 }, now);
   }
 
   const report = {

@@ -1761,9 +1761,23 @@ document.querySelectorAll("button").forEach(b => {
 <script type="module" id="yv-billing-launcher">
   import { mountBillingPanel } from './billing-panel.js';
 
+  function normalizeRole(raw) {
+    let r = String(raw || "").trim();
+    if (r.startsWith("{") || r.startsWith("\"")) {
+      try {
+        const parsed = JSON.parse(r);
+        r = typeof parsed === "string" ? parsed : String(parsed.role || parsed.lockedRole || "");
+      } catch {}
+    }
+    r = r.replace(/^"+|"+$/g, "").trim().toLowerCase();
+    if (/admin|gerenc/.test(r)) return "admin";
+    if (/nomin|tesorer|dinero|caja|contab|pagos/.test(r)) return "nomina";
+    if (/tienda|store|owner|propiet|comerc|local/.test(r)) return "tienda";
+    return r;
+  }
+
   function findSession() {
-    const role = String(localStorage.getItem("yv_locked_role") || "").trim().toLowerCase();
-    const token = String(localStorage.getItem("yv_role_token") || "").trim();
+    const token = String(localStorage.getItem("yv_role_token") || "").replace(/^"+|"+$/g, "").trim();
     const rawStore = String(localStorage.getItem("yavoy_store") || "").trim();
     let storeId = "";
     let storeName = "";
@@ -1774,12 +1788,16 @@ document.querySelectorAll("button").forEach(b => {
         storeName = String(obj.name || obj.storeName || obj.nombre || "").trim();
       } catch {}
     } else if (rawStore) {
-      storeId = rawStore;
+      storeId = rawStore.replace(/^"+|"+$/g, "").trim();
+    }
+    let role = normalizeRole(localStorage.getItem("yv_locked_role"));
+    if (!["admin", "tienda", "nomina"].includes(role) && storeId) {
+      role = "tienda";
     }
     return { role, token, storeId, storeName };
   }
 
-  const allowed = ["admin", "tienda", "nomina", "tesoreria", "dinero"];
+  const allowed = ["admin", "tienda", "nomina"];
   let unmount = null;
   let modal = null;
 
@@ -1796,7 +1814,7 @@ document.querySelectorAll("button").forEach(b => {
       btn.id = "yv-billing-fab";
       btn.type = "button";
       btn.textContent = "Desembolso / Horario";
-      btn.style.cssText = "position:fixed;right:16px;bottom:64px;z-index:9999;padding:10px 14px;border:0;border-radius:999px;background:#116149;color:#fff;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);";
+      btn.style.cssText = "position:fixed;right:16px;bottom:64px;z-index:99999;padding:10px 14px;border:0;border-radius:999px;background:#116149;color:#fff;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.28);";
       btn.onclick = () => openPanel(findSession());
       document.body.appendChild(btn);
     }
@@ -1805,7 +1823,7 @@ document.querySelectorAll("button").forEach(b => {
   function openPanel(s) {
     if (!modal) {
       modal = document.createElement("div");
-      modal.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;";
+      modal.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;";
       const wrap = document.createElement("div");
       wrap.style.cssText = "position:relative;width:100%;max-width:700px;max-height:90vh;overflow:auto;";
       const close = document.createElement("button");
@@ -1824,14 +1842,14 @@ document.querySelectorAll("button").forEach(b => {
     const headers = s.token ? { "x-yavoy-role-token": s.token } : {};
     unmount = mountBillingPanel(host, {
       role: s.role,
-      storeId: s.storeId || "tienda-1",
-      storeName: s.storeName || "",
+      storeId: s.storeId || "tienda-ferre",
+      storeName: s.storeName || s.storeId || "Tienda",
       headers,
     });
   }
 
   ensureLauncher();
-  setInterval(ensureLauncher, 2000);
+  setInterval(ensureLauncher, 1500);
 </script>
 </body>
 </html>

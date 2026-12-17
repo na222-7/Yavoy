@@ -1,0 +1,204 @@
+﻿<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Despacho POS Tienda - Yavoy</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; }
+    header { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; padding: 12px 16px; background: #111827; border-bottom: 1px solid #1f2937; }
+    header h1 { margin: 0; font-size: 16px; }
+    .pills, .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .row { margin-bottom: 8px; }
+    button, input, select { font-family: inherit; font-size: 13px; border-radius: 8px; }
+    button { border: 0; padding: 8px 12px; font-weight: 700; cursor: pointer; background: #116149; color: #fff; }
+    button.sec { background: #334155; }
+    button.warn { background: #b45309; }
+    input, select { padding: 8px 10px; border: 1px solid #334155; background: #0b1220; color: #f8fafc; }
+    main { max-width: 1200px; margin: 0 auto; padding: 14px; display: grid; gap: 14px; grid-template-columns: 1.3fr 1fr; }
+    @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+    .card { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+    .prod { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 10px; text-align: left; color: #f8fafc; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    td { padding: 6px; border-bottom: 1px solid #1f2937; }
+    .kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .kpi div { background: #0b1220; border: 1px solid #1f2937; border-radius: 10px; padding: 8px; font-size: 12px; }
+    .kpi strong { display: block; font-size: 15px; color: #84cc16; margin-top: 2px; }
+    #ticketPrint { display: none; }
+    @media print {
+      body * { visibility: hidden; }
+      #ticketPrint, #ticketPrint * { visibility: visible; }
+      #ticketPrint { display: block; position: fixed; left: 0; top: 0; width: 58mm; font-family: monospace; font-size: 11px; color: #000; background: #fff; padding: 4mm; white-space: pre-wrap; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="posTitle">Despacho POS Tienda</h1>
+    <div class="pills">
+      <input id="tgChatInput" placeholder="Chat ID Telegram aprobador" style="width:185px;" />
+      <button type="button" class="sec" id="btnSaveChat">Guardar ID</button>
+      <button type="button" class="sec" id="btnBt">Bluetooth</button>
+      <button type="button" class="sec" id="btnUsb">USB/Serial</button>
+      <button type="button" class="sec" id="btnSyncOnline">Sincronizar menú</button>
+      <span id="printerStatus" style="font-size:12px;color:#94a3b8;">Wi-Fi / Sistema</span>
+    </div>
+  </header>
+  <main>
+    <section class="card">
+      <div class="kpi">
+        <div>Ventas turno<strong id="kVentas">$0,00</strong></div>
+        <div>Compras caja<strong id="kCompras">$0,00</strong></div>
+        <div>Esperado en caja<strong id="kEsperado">$0,00</strong></div>
+      </div>
+      <div class="grid" id="prodGrid"></div>
+      <hr style="border-color:#1f2937;margin:14px 0;" />
+      <div class="row">
+        <input id="pName" placeholder="Producto" />
+        <input id="pPrice" type="number" step="0.01" placeholder="Precio" style="width:100px;" />
+        <input id="pCost" type="number" step="0.01" placeholder="Costo" style="width:90px;" />
+        <input id="pStock" type="number" step="0.01" placeholder="Stock" style="width:75px;" />
+        <button type="button" id="btnSaveProd">Guardar</button>
+      </div>
+      <div class="row">
+        <input id="cDesc" placeholder="Compra / proveedor" />
+        <select id="cProd"><option value="">Sin stock</option></select>
+        <input id="cQty" type="number" step="0.01" placeholder="Cant." style="width:70px;" />
+        <input id="cTotal" type="number" step="0.01" placeholder="Total $" style="width:95px;" />
+        <label style="font-size:12px;"><input id="cDrawer" type="checkbox" checked /> Caja</label>
+        <button type="button" class="warn" id="btnSavePurchase">Compra</button>
+      </div>
+    </section>
+    <section class="card">
+      <div class="row">
+        <input id="sTable" value="Mostrador" placeholder="Mesa / Cliente" style="flex:1;" />
+        <select id="sMethod">
+          <option value="efectivo">Efectivo</option>
+          <option value="nequi">Nequi</option>
+          <option value="daviplata">Daviplata</option>
+          <option value="bancolombia">Bancolombia</option>
+          <option value="tarjeta">Tarjeta</option>
+        </select>
+      </div>
+      <div id="proofWrap" style="display:none;margin:8px 0;padding:10px;border:1px dashed #38bdf8;border-radius:10px;background:#0b1220;">
+        <input id="proofInput" type="file" accept="image/*" capture="environment" style="width:100%;" />
+        <img id="proofPrev" alt="Comprobante" style="display:none;margin-top:6px;max-height:100px;border-radius:6px;" />
+      </div>
+      <table><tbody id="cartBody"></tbody></table>
+      <div class="row" style="justify-content:space-between;">
+        <strong>Total: <span id="cartTotal">$0,00</span></strong>
+        <input id="sReceived" type="number" step="0.01" placeholder="Recibido $" style="width:110px;" />
+      </div>
+      <div class="row">
+        <button type="button" id="btnCharge" style="flex:1;">Cobrar e imprimir</button>
+        <button type="button" class="sec" id="btnClearCart">Limpiar</button>
+      </div>
+      <div id="patientBanner" style="display:none;margin:8px 0;padding:10px;border-radius:10px;background:#fef3c7;color:#78350f;font-size:12.5px;font-weight:700;"></div>
+      <div id="pendingBox" style="display:grid;gap:8px;"></div>
+      <hr style="border-color:#1f2937;margin:14px 0;" />
+      <div class="row">
+        <input id="baseInput" type="number" step="0.01" placeholder="Base $" style="width:110px;" />
+        <button type="button" class="sec" id="btnSetBase">Fijar base</button>
+        <input id="countedInput" type="number" step="0.01" placeholder="Contado $" style="width:110px;" />
+        <input id="nextBaseInput" type="number" step="0.01" placeholder="Sig. base $" style="width:105px;" />
+        <button type="button" class="warn" id="btnCloseShift">Cerrar caja</button>
+      </div>
+      <div id="posMsg" style="font-size:12.5px;color:#86efac;min-height:18px;"></div>
+    </section>
+  </main>
+  <pre id="ticketPrint"></pre>
+  <script>
+    const sid = (new URLSearchParams(location.search).get('storeId') || 'tienda-ferre').trim();
+    const $ = (id) => document.getElementById(id);
+    const fmt = (c) => '$' + (Number(c || 0) / 100).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    $('posTitle').textContent = 'Despacho POS · ' + sid;
+    let state = { products: [], pendingTransfers: [], summary: {} }, cart = [], proof = '', btChar = null, port = null;
+    const toggleProof = () => {
+      const tr = ['nequi', 'daviplata', 'bancolombia'].includes($('sMethod').value);
+      $('proofWrap').style.display = tr ? 'block' : 'none';
+      $('btnCharge').textContent = tr ? 'Enviar comprobante y retener mesa' : 'Cobrar e imprimir';
+    };
+    $('sMethod').onchange = toggleProof; toggleProof();
+    $('proofInput').onchange = (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const sc = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+          c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          proof = c.toDataURL('image/jpeg', 0.78); $('proofPrev').src = proof; $('proofPrev').style.display = 'block';
+        };
+        img.src = String(r.result || '');
+      };
+      r.readAsDataURL(f);
+    };
+    async function printTicket(text) {
+      $('ticketPrint').textContent = text;
+      const bytes = new TextEncoder().encode(text + '\n\n\n\x1dV\x00');
+      if (btChar) { for (let i = 0; i < bytes.length; i += 100) await btChar.writeValue(bytes.slice(i, i + 100)); return; }
+      if (port?.writable) { const w = port.writable.getWriter(); await w.write(bytes); w.releaseLock(); return; }
+      window.print();
+    }
+    $('btnBt').onclick = async () => {
+      try {
+        const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455'] });
+        const srv = await dev.gatt.connect();
+        for (const s of await srv.getPrimaryServices()) {
+          const c = (await s.getCharacteristics()).find((x) => x.properties.write || x.properties.writeWithoutResponse);
+          if (c) { btChar = c; break; }
+        }
+        $('printerStatus').textContent = 'BT: ' + (dev.name || 'OK');
+      } catch (e) { $('posMsg').textContent = e.message; }
+    };
+    $('btnUsb').onclick = async () => {
+      try { port = await navigator.serial.requestPort(); await port.open({ baudRate: 9600 }); $('printerStatus').textContent = 'USB OK'; }
+      catch (e) { $('posMsg').textContent = e.message; }
+    };
+    const post = (p, body) => fetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ storeId: sid, ...body }) }).then((r) => r.json());
+    function renderCart() {
+      let t = 0;
+      $('cartBody').innerHTML = cart.map((i) => { const s = i.unitCents * i.qty; t += s; return '<tr><td>' + i.qty + 'x ' + esc(i.name) + '</td><td style="text-align:right;">' + fmt(s) + '</td></tr>'; }).join('');
+      $('cartTotal').textContent = fmt(t);
+    }
+    async function load() {
+      const d = await (await fetch('/api/pos/state?storeId=' + encodeURIComponent(sid), { cache: 'no-store' })).json();
+      if (!d.ok) return;
+      state = { products: d.bucket.products || [], pendingTransfers: d.bucket.pendingTransfers || [], summary: d.summary };
+      if (!$('tgChatInput').value && d.bucket.approvalChatId) $('tgChatInput').value = d.bucket.approvalChatId;
+      $('kVentas').textContent = fmt(d.summary.totalSalesCents);
+      $('kCompras').textContent = fmt(d.summary.cashPurchasesCents);
+      $('kEsperado').textContent = fmt(d.summary.expectedDrawerCents);
+      $('cProd').innerHTML = '<option value="">Sin stock</option>' + state.products.map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>').join('');
+      $('prodGrid').innerHTML = state.products.map((p) => '<button type="button" class="prod" data-a="' + esc(p.id) + '"><strong>' + esc(p.name) + '</strong><br/>' + fmt(p.priceCents) + '<br/><small>Stock: ' + p.stock + '</small></button>').join('');
+      $('prodGrid').querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => { const p = state.products.find((x) => x.id === b.dataset.a); const f = cart.find((x) => x.id === p.id); f ? f.qty++ : cart.push({ id: p.id, name: p.name, unitCents: p.priceCents, qty: 1 }); renderCart(); }; });
+      const list = state.pendingTransfers;
+      $('patientBanner').style.display = list.length ? 'block' : 'none';
+      $('patientBanner').textContent = list.length ? 'Gracias por tu paciencia: verificando ' + list.length + ' transferencia(s). En menos de lo esperado te confirmamos el pedido.' : '';
+      $('pendingBox').innerHTML = list.map((s) => '<div style="padding:8px;border:1px solid #f59e0b;border-radius:8px;font-size:12px;"><strong>' + esc(s.table) + '</strong> · ' + fmt(s.totalCents) + '<br/><img src="' + s.proofImage + '" style="max-height:85px;margin:6px 0;border-radius:6px;display:block;" /><button type="button" data-ok="' + esc(s.id) + '">Confirmar dinero y liberar</button></div>').join('');
+      $('pendingBox').querySelectorAll('[data-ok]').forEach((b) => { b.onclick = async () => { const r = await post('/api/pos/sale/confirm', { saleId: b.dataset.ok }); if (r.ok && r.sale) printTicket('YAVOY ' + r.sale.id + '\nMesa: ' + r.sale.table + '\nTOTAL: ' + fmt(r.sale.totalCents)).catch(() => {}); load(); }; });
+      renderCart();
+    }
+    $('btnSaveChat').onclick = async () => { await post('/api/pos/config', { approvalChatId: $('tgChatInput').value }); $('posMsg').textContent = 'Chat ID aprobador guardado.'; };
+    $('btnSaveProd').onclick = async () => { await post('/api/pos/product', { name: $('pName').value, price: $('pPrice').value, cost: $('pCost').value, stock: $('pStock').value }); $('pName').value = ''; load(); };
+    $('btnSavePurchase').onclick = async () => { const d = await post('/api/pos/purchase', { description: $('cDesc').value, productId: $('cProd').value, qty: $('cQty').value, total: $('cTotal').value, fromDrawer: $('cDrawer').checked }); $('posMsg').textContent = d.ok ? 'Compra ' + d.purchase.id : d.error; load(); };
+    $('btnCharge').onclick = async () => {
+      const d = await post('/api/pos/sale', { table: $('sTable').value, method: $('sMethod').value, received: $('sReceived').value || undefined, proofImage: proof || undefined, items: cart });
+      if (!d.ok) { $('posMsg').textContent = d.error; return; }
+      cart = []; proof = ''; $('proofInput').value = ''; $('proofPrev').style.display = 'none';
+      $('posMsg').textContent = d.pending ? d.patientMessage : ('Venta ' + d.sale.id + ' · Vuelto: ' + fmt(d.sale.changeCents));
+      await load();
+      if (!d.pending) printTicket('YAVOY ' + d.sale.id + '\nMesa: ' + d.sale.table + '\nTOTAL: ' + fmt(d.sale.totalCents) + '\nVuelto: ' + fmt(d.sale.changeCents)).catch(() => {});
+    };
+    $('btnClearCart').onclick = () => { cart = []; renderCart(); };
+    $('btnSetBase').onclick = async () => { await post('/api/pos/base', { base: $('baseInput').value }); $('posMsg').textContent = 'Base actualizada.'; load(); };
+    $('btnCloseShift').onclick = async () => { const d = await post('/api/pos/close', { countedCash: $('countedInput').value, nextBase: $('nextBaseInput').value || 0 }); $('posMsg').textContent = d.ok ? ('Cierre ' + d.closure.id + ' · Dif: ' + fmt(d.closure.diffCents)) : d.error; load(); };
+    $('btnSyncOnline').onclick = async () => { const r = await fetch('/api/menu', { cache: 'no-store' }).catch(() => null); const d = r ? await r.json().catch(() => ({})) : {}; for (const it of (Array.isArray(d) ? d : (d.items || d.menu || []))) await post('/api/pos/product', { id: it.id, name: it.name || it.nombre, price: it.price ?? it.precio ?? 0, stock: it.stock ?? 20 }); $('posMsg').textContent = 'Menu sincronizado.'; load(); };
+    load(); setInterval(load, 4000);
+  </script>
+</body>
+</html>

@@ -1,149 +1,80 @@
-import fs from 'node:fs';
+﻿import fs from 'node:fs';
 import path from 'node:path';
-const DOMI_LEGAL_FILE = path.join(process.cwd(), 'domi-legal-records.json');
-function handleDomiLegal(req, res) {
+import { createBillingHandler } from './billing-routes.mjs';
+import { loadBillingState, saveBillingState, startDailyCycle, evaluateStoreAccess } from './billing-control.mjs';
+import { createUpdatesSliderHandler } from './updates-slider.mjs';
+import { createStorePosHandler } from './store-pos.mjs';
+
+const DOMI_FILE = path.join(process.cwd(), 'domi-legal-records.json');
+
+function sendJson(res, status, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body, 'utf8') });
+  res.end(body);
+}
+
+function handleExtraRoutes(req, res) {
   const url = new URL(req.url || '/', 'http://localhost');
-  if (url.pathname === '/api/domi/send-email-code' && req.method === 'POST') {
-    let raw = '';
-    req.on('data', (c) => { raw += c; });
-    req.on('end', async () => {
-      try {
-        const body = JSON.parse(raw || "{}");
-        const email = String(body.email || "").trim().toLowerCase();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-          return res.end(JSON.stringify({ ok: false, error: "Ingresa un correo electronico valido." }));
-        }
-        const code = String(Math.floor(100000 + Math.random() * 900000));
-        if (process.env.RESEND_API_KEY) {
-          await fetch('https://resend.com', {
-            method: 'POST',
-            headers: {
-              Authorization: 'Bearer ' + process.env.RESEND_API_KEY,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              from: process.env.MAIL_FROM || 'Yavoy <onboarding@resend.dev>',
-              to: [email],
-              subject: 'Codigo de verificacion domiciliario - Yavoy',
-              text: 'Tu codigo de verificacion de 6 digitos para registrarte en Yavoy es: ' + code,
-            }),
-          }).catch(() => {});
-        }
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok: true, message: "Codigo enviado a tu correo electronico." }));
-      } catch {
-        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok: false, error: "No se pudo enviar el codigo." }));
-      }
-    });
-    return true;
-  }
-    if (url.pathname === '/api/store/bot-link' && req.method === 'GET') {
+  if (url.pathname === '/api/store/bot-link' && req.method === 'GET') {
     const raw = String(url.searchParams.get('storeId') || 'tienda-ferre').trim().toLowerCase();
     const slug = raw.replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'tienda-ferre';
-    const botUser = String(process.env.TELEGRAM_BOT_USERNAME || process.env.BOT_USERNAME || 'YavoyDomiBot').replace(/^@/, '').trim();
-    const link = 'https://t.me' + botUser + '?start=tienda_' + slug;
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ ok: true, storeId: slug, botUsername: botUser, link }));
+    const bot = String(process.env.TELEGRAM_BOT_USERNAME || process.env.BOT_USERNAME || 'YavoyDomiBot').replace(/^@/, '').trim();
+    sendJson(res, 200, { ok: true, storeId: slug, link: 'https://t.me/' + bot + '?start=tienda_' + slug });
     return true;
   }
-  if (url.pathname !== '/api/domi/legal-profile') return false;
-  if (req.method === 'GET') {
-    const list = fs.existsSync(DOMI_LEGAL_FILE) ? JSON.parse(fs.readFileSync(DOMI_LEGAL_FILE, "utf8")) : [];
-    const cedulaQ = String(url.searchParams.get("cedula") || "").replace(/\D/g, "");
-    if (cedulaQ) {
-      const found = list.find((x) => x.cedula === cedulaQ) || null;
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify({ ok: true, record: found }));
-      return true;
-    }
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ ok: true, records: list }));
+  if (url.pathname === '/api/domi/legal-profile' && req.method === 'GET') {
+    const list = fs.existsSync(DOMI_FILE) ? JSON.parse(fs.readFileSync(DOMI_FILE, 'utf8')) : [];
+    const cc = String(url.searchParams.get('cedula') || '').replace(/\D/g, '');
+    sendJson(res, 200, cc ? { ok: true, record: list.find((x) => x.cedula === cc) || null } : { ok: true, records: list });
     return true;
   }
-  if (req.method === 'POST') {
+  if (url.pathname === '/api/domi/legal-profile' && req.method === 'POST') {
     let raw = '';
     req.on('data', (c) => { raw += c; if (raw.length > 6 * 1024 * 1024) raw = raw.slice(0, 6 * 1024 * 1024); });
     req.on('end', () => {
       try {
-        const body = JSON.parse(raw || "{}");
-        const cedula = String(body.cedula || "").replace(/\D/g, "");
-        if (cedula.length < 5) {
-          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-          return res.end(JSON.stringify({ ok: false, error: "Cedula invalida" }));
-        }
-        const keepImg = (v) => (/^data:image\/(png|jpeg|webp);base64,/i.test(String(v || "")) ? String(v) : "");
-        const list = fs.existsSync(DOMI_LEGAL_FILE) ? JSON.parse(fs.readFileSync(DOMI_LEGAL_FILE, "utf8")) : [];
-        const record = {
-          cedula,
-          nombre: String(body.nombre || "").trim(),
-          email: String(body.email || "").trim().toLowerCase(),
-          celular: String(body.celular || "").replace(/\D/g, ""),
-          vehiculo: String(body.vehiculo || "").trim(),
-          placa: String(body.placa || "").trim().toUpperCase(),
-          photo: keepImg(body.photo),
-          tarjetaPropiedadImg: keepImg(body.tarjetaPropiedadImg),
-          cedulaFrenteImg: keepImg(body.cedulaFrenteImg),
-          cedulaReversoImg: keepImg(body.cedulaReversoImg),
-          selfieCedulaImg: keepImg(body.selfieCedulaImg),
-          aceptoLey1581: body.aceptoLey1581 === true,
-          aceptoAutonomiaBuenaFe: body.aceptoAutonomiaBuenaFe === true,
-          acceptedAt: new Date().toISOString(),
-        };
+        const b = JSON.parse(raw || '{}');
+        const cedula = String(b.cedula || '').replace(/\D/g, '');
+        if (cedula.length < 5) return sendJson(res, 400, { ok: false, error: 'Cedula invalida' });
+        const list = fs.existsSync(DOMI_FILE) ? JSON.parse(fs.readFileSync(DOMI_FILE, 'utf8')) : [];
         const idx = list.findIndex((x) => x.cedula === cedula);
-        if (idx >= 0) list[idx] = record; else list.unshift(record);
-        fs.writeFileSync(DOMI_LEGAL_FILE, JSON.stringify(list, null, 2), "utf8");
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok: true, record }));
-      } catch {
-        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok: false, error: "Datos invalidos" }));
-      }
+        const rec = { ...b, cedula, acceptedAt: new Date().toISOString() };
+        if (idx >= 0) list[idx] = rec; else list.unshift(rec);
+        fs.writeFileSync(DOMI_FILE, JSON.stringify(list, null, 2), 'utf8');
+        sendJson(res, 200, { ok: true, record: rec });
+      } catch { sendJson(res, 400, { ok: false, error: 'Datos invalidos' }); }
     });
     return true;
   }
   return false;
 }
-import { createUpdatesSliderHandler } from './updates-slider.mjs';
-﻿import { createBillingHandler } from './billing-routes.mjs';
-import { loadBillingState, saveBillingState, startDailyCycle, evaluateStoreAccess } from './billing-control.mjs';
-
 export function createBillingMiddleware({ readVerifiedRole, onEvent = () => {} }) {
   const handleBilling = createBillingHandler({
     getSessionUser: (req) => {
-      const verified = readVerifiedRole(req);
-      const panelHeader = String(req.headers['x-yavoy-panel'] || '').trim().toLowerCase();
-      const referer = String(req.headers['referer'] || '').toLowerCase();
-      const fromAdminPanel = panelHeader === 'admin' || referer.includes('/administrador');
-      if (verified && verified.role) {
-        const subject = String(verified.subject || verified.email || verified.user || '').trim();
-        const rawRole = String(verified.role || '').trim().toLowerCase();
-        const role = fromAdminPanel ? 'admin' : rawRole;
-        return {
-          role,
-          username: subject || (fromAdminPanel ? 'gerencia' : role),
-          storeId: verified.storeId || (role === 'tienda' ? subject : ''),
-          storeName: verified.storeName || '',
-        };
+      const v = readVerifiedRole(req);
+      const panel = String(req.headers['x-yavoy-panel'] || '').trim().toLowerCase();
+      const ref = String(req.headers['referer'] || '').toLowerCase();
+      const isAdminPanel = panel === 'admin' || ref.includes('/administrador');
+      if (v && v.role) {
+        const subject = String(v.subject || v.email || v.user || '').trim();
+        const role = isAdminPanel ? 'admin' : String(v.role).trim().toLowerCase();
+        return { role, username: subject || role, storeId: v.storeId || (role === 'tienda' ? subject : ''), storeName: v.storeName || '' };
       }
-      if (fromAdminPanel) {
-        return { role: 'admin', username: 'gerencia', storeId: '', storeName: '' };
-      }
-      const claimedRole = String(req.headers['x-yavoy-role'] || '').trim().toLowerCase();
-      if (['tienda', 'admin', 'nomina', 'tesoreria', 'dinero'].includes(claimedRole)) {
-        return { role: claimedRole, username: claimedRole, storeId: claimedRole === 'tienda' ? 'tienda-ferre' : '', storeName: '' };
+      if (isAdminPanel) return { role: 'admin', username: 'gerencia', storeId: '', storeName: '' };
+      const claimed = String(req.headers['x-yavoy-role'] || '').trim().toLowerCase();
+      if (['tienda', 'admin', 'nomina', 'tesoreria', 'dinero'].includes(claimed)) {
+        return { role: claimed, username: claimed, storeId: claimed === 'tienda' ? 'tienda-ferre' : '', storeName: '' };
       }
       return null;
     },
     onEvent,
   });
-
   const handleUpdates = createUpdatesSliderHandler({ onEvent });
+  const handlePos = createStorePosHandler();
   return async function billingMiddleware(req, res, next) {
     try {
-      if (handleDomiLegal(req, res)) return;
-      const handled = (await handleBilling(req, res)) || (await handleUpdates(req, res));
+      if (handleExtraRoutes(req, res)) return;
+      const handled = (await handleBilling(req, res)) || (await handleUpdates(req, res)) || (await handlePos(req, res));
       if (!handled && typeof next === 'function') next();
     } catch (err) {
       if (typeof next === 'function') next(err);
@@ -155,81 +86,35 @@ export function createStoreGateMiddleware({ defaultExpectedAmount = 0 } = {}) {
   return function storeGateMiddleware(req, res, next) {
     if (req.method !== 'POST') return next();
     const p = req.path || '';
-
-    if (
-      p.startsWith('/billing/') ||
-      p.startsWith('/admin/') ||
-      /\/(close|store-login|register)$/.test(p)
-    ) {
-      return next();
-    }
-
+    if (p.startsWith('/billing/') || p.startsWith('/admin/') || p.startsWith('/pos/') || p.startsWith('/updates/') || /\/(close|store-login|register)$/.test(p)) return next();
     const openMatch = p.match(/^\/stores\/([^/]+)\/open$/);
     if (openMatch) {
       const storeId = decodeURIComponent(openMatch[1]);
       const state = loadBillingState();
-      const current = state.stores[storeId];
-      const gate = evaluateStoreAccess(current, true);
+      const cur = state.stores[storeId];
+      const gate = evaluateStoreAccess(cur, true);
       if (!gate.open && (gate.reason === 'PAYMENT_OVERDUE' || gate.reason === 'ADMIN_LOCK')) {
-        return res.status(403).json({
-          ok: false,
-          error: gate.reason === 'PAYMENT_OVERDUE'
-            ? 'Tienda bloqueada: vencieron las 12h + 5min sin confirmacion bancaria de nomina.'
-            : 'Tienda cerrada manualmente por administracion.',
-          reason: gate.reason,
-        });
+        return res.status(403).json({ ok: false, error: 'Tienda bloqueada por desembolso vencido o cierre manual.', reason: gate.reason });
       }
-      if (!current?.billingCycle || current.billingCycle.status === 'confirmed') {
-        const amount = Number(req.body?.expectedAmount ?? defaultExpectedAmount) || 0;
-        startDailyCycle(state, storeId, { expectedAmount: amount, windowMinutes: 720, graceMinutes: 5 });
+      if (!cur?.billingCycle || cur.billingCycle.status === 'confirmed') {
+        startDailyCycle(state, storeId, { expectedAmount: Number(req.body?.expectedAmount ?? defaultExpectedAmount) || 0, windowMinutes: 720, graceMinutes: 5 });
         saveBillingState(state);
       }
-      return next();
-    }
-
-    const storeMatch = p.match(/^\/stores\/([^/]+)\/assign-delivery$/);
-    const candidateStoreId = storeMatch
-      ? decodeURIComponent(storeMatch[1])
-      : String(req.body?.storeId || '').trim();
-
-    if (!candidateStoreId) return next();
-
-    const state = loadBillingState();
-    const store = state.stores[candidateStoreId];
-    if (!store) return next();
-
-    const access = evaluateStoreAccess(store, true);
-    if (!access.open) {
-      return res.status(403).json({
-        ok: false,
-        error: access.reason === 'PAYMENT_OVERDUE'
-          ? 'Tienda cerrada automaticamente por desembolso vencido (12h + 5min sin OK de nomina).'
-          : 'Tienda cerrada manualmente por administracion.',
-        reason: access.reason,
-      });
     }
     return next();
   };
 }
 
 export function startBillingWatcher({ intervalMs = 30000, onStatusChange = () => {} } = {}) {
-  const lastOpenState = new Map();
-
-  const tick = () => {
+  const last = new Map();
+  const id = setInterval(() => {
     const state = loadBillingState();
-    const now = new Date();
     for (const [storeId, store] of Object.entries(state.stores || {})) {
-      const access = evaluateStoreAccess(store, true, now);
-      const prev = lastOpenState.get(storeId);
-      if (prev !== undefined && prev !== access.open) {
-        onStatusChange({ storeId, access });
-      }
-      lastOpenState.set(storeId, access.open);
+      const access = evaluateStoreAccess(store, true, new Date());
+      if (last.has(storeId) && last.get(storeId) !== access.open) onStatusChange({ storeId, access });
+      last.set(storeId, access.open);
     }
-  };
-
-  tick();
-  const id = setInterval(tick, intervalMs);
+  }, intervalMs);
   if (typeof id.unref === 'function') id.unref();
   return () => clearInterval(id);
 }

@@ -1762,31 +1762,19 @@ document.querySelectorAll("button").forEach(b => {
   import { mountBillingPanel } from './billing-panel.js';
 
   function findSession() {
-    if (window.__YAVOY_SESSION__ && window.__YAVOY_SESSION__.role) {
-      return window.__YAVOY_SESSION__;
-    }
-    const stores = [localStorage, sessionStorage];
-    let role = "";
-    let token = "";
+    const role = String(localStorage.getItem("yv_locked_role") || "").trim().toLowerCase();
+    const token = String(localStorage.getItem("yv_role_token") || "").trim();
+    const rawStore = String(localStorage.getItem("yavoy_store") || "").trim();
     let storeId = "";
     let storeName = "";
-    for (const st of stores) {
-      for (let i = 0; i < st.length; i++) {
-        const k = st.key(i) || "";
-        const v = String(st.getItem(k) || "").trim();
-        if (!v) continue;
-        if (/roleToken|role_token|yavoy.*token/i.test(k) && v.includes(".")) token = v;
-        if (/^(role|lockedRole|yavoy.*role)$/i.test(k)) role = v.toLowerCase();
-        if (v.startsWith("{")) {
-          try {
-            const obj = JSON.parse(v);
-            if (obj.roleToken && !token) token = obj.roleToken;
-            if ((obj.lockedRole || obj.role) && !role) role = String(obj.lockedRole || obj.role).toLowerCase();
-            if (obj.storeId && !storeId) storeId = String(obj.storeId);
-            if (obj.storeName && !storeName) storeName = String(obj.storeName);
-          } catch {}
-        }
-      }
+    if (rawStore.startsWith("{")) {
+      try {
+        const obj = JSON.parse(rawStore);
+        storeId = String(obj.id || obj.storeId || obj.slug || "").trim();
+        storeName = String(obj.name || obj.storeName || obj.nombre || "").trim();
+      } catch {}
+    } else if (rawStore) {
+      storeId = rawStore;
     }
     return { role, token, storeId, storeName };
   }
@@ -1797,7 +1785,7 @@ document.querySelectorAll("button").forEach(b => {
 
   function ensureLauncher() {
     const s = findSession();
-    const ok = allowed.includes(String(s.role || "").toLowerCase());
+    const ok = allowed.includes(s.role);
     let btn = document.getElementById("yv-billing-fab");
     if (!ok) {
       if (btn) btn.remove();
@@ -1808,7 +1796,7 @@ document.querySelectorAll("button").forEach(b => {
       btn.id = "yv-billing-fab";
       btn.type = "button";
       btn.textContent = "Desembolso / Horario";
-      btn.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:9999;padding:10px 14px;border:0;border-radius:999px;background:#116149;color:#fff;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);";
+      btn.style.cssText = "position:fixed;right:16px;bottom:64px;z-index:9999;padding:10px 14px;border:0;border-radius:999px;background:#116149;color:#fff;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);";
       btn.onclick = () => openPanel(findSession());
       document.body.appendChild(btn);
     }

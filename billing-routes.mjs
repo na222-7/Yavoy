@@ -3,20 +3,13 @@
   saveBillingState,
   setAdminOverride,
   startDailyCycle,
-  evaluateStoreAccess,
   submitPaymentReport,
   confirmPaymentReport,
+  evaluateStoreAccess,
   getPaymentAccounts,
   setPaymentAccounts,
 } from './billing-control.mjs';
-
-function normalizeRole(role) {
-  const r = String(role || '').trim().toLowerCase();
-  if (/nomin|tesorer|dinero|caja|contab|pagos/.test(r)) return 'nomina';
-  if (/admin|gerenc/.test(r)) return 'admin';
-  if (/tienda|store|owner|propiet|comerc|local/.test(r)) return 'tienda';
-  return r;
-}
+import { generatePaymentReportPdf } from './billing-pdf.mjs';
 
 function sendJson(res, status, payload) {
   const body = JSON.stringify(payload);
@@ -30,48 +23,102 @@ function sendJson(res, status, payload) {
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
     let raw = '';
-    req.on('data', (c) => { raw += c; });
+    req.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.length > 256 * 1024) {
+        reject(new Error('Cuerpo demasiado grande'));
+      }
+    });
     req.on('end', () => {
       if (!raw.trim()) return resolve({});
-      try { resolve(JSON.parse(raw)); } catch { reject(new Error('JSON invalido')); }
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(new Error('JSON inválido'));
+      }
     });
     req.on('error', reject);
   });
 }
-function buildReceiptHtml(report) {
-  const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const peso = String.fromCharCode(36);
-  return [
-    '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Comprobante ' + esc(report.id) + '</title></head>',
-    '<body style="font-family:system-ui,sans-serif;max-width:520px;margin:24px auto;padding:20px;border:1px solid #cbd5e1;border-radius:12px;">',
-    '<h2>Comprobante de verificacion bancaria</h2>',
-    '<p><strong>Codigo:</strong> ' + esc(report.id) + '</p>',
-    '<p><strong>Tienda:</strong> ' + esc(report.storeName) + ' (' + esc(report.storeId) + ')</p>',
-    '<p><strong>Banco:</strong> ' + esc(report.bank) + '</p>',
-    '<p><strong>Ultimas 4 cifras:</strong> ' + esc(report.last4) + '</p>',
-    '<p><strong>Monto esperado:</strong> ' + peso + (Number(report.expectedAmount) || 0).toLocaleString('es-CO') + ' COP</p>',
-    '<p><strong>Estado:</strong> ' + (report.status === 'confirmed' ? 'Confirmado' : 'Por confirmar') + '</p>',
-    '<button onclick="window.print()">Imprimir / Guardar PDF</button>',
-    '</body></html>',
-  ].join('');
+
+function normalizeRole(role) {
+  const r = String(role || '').trim().toLowerCase();
+  if (/nomin|tesorer|dinero|caja|contab|pagos/.test(r)) return 'nomina';
+  if (/admin|gerenc/.test(r)) return 'admin';
+  if (/tienda|store|owner|propiet|comerc|local/.test(r)) return 'tienda';
+  return r;
 }
 
 export function createBillingHandler({ getSessionUser, onEvent = () => {} }) {
-  return async function handleBilling(req, res) {
+  return async function handleBillingRequest(req, res) {
     const url = new URL(req.url || '/', 'http://localhost');
-    const p = url.pathname;
-    if (!p.startsWith('/api/billing/')) return false;
-    const user = getSessionUser(req);
-    const role = normalizeRole(user?.role);
-    if (!role) { sendJson(res, 401, { error: 'No autenticado' }); return true; }
+    const pathname = url.pathname;
+    if (!pathname.startsWith('/api/billing/')) return false;
+
+    const user = await getSessionUser(req);
+    if (!user) {
+      sendJson(res, 401, { error: 'No autenticado' });
+      return true;
+    }
+
+    const role = normalizeRole(user.role);
+    const state = loadBillingState();
+
     try {
-      const state = loadBillingState();
-      if (req.method === 'GET' && p === '/api/billing/accounts') {
+      if (req.method === 'POST' && pathname === '/api/billing/admin/override') {
+        if (role !== 'admin') {
+          sendJson(res, 403, { error: 'Solo admin puede cambiar apertura o cierre programado' });
+          return true;
+        }
+        const body = await readJsonBody(req);
+        const storeId = String(body.storeId || '').trim();
+        if (!storeId) {
+          sendJson(res, 400, { error: 'Falta storeId' });
+          return true;
+        }
+        const store = setAdminOverride(state, storeId, {
+          mode: body.mode || 'none',
+          amount: body.amount ?? 0,
+          unit: body.unit || 'permanente',
+        });
+        saveBillingState(state);
+        onEvent('billing:store-updated', { storeId, access: evaluateStoreAccess(store, true) });
+        sendJson(res, 200, { ok: true, storeId, adminOverride: store.adminOverride });
+        return true;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/billing/admin/cycle') {
+        if (role !== 'admin') {
+          sendJson(res, 403, { error: 'Solo admin puede iniciar el ciclo diario' });
+          return true;
+        }
+        const body = await readJsonBody(req);
+        const storeId = String(body.storeId || '').trim();
+        if (!storeId) {
+          sendJson(res, 400, { error: 'Falta storeId' });
+          return true;
+        }
+        const cycle = startDailyCycle(state, storeId, {
+          expectedAmount: body.expectedAmount ?? 0,
+          windowMinutes: body.windowMinutes ?? 720,
+          graceMinutes: body.graceMinutes ?? 5,
+        });
+        saveBillingState(state);
+        onEvent('billing:cycle-started', { storeId, cycle });
+        sendJson(res, 200, { ok: true, storeId, cycle });
+        return true;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/billing/accounts') {
         sendJson(res, 200, { ok: true, accounts: getPaymentAccounts(state) });
         return true;
       }
-      if (req.method === 'POST' && p === '/api/billing/admin/accounts') {
-        if (role !== 'admin' && role !== 'nomina') { sendJson(res, 403, { error: 'No autorizado' }); return true; }
+
+      if (req.method === 'POST' && pathname === '/api/billing/admin/accounts') {
+        if (role !== 'admin' && role !== 'nomina') {
+          sendJson(res, 403, { error: 'Solo admin puede editar las cuentas receptoras' });
+          return true;
+        }
         const body = await readJsonBody(req);
         const accounts = setPaymentAccounts(state, body.accounts);
         saveBillingState(state);
@@ -79,64 +126,105 @@ export function createBillingHandler({ getSessionUser, onEvent = () => {} }) {
         sendJson(res, 200, { ok: true, accounts });
         return true;
       }
-      if (req.method === 'POST' && p === '/api/billing/admin/override') {
-        if (role !== 'admin') { sendJson(res, 403, { error: 'Solo admin' }); return true; }
-        const body = await readJsonBody(req);
-        const adminOverride = setAdminOverride(state, body.storeId, body);
-        saveBillingState(state);
-        sendJson(res, 200, { ok: true, adminOverride });
-        return true;
-      }
-      if (req.method === 'POST' && p === '/api/billing/admin/cycle') {
-        if (role !== 'admin') { sendJson(res, 403, { error: 'Solo admin' }); return true; }
-        const body = await readJsonBody(req);
-        const cycle = startDailyCycle(state, body.storeId, body);
-        saveBillingState(state);
-        sendJson(res, 200, { ok: true, cycle });
-        return true;
-      }
-      if (req.method === 'GET' && p === '/api/billing/store/status') {
+
+      if (req.method === 'GET' && pathname === '/api/billing/store/status') {
         const storeId = String(url.searchParams.get('storeId') || user.storeId || 'tienda-ferre').trim();
         const store = state.stores[storeId] || {};
-        sendJson(res, 200, { ok: true, storeId, access: evaluateStoreAccess(store, true), billingCycle: store.billingCycle || null, adminOverride: store.adminOverride || null, paymentAccounts: getPaymentAccounts(state) });
+        sendJson(res, 200, {
+          ok: true,
+          storeId,
+          access: evaluateStoreAccess(store, true),
+          billingCycle: store.billingCycle || null,
+          adminOverride: store.adminOverride || null,
+          paymentAccounts: getPaymentAccounts(state),
+        });
         return true;
       }
-      if (req.method === 'POST' && p === '/api/billing/store/report') {
+
+      if (req.method === 'POST' && pathname === '/api/billing/store/report') {
+        if (!role) {
+          sendJson(res, 403, { error: 'Solo la tienda puede enviar el reporte de transferencia' });
+          return true;
+        }
         const body = await readJsonBody(req);
         const storeId = String(body.storeId || user.storeId || 'tienda-ferre').trim();
-        const report = submitPaymentReport(state, { storeId, storeName: body.storeName || user.storeName || storeId, bank: body.bank, last4: body.last4 });
+        const report = submitPaymentReport(state, {
+          storeId,
+          storeName: body.storeName || user.storeName || storeId,
+          bank: body.bank,
+          last4: body.last4,
+        });
         saveBillingState(state);
-        onEvent('billing:report-submitted', report);
+        onEvent('billing:report-submitted', {
+          reportId: report.id,
+          storeId: report.storeId,
+          storeName: report.storeName,
+          bank: report.bank,
+          last4: report.last4,
+          pdfUrl: `/api/billing/reports/${report.id}/pdf`,
+        });
         sendJson(res, 201, { ok: true, report });
         return true;
       }
-      if (req.method === 'GET' && p === '/api/billing/reports') {
-        if (role !== 'nomina' && role !== 'admin') { sendJson(res, 403, { error: 'Solo nomina o admin' }); return true; }
-        sendJson(res, 200, { ok: true, reports: state.reports });
+
+      if (req.method === 'GET' && pathname === '/api/billing/reports') {
+        if (role !== 'nomina' && role !== 'admin') {
+          sendJson(res, 403, { error: 'Solo nómina o admin puede ver los reportes' });
+          return true;
+        }
+        const filterStatus = url.searchParams.get('status');
+        const list = filterStatus
+          ? state.reports.filter((r) => r.status === filterStatus)
+          : state.reports;
+        sendJson(res, 200, { ok: true, reports: list });
         return true;
       }
-      const pdfMatch = p.match(/^\/api\/billing\/reports\/(REP-[A-F0-9]+)\/pdf$/);
+
+      const pdfMatch = pathname.match(/^\/api\/billing\/reports\/(REP-[A-F0-9]+)\/pdf$/);
       if (req.method === 'GET' && pdfMatch) {
-        if (role !== 'nomina' && role !== 'admin') { sendJson(res, 403, { error: 'No autorizado' }); return true; }
+        if (role !== 'nomina' && role !== 'admin') {
+          sendJson(res, 403, { error: 'Solo nómina o admin puede descargar el PDF' });
+          return true;
+        }
         const report = state.reports.find((r) => r.id === pdfMatch[1]);
-        if (!report) { sendJson(res, 404, { error: 'No encontrado' }); return true; }
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(buildReceiptHtml(report));
+        if (!report) {
+          sendJson(res, 404, { error: 'Reporte no encontrado' });
+          return true;
+        }
+        const cycle = state.stores[report.storeId]?.billingCycle || null;
+        const pdf = generatePaymentReportPdf(report, cycle);
+        res.writeHead(200, {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `inline; filename="${report.id}.pdf"`,
+          'Content-Length': pdf.length,
+        });
+        res.end(pdf);
         return true;
       }
-      const okMatch = p.match(/^\/api\/billing\/reports\/(REP-[A-F0-9]+)\/confirm$/);
-      if (req.method === 'POST' && okMatch) {
-        if (role !== 'nomina' && role !== 'admin') { sendJson(res, 403, { error: 'Solo nomina o admin' }); return true; }
-        const report = confirmPaymentReport(state, okMatch[1], user.username || role);
+
+      const confirmMatch = pathname.match(/^\/api\/billing\/reports\/(REP-[A-F0-9]+)\/confirm$/);
+      if (req.method === 'POST' && confirmMatch) {
+        if (role !== 'nomina' && role !== 'admin') {
+          sendJson(res, 403, { error: 'Solo nómina o admin puede confirmar el depósito' });
+          return true;
+        }
+        const report = confirmPaymentReport(state, confirmMatch[1], user.username || user.name || role);
         saveBillingState(state);
-        onEvent('billing:report-confirmed', report);
-        sendJson(res, 200, { ok: true, report });
+        const store = state.stores[report.storeId] || {};
+        onEvent('billing:report-confirmed', {
+          reportId: report.id,
+          storeId: report.storeId,
+          confirmedBy: report.confirmedBy,
+          access: evaluateStoreAccess(store, true),
+        });
+        sendJson(res, 200, { ok: true, report, access: evaluateStoreAccess(store, true) });
         return true;
       }
-      sendJson(res, 404, { error: 'Ruta de facturacion no encontrada' });
+
+      sendJson(res, 404, { error: 'Ruta de facturación no encontrada' });
       return true;
     } catch (err) {
-      sendJson(res, 400, { error: err.message || 'Error en facturacion' });
+      sendJson(res, 400, { error: err.message || 'Error en solicitud' });
       return true;
     }
   };
